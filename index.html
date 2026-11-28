@@ -1411,19 +1411,24 @@ async function openRecording(clip) {
   rec.captures.push(display);
   if (!live()) return abandon();
 
-  // Mix the announcement, system audio and mic into a single track.
-  let mic = null;
+  // Without the microphone, a repeat announcement read aloud in the room could be missing from
+  // the recording, so there is no recording.
+  let mic;
   try {
     mic = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-    rec.captures.push(mic);
-  } catch(e) { dbg('Recording without mic: ' + e.message); }
+  } catch(e) {
+    abandon();
+    alert('Recording did not start: the microphone could not be opened. ' + e.message);
+    return;
+  }
+  rec.captures.push(mic);
   await rec.audioCtx.resume();
   if (!live()) return abandon();
 
   const mix = rec.audioCtx.createMediaStreamDestination();
   const sysAudio = display.getAudioTracks();
   if (sysAudio.length) rec.audioCtx.createMediaStreamSource(new MediaStream(sysAudio)).connect(mix);
-  if (mic) rec.audioCtx.createMediaStreamSource(mic).connect(mix);
+  rec.audioCtx.createMediaStreamSource(mic).connect(mix);
   const announcementSource = rec.audioCtx.createBufferSource();
   announcementSource.buffer = announcement;
   announcementSource.connect(mix);
@@ -1467,6 +1472,7 @@ async function onRecordStop(rec) {
   const blob = new Blob(rec.chunks, { type: rec.recorder.mimeType || 'video/webm' });
   rec.chunks = [];
   dbg('Recording stopped: ' + Math.round(blob.size / 1048576 * 10) / 10 + ' MB — uploading');
+  let failure = '';
   try {
     const r = await fetch('/recording/upload?meetingId=' + rec.meetingId + '&consentId=' + rec.consentId, {
       method: 'POST',
@@ -1475,8 +1481,12 @@ async function onRecordStop(rec) {
     });
     const d = await r.json().catch(() => ({}));
     if (r.ok && d.ok) dbg('Recording saved (' + (Math.round((d.bytes || 0) / 1048576 * 10) / 10) + ' MB)');
-    else dbg('Recording upload failed: ' + (d.error || r.status));
-  } catch(e) { dbg('Recording upload error: ' + e.message); }
+    else failure = d.message || d.error || ('HTTP ' + r.status);
+  } catch(e) { failure = e.message; }
+  if (failure) {
+    dbg('Recording upload failed: ' + failure);
+    alert('The recording was not saved: ' + failure);
+  }
 
   if (!_recording) updateRecordUI('off');
   updateCaptureIndicator();
