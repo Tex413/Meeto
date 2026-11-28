@@ -678,11 +678,13 @@ html, body {
   backdrop-filter: blur(5px);
   z-index: 1000; display: flex;
   align-items: center; justify-content: center; padding: 24px;
+  /* The capture bar stays on top of dialogs, so they keep clear of it. */
+  padding-bottom: max(24px, calc(var(--capture-clearance, 0px) + 8px));
 }
 .overlay-card {
   background: var(--surface); border: 1px solid var(--border2);
   border-radius: 20px; padding: 32px 28px;
-  width: 100%; max-width: 440px;
+  width: 100%; max-width: 440px; max-height: 100%; overflow-y: auto;
   box-shadow: 0 32px 80px rgba(0,0,0,0.6);
   position: relative;
 }
@@ -699,7 +701,7 @@ html, body {
 
 /* ── Meeting consent ── */
 .consent-overlay { z-index: 1200; }
-.consent-overlay .overlay-card { max-width: 560px; max-height: 100%; overflow-y: auto; }
+.consent-overlay .overlay-card { max-width: 560px; }
 .consent-draft { font-size: 11px; font-weight: 700; color: var(--warn-text); margin-bottom: 8px; }
 .consent-text { font-size: 15px; line-height: 1.6; margin-bottom: 12px; }
 .consent-status { font-size: 12px; color: var(--text2); margin: 10px 0; }
@@ -1292,6 +1294,8 @@ function updateCaptureIndicator() {
     ? 'Capturing: ' + capturing.join(', ')
     : 'Consent recorded · nothing is being captured';
   document.getElementById('lateArrivalBtn').style.display = record ? '' : 'none';
+  const clearance = bar.style.display === 'none' ? 0 : window.innerHeight - bar.getBoundingClientRect().top;
+  document.documentElement.style.setProperty('--capture-clearance', clearance + 'px');
 }
 
 async function startMeeting() {
@@ -1364,6 +1368,7 @@ async function endMeeting() {
 // _rec holds the running recording; each one keeps its own chunks and consent record, so
 // a restart cannot clobber a recording that is still uploading.
 let _rec = null, _recording = false, _recStarting = false;
+const CLIP_TAIL_MS = 500;
 
 function toggleRecord() { return _recording ? stopRecord() : startRecord(); }
 
@@ -1444,7 +1449,8 @@ async function openRecording(clip) {
   videoTrack.addEventListener('ended', () => { if (_rec === rec) stopRecord(); });
 
   rec.recorder.start(1000);   // emit a chunk each second
-  rec.clipDone = new Promise(resolve => { announcementSource.onended = resolve; });
+  // onended means played, not yet written: stopping at once cuts the end of the answers off the file.
+  rec.clipDone = new Promise(resolve => { announcementSource.onended = () => setTimeout(resolve, CLIP_TAIL_MS); });
   announcementSource.start();
   _rec = rec;
   _recording = true;
