@@ -7,7 +7,7 @@ applies_to: Settings and live meeting screen
 ---
 
 ## Short answer
-There is no local AI backend, reliable source citation, typed question box, speaker identification or cross-meeting memory. The consent step uses draft wording that no lawyer has approved, and the room camera is turned off.
+The spoken voice does not load, so answers appear only on cards and you must read the consent announcement aloud. There is no local AI backend, reliable source citation, typed question box, speaker identification or cross-meeting memory. The consent step uses draft wording that no lawyer has approved, and the room camera is turned off.
 
 ## Steps
 1. Do not treat the consent step as proof of consent or of meeting any law; it records the host's statement. Ask a lawyer what your meetings require.
