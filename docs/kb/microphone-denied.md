@@ -15,3 +15,4 @@ Allow the app to use the microphone in your browser or operating system, then st
 3. If you reach a web app from another computer without HTTPS, ask your administrator; browsers generally allow microphones only on HTTPS or `localhost`.
 4. Reload the page.
 5. Select the correct microphone, then **Start listening**.
+6. **Record A/V** also needs the microphone. If it cannot open, the app says **Recording did not start** and nothing is recorded; fix access, then select **Record A/V** and complete the [consent step](meeting-consent.md) again.

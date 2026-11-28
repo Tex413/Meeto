@@ -16,4 +16,5 @@ applies_to: Record A/V button
 4. Select **Stop recording**, or **End**, and wait while **Saving…** is shown. Do not close the app before saving finishes.
 5. Watch it in **History**, in the meeting's **Recording** tab.
 6. Recording again in the same meeting adds a new part; earlier parts are kept. Choose a part in the **Recording** tab.
-7. The default microphone is recorded, not necessarily the one in the microphone menu. If it cannot open, recording continues without it.
+7. The default microphone is recorded, not necessarily the one in the microphone menu. If it cannot open, [recording does not start](microphone-denied.md).
+8. If the app says **The recording was not saved**, that recording is not in the meeting's history and the app keeps no copy to retry. Note the reason shown, and announce and record again if needed.
