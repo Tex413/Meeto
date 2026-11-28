@@ -7,6 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const gate = require('../consent-gate');
 const { createConsentController, createAnnouncement } = require('../consent-client');
@@ -283,6 +284,72 @@ test('every capture call in the page sits behind the consent gate', () => {
   assert.equal(page.match(/getDisplayMedia\(/g).length, 1);
   assert.equal(page.match(/new SR\(\)/g).length, 1);
   assert.match(body('initLocalControlChannel'), /'start-recording', \(\) => \{ if \(!listening\) startListen\(\); \}/);
+});
+
+// Runs one of the page's own functions, as written in index.html, against fake devices.
+function pageFunction(name, scope) {
+  const page = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8').replace(/\r\n/g, '\n');
+  const start = page.indexOf(`async function ${name}(`);
+  assert.ok(start >= 0, name);
+  const source = page.slice(start, page.indexOf('\n}\n', start) + 2);
+  return vm.runInNewContext(`(${source})`, scope);
+}
+
+test('A/V recording is abandoned and every device closed when the microphone cannot open', async () => {
+  const stopped = [];
+  const alerts = [];
+  let recorders = 0;
+  const screen = { getTracks: () => [{ stop: () => stopped.push('screen') }] };
+  const openRecording = pageFunction('openRecording', {
+    currentMeetingId: 1,
+    consent: { current: () => ({ consentId: 'c1' }), ticket: () => () => true },
+    AudioContext: class {
+      async decodeAudioData() { return {}; }
+      async close() { stopped.push('context'); }
+      async resume() {}
+    },
+    navigator: {
+      mediaDevices: {
+        getDisplayMedia: async () => screen,
+        getUserMedia: async () => { throw new Error('mic blocked'); },
+      },
+    },
+    MediaRecorder: class { constructor() { recorders += 1; throw new Error('recorder built'); } },
+    MediaStream: class {},
+    alert: message => alerts.push(message),
+    dbg: () => {},
+  });
+  await openRecording({ arrayBuffer: async () => new ArrayBuffer(1) });
+  assert.equal(recorders, 0);
+  assert.deepEqual(stopped, ['screen', 'context']);
+  assert.match(alerts.join(), /Recording did not start.*mic blocked/);
+});
+
+test('a recording that cannot be saved is reported to the user, not only to the debug log', async () => {
+  const outcomes = [
+    [async () => ({ ok: false, status: 403, json: async () => ({ error: 'consent_required', message: 'No cover.' }) }),
+      /not saved.*No cover\./],
+    [async () => { throw new Error('server gone'); }, /not saved.*server gone/],
+    [async () => ({ ok: true, status: 200, json: async () => ({ ok: true, bytes: 1 }) }), null],
+  ];
+  for (const [fetch, expected] of outcomes) {
+    const alerts = [];
+    const onRecordStop = pageFunction('onRecordStop', {
+      fetch,
+      Blob,
+      Math,
+      _recording: false,
+      alert: message => alerts.push(message),
+      dbg: () => {},
+      updateRecordUI: () => {},
+      updateCaptureIndicator: () => {},
+    });
+    await onRecordStop({
+      meetingId: 1, consentId: 'c1', chunks: [], captures: [], audioCtx: { close: async () => {} }, recorder: {},
+    });
+    if (expected) assert.match(alerts.join(), expected);
+    else assert.deepEqual(alerts, []);
+  }
 });
 
 // ── page controller ──────────────────────────────────────────

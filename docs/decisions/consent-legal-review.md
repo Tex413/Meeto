@@ -7,6 +7,12 @@ advice, and no lawyer has reviewed it.** No code, public page or price changed.
 does not start without one. Nothing in the app asks, announces or records consent. Do not sell or demonstrate the
 product as consent-compliant.
 
+**Status, 2026-11-28 (task #23020):** a gate following [Gate requirements](#gate-requirements) has since been added
+in `consent-gate.js`, `consent-client.js` and `consent-prompt.js`. Its wording (`unapproved-draft-1`) and the A/V
+announcement clip are **not approved by counsel**, the gate is not shown to satisfy any law, and the owner action
+below is still open. The room camera is off except in development. The result above and the sections below describe
+the code as read on 2026-11-25.
+
 ## Owner action
 
 > Engage a licensed US privacy lawyer to answer the questions in [Questions for counsel](#questions-for-counsel) and
