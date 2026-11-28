@@ -36,6 +36,14 @@ const INSTRUMENT = `
       return stream;
     };
   }
+  // Lengths of everything the page decodes; the first during a recording is its announcement clip.
+  window.__decoded = [];
+  const decode = BaseAudioContext.prototype.decodeAudioData;
+  BaseAudioContext.prototype.decodeAudioData = async function (...args) {
+    const audio = await decode.apply(this, args);
+    window.__decoded.push(audio.duration);
+    return audio;
+  };
   window.SpeechRecognition = window.webkitSpeechRecognition = class {
     start() { window.__speech.starts += 1; window.__speech.running = true; }
     stop() { window.__speech.running = false; }
@@ -151,7 +159,16 @@ function createPage(devtools) {
       const box = el.getBoundingClientRect();
       const x = box.x + box.width / 2, y = box.y + box.height / 2;
       return box.width && el.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
-    })()`, `a clickable #${id}`);
+    })()`, `a clickable #${id}`).catch(async error => {
+      // Say what is in the way: a covered or off-screen control is a fault a person would hit too.
+      throw new Error(error.message + ' ' + await evaluate(`(() => {
+        const el = document.getElementById('${id}');
+        const box = el.getBoundingClientRect();
+        const over = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return JSON.stringify({ disabled: el.disabled, top: box.top, bottom: box.bottom, window: innerHeight,
+          covering: over && (over.id || over.parentElement.id || over.className || over.tagName) });
+      })()`));
+    });
     for (const type of ['mousePressed', 'mouseReleased']) {
       await devtools.send('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount: 1 });
     }
@@ -210,6 +227,9 @@ async function agree(page, { clip = false, clipMs = 0 } = {}) {
 async function assertOff(page, label) {
   await page.waitFor("window.__tracks.every(t => t.track.readyState === 'ended') && !window.__speech.running",
     label + ': every track ended');
+  // The prompt closes before the answer is saved, and the page ignores a new start until then.
+  await page.waitFor('!consent.isAsking() && !_listenStarting && !_recStarting && !_cameraStarting',
+    label + ': the page to finish');
   const now = await page.state();
   assert.deepEqual(now.live, [], label);
   assert.equal(now.asking, false, label);
@@ -396,6 +416,7 @@ async function recordingRun(page, server) {
   // Accepted recording: the file must be at least as long as the announcement clip.
   const CLIP_MS = 6000;
   await resetCounters(page);
+  await page.evaluate('window.__decoded = []');
   await page.click('recordBtn');
   await agree(page, { clip: true, clipMs: CLIP_MS });
   await page.waitFor("/screen and audio recording/.test(document.getElementById('captureText').textContent)",
@@ -523,6 +544,10 @@ async function main() {
       } catch (error) {
         await page.screenshot('failure');
         console.error('state:', JSON.stringify(await page.state()), 'dialogs:', JSON.stringify(page.dialogs));
+        console.error('page:', await page.evaluate(`JSON.stringify({ sttMode, listening, starting: _listenStarting,
+          recStarting: _recStarting, asking: consent.isAsking(), meeting: currentMeetingId,
+          log: [...document.getElementById('dbgLog').children].slice(0, 12).map(line => line.textContent) })`));
+        console.error('requests:', JSON.stringify(page.requests.slice(-12)));
         throw error;
       }
       page.requests.length = 0;
