@@ -298,7 +298,7 @@ If the list menu is empty, disconnect and sign in again, or ask your administrat
 4. Select **Stop recording**. The button shows **Saving…** while the file is saved. **End** also stops and saves the recording.
 5. Open it from **History**, in the **Recording** tab.
 
-Recording again in the same meeting adds a new part; earlier parts are kept, and you choose one in the **Recording** tab. **Generate transcript** reads only the part in the player. The recording is saved only when you stop, so do not close the app while recording or saving. The microphone menu does not choose the recording's microphone. If your microphone cannot be opened, recording continues without it; check **Debug log**.
+Recording again in the same meeting adds a new part; earlier parts are kept, and you choose one in the **Recording** tab. **Generate transcript** reads only the part in the player. The recording is saved only when you stop, so do not close the app while recording or saving. The microphone menu does not choose the recording's microphone. If your microphone cannot be opened, recording does not start. If the app says **The recording was not saved**, that recording is not in History and the app keeps no copy to retry.
 
 ## Review past meetings
 
@@ -394,6 +394,8 @@ This build is **not** fully local. Choosing **Whisper** keeps speech-to-text on 
 | **Test AI** | A short test message | OpenAI or Anthropic |
 | **Web Speech** mode | Microphone audio | The browser vendor's speech service |
 | **Send tasks** | Open action-item text | Microsoft |
+
+Each consent record also stores the typed name of the person who confirmed, with the time and what was announced, alongside the meeting data on the app's server.
 
 With no AI key saved, the AI requests above are not made, and cards, answers, extraction and cleanup do not work. Whisper transcription still works.
 
