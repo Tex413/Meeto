@@ -7,7 +7,7 @@ applies_to: Live transcript panel
 ---
 
 ## Short answer
-Usually the wrong microphone is selected, the audio is too quiet or noisy and is skipped, Web Speech is unavailable, or the first-use model is still downloading.
+First check that [consent](meeting-consent.md) is still recorded: declining, withdrawing, ending the meeting, **Someone joined** or changing the AI provider stops capture. Otherwise the wrong microphone is usually selected, the audio is too quiet or noisy and is skipped, Web Speech is unavailable, or the first-use model is still downloading.
 
 ## Steps
 1. Check that the button shows **Stop**, which means the app is listening, and that the microphone level line moves when you speak.

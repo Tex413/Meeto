@@ -15,4 +15,5 @@ Yes, it can. This build is not fully local: with an AI key saved, cards, spoken 
 3. **Web Speech** sends audio to the browser vendor's speech service. Use **Whisper** to transcribe on the app's own server instead. In the web app, that server is the hosting server, which also stores your data.
 4. **Send tasks** sends open action items to Microsoft.
 5. With no AI key saved, these AI requests are not made, and cards, answers, extraction and cleanup do not work. The app still contacts market, news, model-download and icon services.
-6. If meeting content must stay on your network, do not save an AI key, do not use **Web Speech** or **Send tasks**, and have your administrator review the installation. This has not been verified as a fully local setup.
+6. Each [consent record](meeting-consent.md) stores the typed name of the person who confirmed, with the time and what was announced, alongside the meeting data. Tell that person before they type it.
+7. If meeting content must stay on your network, do not save an AI key, do not use **Web Speech** or **Send tasks**, and have your administrator review the installation. This has not been verified as a fully local setup.
