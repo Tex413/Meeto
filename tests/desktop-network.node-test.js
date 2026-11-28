@@ -60,6 +60,19 @@ test('a busy port fails startup and leaves the process holding it running', asyn
   assert.equal(await connect('127.0.0.1', port), 'connected');
 });
 
+// Every variable main.js writes. Restored one by one: replacing process.env would leave a plain object behind.
+const MAIN_ENV_KEYS = ['DESKTOP_MODE', 'DESKTOP_DEV', 'DATA_DIR', 'PORT'];
+
+function restoreEnvAfter(t, keys) {
+  const saved = keys.map(key => [key, process.env[key]]);
+  t.after(() => {
+    for (const [key, value] of saved) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+}
+
 // Runs the real main.js with Electron and the embedded server replaced, recording what it does.
 async function launchDesktop(t, { hasLock = true, startError = null } = {}) {
   const calls = { quit: 0, errors: [], loaded: [], switches: [], processCommands: [], serverRequired: 0, focused: 0 };
@@ -105,9 +118,8 @@ async function launchDesktop(t, { hasLock = true, startError = null } = {}) {
     if (request === './server') return server();
     return load.call(this, request, ...rest);
   });
-  const savedEnv = { ...process.env };
+  restoreEnvAfter(t, MAIN_ENV_KEYS);
   delete process.env.PORT;
-  t.after(() => { process.env = savedEnv; });
   const main = path.join(ROOT, 'main.js');
   delete require.cache[main];
   require(main);
@@ -123,6 +135,16 @@ test('the desktop app starts without running any process command and pins localh
   assert.deepEqual(calls.loaded, ['http://localhost:7433']);
   handlers['second-instance']();
   assert.equal(calls.focused, 1);
+});
+
+test('launching main.js in a test leaves the real process environment as it was', async t => {
+  const env = process.env;
+  const before = MAIN_ENV_KEYS.map(key => env[key]);
+
+  await t.test('launch', async sub => { await launchDesktop(sub); });
+
+  assert.equal(process.env, env);
+  assert.deepEqual(MAIN_ENV_KEYS.map(key => process.env[key]), before);
 });
 
 test('a second launch quits without starting a server or touching the first', async t => {
