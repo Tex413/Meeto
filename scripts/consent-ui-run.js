@@ -523,6 +523,10 @@ async function main() {
       } catch (error) {
         await page.screenshot('failure');
         console.error('state:', JSON.stringify(await page.state()), 'dialogs:', JSON.stringify(page.dialogs));
+        console.error('page:', await page.evaluate(`JSON.stringify({ sttMode, listening, starting: _listenStarting,
+          recStarting: _recStarting, asking: consent.isAsking(), meeting: currentMeetingId,
+          log: [...document.getElementById('dbgLog').children].slice(0, 12).map(line => line.textContent) })`));
+        console.error('requests:', JSON.stringify(page.requests.slice(-12)));
         throw error;
       }
       page.requests.length = 0;
