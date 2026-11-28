@@ -210,6 +210,9 @@ async function agree(page, { clip = false, clipMs = 0 } = {}) {
 async function assertOff(page, label) {
   await page.waitFor("window.__tracks.every(t => t.track.readyState === 'ended') && !window.__speech.running",
     label + ': every track ended');
+  // The prompt closes before the answer is saved, and the page ignores a new start until then.
+  await page.waitFor('!consent.isAsking() && !_listenStarting && !_recStarting && !_cameraStarting',
+    label + ': the page to finish');
   const now = await page.state();
   assert.deepEqual(now.live, [], label);
   assert.equal(now.asking, false, label);
@@ -523,6 +526,10 @@ async function main() {
       } catch (error) {
         await page.screenshot('failure');
         console.error('state:', JSON.stringify(await page.state()), 'dialogs:', JSON.stringify(page.dialogs));
+        console.error('page:', await page.evaluate(`JSON.stringify({ sttMode, listening, starting: _listenStarting,
+          recStarting: _recStarting, asking: consent.isAsking(), meeting: currentMeetingId,
+          log: [...document.getElementById('dbgLog').children].slice(0, 12).map(line => line.textContent) })`));
+        console.error('requests:', JSON.stringify(page.requests.slice(-12)));
         throw error;
       }
       page.requests.length = 0;
