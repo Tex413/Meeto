@@ -11,7 +11,7 @@ const vm = require('node:vm');
 
 const gate = require('../consent-gate');
 const { createConsentController, createAnnouncement } = require('../consent-client');
-const { createSpeaker } = require('../consent-prompt');
+const { createSpeaker, createConsentPrompt } = require('../consent-prompt');
 const { startServer, tempDataDir } = require('./fixtures/server-harness');
 const { grantBody, grantConsent } = require('./fixtures/consent');
 
@@ -485,6 +485,46 @@ test('late arrival stops capture, then restarts only if everyone agrees again', 
   assert.equal(await consent.reask('late_arrival', options), false);
   assert.ok(!events.some(e => e.startsWith('restart')));
   assert.equal(consent.current(), null);
+});
+
+test('a voice that fails after its prompt closed cannot change the next prompt', async t => {
+  const elements = new Map();
+  global.document = {
+    getElementById: id => {
+      if (!elements.has(id)) elements.set(id, { style: {}, value: '', checked: false });
+      return elements.get(id);
+    },
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+  global.ConsentClient = { createAnnouncement };
+  t.after(() => { delete global.document; delete global.ConsentClient; });
+  const voices = [];
+  const prompt = createConsentPrompt({
+    speak: () => new Promise((resolve, reject) => voices.push({ resolve, reject })),
+    onCaptureChange: () => {},
+  });
+  const preview = { announcement: 'notice', wordingApproved: false, wordingVersion: 'v' };
+  const open = () => {
+    const closing = new AbortController();
+    return { closing, answer: prompt(preview, { needsClip: false, signal: closing.signal }) };
+  };
+
+  const first = open();
+  first.closing.abort();
+  assert.equal((await first.answer).agreed, false);
+  const second = open();
+  // The host has already filled in the new prompt while its voice is still speaking.
+  global.document.getElementById('consentEveryone').checked = true;
+  global.document.getElementById('consentConfirmer').value = 'Host';
+  voices[0].reject(new Error('stale voice'));
+  await new Promise(resolve => setImmediate(resolve));
+
+  assert.equal(global.document.getElementById('consentReadRow').style.display, 'none');
+  assert.equal(global.document.getElementById('consentStatus').textContent, 'Speaking the announcement…');
+  assert.equal(global.document.getElementById('consentAgreeBtn').disabled, true);
+  second.closing.abort();
+  await second.answer;
 });
 
 function fakeClip(log) {
