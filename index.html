@@ -2104,6 +2104,11 @@ function dbg(msg) {
 }
 
 async function startWebSpeech(live) {
+  if (_userSettings.provider === 'lmstudio') {
+    alert('Web Speech is disabled with the local AI backend. Switch to Whisper.');
+    setSttMode('whisper');
+    return;
+  }
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { alert('Web Speech API not available in this browser. Switch to Whisper.'); return; }
 
@@ -2802,15 +2807,15 @@ function checkForAddressTrigger() {
 
 // ── Competitor research orchestrator ────────────────────────────
 // Notices companies mentioned in conversation and researches them in the
-// background via Anthropic's web-search tool (Anthropic-only this pass —
-// OpenAI's equivalent needs their separate Responses API). Piggybacks on
+// background via Anthropic's web-search tool. Entity extraction uses the
+// selected AI provider, while web research remains unavailable in local mode. Piggybacks on
 // maybeAnalyze()'s existing ~20s cadence/gating rather than a second timer.
 // Ask-only mode: research lands silently in intel_cache (scope='meeting'),
 // ready if you ask about it. Suggest & approve: also offers to speak up.
 let researchedEntities = new Set();
 
 async function extractEntities(recentText) {
-  if (!currentMeetingId || !mayShareMeetingText() || _userSettings.provider !== 'anthropic') return;
+  if (!currentMeetingId || !mayShareMeetingText() || !['anthropic', 'lmstudio'].includes(_userSettings.provider)) return;
   try {
     const resp = await fetch('/proxy', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -2834,6 +2839,7 @@ async function extractEntities(recentText) {
 }
 
 async function researchEntity(entity) {
+  if (_userSettings.provider === 'lmstudio') return;
   try {
     const cr = await fetch(`/api/meeting-cache?meetingId=${currentMeetingId}&category=competitor&key=${encodeURIComponent(entity)}`);
     const cd = await cr.json();
@@ -3875,6 +3881,12 @@ function renderSettings() {
 function updateModelOptions() {
   const provider = document.getElementById('settingsProvider').value;
   const modelSel = document.getElementById('settingsModel');
+  if (provider === 'lmstudio') {
+    modelSel.innerHTML = `<option value="${_userSettings.model || ''}">${_userSettings.model || 'Configured in server settings'}</option>`;
+    modelSel.disabled = true;
+    return;
+  }
+  modelSel.disabled = false;
   const models = provider === 'anthropic' ? CLAUDE_MODELS : OPENAI_MODELS;
   modelSel.innerHTML = models.map(m => `<option value="${m.id}">${m.name}</option>`).join('');
   if (_userSettings.model) modelSel.value = _userSettings.model;
@@ -3966,6 +3978,7 @@ init();
       <select id="settingsProvider" onchange="updateModelOptions()">
         <option value="openai">OpenAI</option>
         <option value="anthropic">Anthropic (Claude)</option>
+        <option value="lmstudio">LM Studio (local)</option>
       </select>
     </div>
     <div class="settings-row">
