@@ -7,6 +7,7 @@ const { Worker } = require('worker_threads');
 const { createLicensing, CHECKOUT_PRODUCT } = require('./license');
 const { describeError, redactLogFile } = require('./log-redaction');
 const { createMeetingDeleter } = require('./meeting-delete');
+const { createTrialCleanup } = require('./trial-cleanup');
 const { createLocalControlGuard, resolveLocalControlSettings } = require('./local-control');
 const consentGate = require('./consent-gate');
 const { createStockTicker, normalizeSymbol } = require('./stock-ticker');
@@ -316,31 +317,6 @@ function markTrialExpired(userId) {
   saveDb();
 }
 
-function cleanupExpiredTrials() {
-  const cutoff = new Date(Date.now() - TRIAL_DELETE_AFTER_MS).toISOString();
-  const r = db.exec(`SELECT id FROM users WHERE tier='trial' AND trial_seconds_used >= ${TRIAL_SECONDS} AND data_deleted_at IS NULL AND trial_expired_at < '${cutoff}'`);
-  if (!r.length || !r[0].values.length) return;
-  for (const [userId] of r[0].values) {
-    const mids = db.exec(`SELECT id FROM meetings WHERE user_id = ${userId}`);
-    if (mids.length && mids[0].values.length) {
-      for (const [mid] of mids[0].values) {
-        db.run(`DELETE FROM cards WHERE meeting_id = ${mid}`);
-        consents.remove(mid, userId);
-      }
-    }
-    db.run(`DELETE FROM meetings WHERE user_id = ${userId}`);
-    const dids = db.exec(`SELECT id FROM documents WHERE user_id = ${userId}`);
-    if (dids.length && dids[0].values.length) {
-      for (const [did] of dids[0].values) db.run(`DELETE FROM document_chunks WHERE doc_id = ${did}`);
-    }
-    db.run(`DELETE FROM documents WHERE user_id = ${userId}`);
-    db.run(`UPDATE users SET data_deleted_at = '${new Date().toISOString()}' WHERE id = ${userId}`);
-    log('Deleted expired trial data for user', userId);
-  }
-  saveDb();
-}
-setInterval(cleanupExpiredTrials, 60 * 60 * 1000);
-
 // ── env helpers ────────────────────────────────────────────────
 function loadEnvVar(varName) {
   try { const c = fs.readFileSync(ENV_FILE, 'utf8'); const m = c.match(new RegExp(varName + '\\s*=\\s*(.+)')); return m ? m[1].trim() : ''; } catch { return ''; }
@@ -380,6 +356,11 @@ async function sendResetEmail(toEmail, token) {
 const deleteMeeting = createMeetingDeleter({
   getDb: () => db, dbGet, saveDb, recordingsDir: RECORDINGS_DIR, log, consents,
 });
+
+const cleanupExpiredTrials = createTrialCleanup({
+  getDb: () => db, saveDb, deleteMeeting, log, trialSeconds: TRIAL_SECONDS, deleteAfterMs: TRIAL_DELETE_AFTER_MS,
+});
+setInterval(cleanupExpiredTrials, 60 * 60 * 1000);
 
 // ── request helpers ────────────────────────────────────────────
 function readBody(req) {
