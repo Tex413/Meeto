@@ -49,3 +49,13 @@ test('package.json declares build, test and verify commands', () => {
   assert.ok(scripts.test);
   assert.ok(scripts.verify.includes('build') && scripts.verify.includes('test'));
 });
+
+// A mistyped step ("node--check") breaks `npm run build` while every file in it still parses.
+test('every build step is node --check on a file that exists', () => {
+  const { scripts } = require(path.join(ROOT, 'package.json'));
+  for (const step of scripts.build.split('&&').map((part) => part.trim())) {
+    const match = /^node --check (\S+)$/.exec(step);
+    assert.ok(match, `unexpected build step: ${step}`);
+    assert.ok(fs.existsSync(path.join(ROOT, match[1])), `missing file in build: ${match[1]}`);
+  }
+});

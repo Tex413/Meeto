@@ -40,4 +40,4 @@ The charter's consent step, LM Studio, Claude Code and Codex backends, enforced 
 
 ## Not verified
 
-The screens were checked by reading their source, not by operating them in a browser. Calls to OpenAI, Anthropic, Microsoft, Stripe and mail servers, model downloads, the desktop app, Docker Compose, the installer, and backup and restore were not run. Loading into Sulenna and checking its answers are separate release steps that have not been run.
+The screens were checked by reading their source, not by operating them in a browser. Calls to OpenAI, Anthropic, Microsoft, Stripe and mail servers, model downloads, the desktop app, Docker Compose, the installer, and backup and restore were not run. Loading into the live Sulenna server and checking its answers are separate release steps that have not been run; the [help index](kb/README.md#load-into-sulenna) records the check against a local Sulenna build.
