@@ -113,7 +113,7 @@ You need an OpenAI or Anthropic API key for the AI features. Whisper transcripti
 6. Select **Save**.
 7. Open Settings again and look for **✓ Key saved** under the key field. The field itself is always blank.
 
-Provider, model and keys are saved on the server for your account. Wake word and injection mode are saved in the browser you are using. Transcript cleanup uses a smaller model chosen by the app (Claude Haiku 4.5 or GPT-4o mini), not your selection.
+Provider, model, keys and the optional stock symbol are saved on the server for your account. Wake word and injection mode are saved in the browser you are using. Transcript cleanup uses a smaller model chosen by the app (Claude Haiku 4.5 or GPT-4o mini), not your selection.
 
 ### Test the connection
 
@@ -123,7 +123,7 @@ Provider, model and keys are saved on the server for your account. Wake word and
 
 ## Find your way around the main screen
 
-The toolbar has, from left to right: **Session title**, **Record** (or **End**), the build number, status, microphone level, microphone menu, **Start listening**, **Record A/V** (desktop only), the trial badge, **Export action items**, **History**, **Export CSV**, **Clear all**, **Test AI**, **Debug log**, **Settings**, **Sign out**, the presence orb with the wake-word badge, and a BKV stock badge. Icon buttons show their names when you point at them.
+The toolbar has, from left to right: **Session title**, **Record** (or **End**), the build number, status, microphone level, microphone menu, **Start listening**, **Record A/V** (desktop only), the trial badge, **Export action items**, **History**, **Export CSV**, **Clear all**, **Test AI**, **Debug log**, **Settings**, **Sign out**, the presence orb with the wake-word badge, and a stock badge if you have saved a stock symbol. Icon buttons show their names when you point at them.
 
 **Mute voice** stays in the bottom-right corner of the screen (see [Mute the spoken voice](#mute-the-spoken-voice)).
 
@@ -239,14 +239,16 @@ The room camera is turned off in this version while a legal review is pending, a
 
 ## Follow the market strip
 
-The strip shows **WTI Crude**, **Brent Crude**, **Henry Hub** and **NGL Conway**, then energy news headlines. A badge on the toolbar shows the **BKV** stock quote. These symbols cannot be changed on screen.
+The strip shows **WTI Crude**, **Brent Crude**, **Henry Hub** and **NGL Conway**, then energy news headlines. These markets cannot be changed on screen.
+
+A stock badge is optional, and no stock symbol is set to begin with. To add it, open **Settings**, enter a **Stock symbol** (the ticker, up to 15 characters) and select **Save**. The toolbar then shows that quote, and the symbol and quote are included with the market data sent to your AI provider. The symbol is sent to Yahoo Finance to fetch the quote. To remove the badge, clear the box and select **Save**. While no symbol is saved, the app shows no badge and requests no stock quotes.
 
 1. Read the prices and headlines. Treat them as indications, not live trading data. **NGL Conway is an estimate calculated from the WTI price**, although the strip does not label it. Henry Hub is the published figure adjusted by the app.
 2. Point at the headlines to pause them. Select a headline with a link to open it in a new tab.
 3. Select **Refresh market prices** to request current prices now. Otherwise the server updates them every few hours. This button does not refresh headlines.
 4. If you have an EIA.gov key, enter it in **Settings** under **EIA.gov API Key** and select **Save**. Your key is used when you select Refresh. Without one, a rate-limited demo key is used.
 
-**Market prices unavailable**, **No energy headlines available** or **BKV --** mean that no data could be fetched. The rest of the app still works. These figures may be included in what the app sends to your AI provider.
+**Market prices unavailable**, **No energy headlines available** or a stock badge showing your symbol followed by **--** mean that no data could be fetched. The rest of the app still works. These figures may be included in what the app sends to your AI provider.
 
 ## Add documents for context
 
