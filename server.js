@@ -9,6 +9,7 @@ const { describeError, redactLogFile } = require('./log-redaction');
 const { createMeetingDeleter } = require('./meeting-delete');
 const { createLocalControlGuard, resolveLocalControlSettings } = require('./local-control');
 const consentGate = require('./consent-gate');
+const { createStockTicker, normalizeSymbol } = require('./stock-ticker');
 
 // ── Version / build ──────────────────────────────────────────
 // Bump BUILD on every deploy so you can confirm in the UI that fresh code
@@ -175,6 +176,8 @@ async function initDb() {
   migrate('ALTER TABLE meetings ADD COLUMN recording_path TEXT');
   // BYOK key for EIA.gov Open Data API (market prices) — same shape as the openai/anthropic keys.
   migrate('ALTER TABLE user_settings ADD COLUMN eia_api_key TEXT');
+  // The stock badge's symbol. No default: NULL means no badge, no quote requests and no stock in prompts.
+  migrate('ALTER TABLE user_settings ADD COLUMN stock_symbol TEXT');
 
   // Data fix: an Anthropic key (sk-ant-) saved in the OpenAI slot breaks
   // Whisper transcription and confuses provider routing. Normalize it.
@@ -913,30 +916,7 @@ async function fetchEnergyNews() {
   return items.slice(0, 10);
 }
 
-// Stock quotes: Yahoo Finance's unofficial chart endpoint needs no API key, so the
-// BKV badge works out of the box — but it's undocumented and can change/rate-limit
-// without notice. Swapping in a real provider (Finnhub/Bloomberg/etc.) is Phase 4 work.
-async function fetchStockQuote(symbol) {
-  const { status, body } = await httpsGet(
-    `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}`,
-    { 'User-Agent': 'Mozilla/5.0' }
-  );
-  if (status !== 200) throw new Error('Yahoo Finance HTTP ' + status);
-  const meta = JSON.parse(body)?.chart?.result?.[0]?.meta;
-  if (!meta || meta.regularMarketPrice == null) throw new Error('No quote data for ' + symbol);
-  const price = meta.regularMarketPrice;
-  const prevClose = meta.previousClose ?? meta.chartPreviousClose ?? null;
-  const change = prevClose != null ? price - prevClose : null;
-  const changePercent = (prevClose) ? (change / prevClose) * 100 : null;
-  return { symbol, price, change, changePercent, asOf: new Date().toISOString() };
-}
-async function refreshStockPrice(symbol) {
-  try {
-    const quote = await fetchStockQuote(symbol);
-    cacheSet('global', 'stock', symbol, quote, 'yahoo_unofficial', null);
-    log(`Stock price refreshed: ${symbol} $${quote.price}`);
-  } catch(e) { log(`Stock price fetch failed for ${symbol}:`, e.message); }
-}
+const stockTicker = createStockTicker({ getDb: () => db, save: saveDb, cacheGet, cacheSet, httpsGet, log });
 
 // ── server ─────────────────────────────────────────────────────
 const server = http.createServer(async (req, res) => {
@@ -1325,6 +1305,7 @@ const server = http.createServer(async (req, res) => {
       hasAnthropicKey: !!(s?.anthropic_key) || (s?.openai_key || '').startsWith('sk-ant-'),
       hasOpenaiKey: isRealOpenAIKey(s?.openai_key),
       hasEiaKey: !!(s?.eia_api_key),
+      stockSymbol: stockTicker.symbolFor(userId),
       tier: user.tier,
       trialSecondsUsed: user.trial_seconds_used || 0,
       trialSecondsTotal: TRIAL_SECONDS,
@@ -1335,6 +1316,11 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && url === '/user/settings') {
     const body = JSON.parse(await readBody(req));
     ensureUserSettings(userId);
+    // An omitted symbol keeps the saved one; an empty one removes it.
+    const stockSymbol = body.stockSymbol === undefined ? undefined : normalizeSymbol(body.stockSymbol);
+    if (stockSymbol === null) {
+      return json(res, 400, { error: 'Stock symbol must be up to 15 letters, numbers, or . - = ^' });
+    }
     const updates = [];
     if (body.provider) updates.push(`ai_provider = '${body.provider === 'anthropic' ? 'anthropic' : 'openai'}'`);
     if (body.model) updates.push(`ai_model = '${body.model.replace(/'/g, "''")}'`);
@@ -1342,6 +1328,7 @@ const server = http.createServer(async (req, res) => {
     if (body.openaiKey) updates.push(`openai_key = '${body.openaiKey.trim().replace(/'/g, "''")}'`);
     if (body.eiaApiKey) updates.push(`eia_api_key = '${body.eiaApiKey.trim().replace(/'/g, "''")}'`);
     if (updates.length) { db.run(`UPDATE user_settings SET ${updates.join(', ')} WHERE user_id = ${userId}`); saveDb(); }
+    if (stockSymbol !== undefined) stockTicker.setSymbol(userId, stockSymbol);
     return json(res, 200, { ok: true });
   }
 
@@ -1374,16 +1361,13 @@ const server = http.createServer(async (req, res) => {
   // Compact, cache-only snapshot for the insight-card LLM prompt — no network
   // call here, just formats whatever's already in intel_cache, so it's cheap
   // to call on every analysis cycle. This is what lets the board member give a
-  // real, current-as-of BKV price/commodity numbers instead of guessing.
+  // real, current-as-of stock/commodity numbers instead of guessing.
   if (req.method === 'GET' && url === '/api/intel-snapshot') {
     if (DESKTOP_MODE && !isLicensed()) return json(res, 402, { error: 'license_required' });
     const markets = cacheGetAll('global', 'commodity_price');
     const parts = [];
-    const bkv = cacheGet('global', 'stock', 'BKV');
-    if (bkv && bkv.price != null) {
-      const pct = bkv.changePercent;
-      parts.push(`BKV Corp stock $${bkv.price.toFixed(2)}${pct != null ? ' (' + (pct >= 0 ? '+' : '') + pct.toFixed(1) + '%)' : ''}`);
-    }
+    const stockLine = stockTicker.snapshotLine(userId);
+    if (stockLine) parts.push(stockLine);
     for (const code of EIA_TICKER_DEFAULTS) {
       const m = markets[code];
       if (!m || m.price == null) continue;
@@ -1392,16 +1376,10 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, { text: parts.join(' · '), asOf: new Date().toISOString() });
   }
 
-  if (req.method === 'GET' && url.startsWith('/api/stock-price/')) {
+  if (req.method === 'GET' && url === '/api/stock-price') {
     if (DESKTOP_MODE && !isLicensed()) return json(res, 402, { error: 'license_required' });
-    const symbol = decodeURIComponent(url.split('/')[3] || 'BKV').toUpperCase();
-    const cached = cacheGet('global', 'stock', symbol);
-    if (cached) return json(res, 200, cached);
-    try {
-      const quote = await fetchStockQuote(symbol);
-      cacheSet('global', 'stock', symbol, quote, 'yahoo_unofficial', null);
-      return json(res, 200, quote);
-    } catch(e) { return json(res, 500, { error: e.message }); }
+    try { return json(res, 200, await stockTicker.quoteFor(userId)); }
+    catch(e) { return json(res, 500, { error: e.message }); }
   }
 
   // ── Meeting-scoped research cache — generic read/write over intel_cache with
@@ -1905,12 +1883,12 @@ const serverReady = new Promise((resolve, reject) => {
       // Spawn the inference worker now so Whisper/embedder are warm (it logs
       // 'Inference worker ready' itself) before the first real request needs them.
       _inferenceWorker = spawnInferenceWorker();
-      // Board-room ticker: EIA prices refresh every 4h, BKV stock every 5min.
+      // Board-room ticker: EIA prices refresh every 4h, saved stock symbols every 5min.
       // Background jobs use the env-var/DEMO_KEY default (not tied to a request's user).
       setTimeout(() => refreshMarketPrices(false, loadEnvVar('EIA_API_KEY') || 'DEMO_KEY').catch(e => log('EIA prewarm failed:', e.message)), 30_000);
       setInterval(() => refreshMarketPrices(false, loadEnvVar('EIA_API_KEY') || 'DEMO_KEY').catch(e => log('EIA refresh failed:', e.message)), 4 * 60 * 60 * 1000);
-      setTimeout(() => refreshStockPrice('BKV'), 35_000);
-      setInterval(() => refreshStockPrice('BKV'), 5 * 60 * 1000);
+      setTimeout(() => stockTicker.refreshConfigured(), 35_000);
+      setInterval(() => stockTicker.refreshConfigured(), 5 * 60 * 1000);
     });
   }, reject);
 });

@@ -22,6 +22,7 @@ const SOURCES = [
   'consent-gate.js',
   'consent-client.js',
   'consent-prompt.js',
+  'stock-ticker.js',
   'scripts/probe-outbound.js',
   'scripts/smoke-inference.js',
   'tools/sign-license.js',
