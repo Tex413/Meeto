@@ -2104,6 +2104,11 @@ function dbg(msg) {
 }
 
 async function startWebSpeech(live) {
+  if (_userSettings.provider === 'lmstudio') {
+    alert('Web Speech is disabled with the local AI backend. Switch to Whisper.');
+    setSttMode('whisper');
+    return;
+  }
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { alert('Web Speech API not available in this browser. Switch to Whisper.'); return; }
 
@@ -2834,6 +2839,7 @@ async function extractEntities(recentText) {
 }
 
 async function researchEntity(entity) {
+  if (_userSettings.provider === 'lmstudio') return;
   try {
     const cr = await fetch(`/api/meeting-cache?meetingId=${currentMeetingId}&category=competitor&key=${encodeURIComponent(entity)}`);
     const cd = await cr.json();
