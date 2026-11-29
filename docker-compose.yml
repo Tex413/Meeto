@@ -13,6 +13,10 @@ services:
       - DATA_DIR=/app/data
       - PORT=7432
       - PUBLIC_URL=${PUBLIC_URL:-https://meetintel.io}
+      - LM_STUDIO_URL=${LM_STUDIO_URL:-http://host.docker.internal:1234/v1}
+      - LM_STUDIO_MODEL=${LM_STUDIO_MODEL:-qwen/qwen3.8-27b}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "node", "-e", "require('http').get('http://localhost:7432/auth/status', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
