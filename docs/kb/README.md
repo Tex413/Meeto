@@ -100,7 +100,7 @@ Use these steps only without the admin key.
 5. Repeat steps 3 and 4 for every article. Check that **Knowledge library** shows each title once, marked **Published**.
 6. In a support chat for the tenant, with product `Meeteor` and version `2.1.0`, ask "How do I get started with Meeteor?", "Does my meeting data leave my computer?" and "What are the known limitations of this version?" Confirm that the cited sources are `getting-started.md`, `data-privacy.md` and `known-limitations.md`, matched by title.
 
-Loading and answer checks have **not** been run against a Sulenna server for these files. The script's server calls and the screen and field names above were read from the Sulenna source code, not tried on a running installation.
+On 2026-11-29, `npm run kb:check` passed against a local build of Sulenna commit `25920a2a`: 37 articles loaded, 12 of 12 answer checks passed, and the repeat sync wrote nothing. Loading and answer checks have **not** been run against the live Sulenna server. The screen and field names in the manual steps were read from the Sulenna source code, not tried on a running installation.
 
 ## When to refresh
 
