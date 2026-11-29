@@ -66,34 +66,52 @@ function freePort() {
   });
 }
 
-async function startServer(t, extraEnv = {}) {
+async function startServer(t, extraEnv = {}, initialPort = null) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'meeteor-license-'));
   // .cjs: a "type": "module" package.json above the temp directory must not change how this loads.
   const preload = path.join(dir, 'preload.cjs');
   fs.writeFileSync(preload, PRELOAD);
   fs.writeFileSync(path.join(dir, '.env'), 'STRIPE_SECRET_KEY=fake\n');
-  const port = await freePort();
-  const env = { ...process.env, PORT: String(port), DATA_DIR: dir, TEST_PUBLIC_PEM: pair.publicKey };
+  let port = initialPort || await freePort();
+  const env = { ...process.env, DATA_DIR: dir, TEST_PUBLIC_PEM: pair.publicKey };
   delete env.DESKTOP_MODE;
   delete env.DESKTOP_DEV;
   delete env.MEETEOR_LICENSE_SIGNING_PEM;
   delete env.MEETEOR_ADMIN_EMAIL;
-  const child = spawn(process.execPath, ['-r', preload, SERVER], { env: { ...env, ...extraEnv } });
-  const exited = new Promise(resolve => child.once('exit', resolve));
+  let child;
+  let exited;
   t.after(async () => {
-    child.kill();
-    await exited;
+    if (child && exited) {
+      child.kill();
+      await exited;
+    }
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   });
   let output = '';
-  await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`server did not start: ${output}`)), 20000);
-    child.stdout.on('data', chunk => {
-      output += chunk;
-      if (output.includes('running at')) { clearTimeout(timer); resolve(); }
+  while (true) {
+    child = spawn(process.execPath, ['-r', preload, SERVER], {
+      env: { ...env, PORT: String(port), ...extraEnv },
     });
-    child.stderr.on('data', chunk => { output += chunk; });
-  });
+    exited = new Promise(resolve => child.once('exit', resolve));
+    const started = await new Promise((resolve, reject) => {
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) { settled = true; reject(new Error(`server did not start: ${output}`)); }
+      }, 20000);
+      child.stdout.on('data', chunk => {
+        output += chunk;
+        if (!settled && output.includes('running at')) { settled = true; clearTimeout(timer); resolve(true); }
+      });
+      child.stderr.on('data', chunk => { output += chunk; });
+      child.once('exit', () => {
+        if (!settled) { settled = true; clearTimeout(timer); resolve(false); }
+      });
+    });
+    if (started) break;
+    if (!output.includes('EADDRINUSE')) throw new Error(`server exited before starting: ${output}`);
+    port = await freePort();
+    output = '';
+  }
   const base = `http://127.0.0.1:${port}`;
   const request = async (url, { body, cookie } = {}) => {
     const res = await fetch(base + url, {
@@ -106,6 +124,19 @@ async function startServer(t, extraEnv = {}) {
   };
   return { request, output: () => output };
 }
+
+test('an occupied selected port is replaced with a usable port', async t => {
+  const blocker = net.createServer();
+  await new Promise(resolve => blocker.listen(0, '0.0.0.0', resolve));
+  const occupiedPort = blocker.address().port;
+  try {
+    const server = await startServer(t, signingEnv, occupiedPort);
+    assert.match(server.output(), /running at/);
+    assert.equal((await server.request('/')).status, 200);
+  } finally {
+    await new Promise(resolve => blocker.close(resolve));
+  }
+});
 
 async function successKey(server, sessionId) {
   const res = await server.request(`/checkout/success?session_id=${sessionId}`);
