@@ -67,6 +67,20 @@ All of these, observed on the build that will be sold:
 
 A Docker installation must also be shown to reach LM Studio on its host or the customer's network.
 
+## Implementation status, 2026-11-29
+
+The checkout now offers an LM Studio provider in Settings, persists the provider choice, and reads the endpoint
+(`LM_STUDIO_URL`) and model (`LM_STUDIO_MODEL`) from server configuration. The default model is the resident
+`qwen/qwen3.8-27b` specified by owner ruling R4802. `/proxy` and `llmComplete` route local-provider calls to the
+configured OpenAI-compatible endpoint without a cloud fallback. The server refuses Microsoft To Do routes while
+LM Studio is selected; the client blocks Web Speech and automatic web research. Docker Compose maps
+`host.docker.internal` to the host gateway and passes the endpoint and model configuration.
+
+This implementation is not evidence that the sale gate passed. On this workstation LM Studio is not running, and
+Docker Engine is unavailable, so container inference and the sale-build session capture remain unobserved. The
+whole-session network capture is still required before making the local claim. Existing unrelated internet traffic
+listed above also means the claim must remain scoped exactly as gate item 5 specifies.
+
 ## How to check
 
 Run `node scripts/probe-outbound.js` (about 45 s). `OUTBOUND` lines are attempted destinations; nothing is sent by the
