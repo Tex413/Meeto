@@ -69,17 +69,24 @@ A Docker installation must also be shown to reach LM Studio on its host or the c
 
 ## Implementation status, 2026-11-29
 
-The checkout now offers an LM Studio provider in Settings, persists the provider choice, and reads the endpoint
-(`LM_STUDIO_URL`) and model (`LM_STUDIO_MODEL`) from server configuration. The default model is the resident
-`qwen/qwen3.8-27b` specified by owner ruling R4802. `/proxy` and `llmComplete` route local-provider calls to the
-configured OpenAI-compatible endpoint without a cloud fallback. The server refuses Microsoft To Do routes while
-LM Studio is selected; the client blocks Web Speech and automatic web research. Docker Compose maps
-`host.docker.internal` to the host gateway and passes the endpoint and model configuration.
+**The gate has not passed.** The table above describes the build before the LM Studio backend.
 
-This implementation is not evidence that the sale gate passed. On this workstation LM Studio is not running, and
-Docker Engine is unavailable, so container inference and the sale-build session capture remain unobserved. The
-whole-session network capture is still required before making the local claim. Existing unrelated internet traffic
-listed above also means the claim must remain scoped exactly as gate item 5 specifies.
+The checkout now offers LM Studio in Settings and reads `LM_STUDIO_URL` and `LM_STUDIO_MODEL` from the environment or
+`DATA_DIR/.env`; the default model is the resident one named by owner ruling R4802. `lm-studio.js` connects only to
+loopback or private-network addresses, forwards no cloud tools and has no cloud fallback, and its failures, including
+transcript cleanup, are meant to reach the screen. With LM Studio selected, consent names that server, and the server
+refuses Web Speech consent and Microsoft To Do routes. Docker Compose takes its host default from
+`docker-defaults.env`, which `data/.env` overrides.
+
+| Gate item | State |
+| --- | --- |
+| 1-3 | Tests against a stand-in server are in `tests/lmstudio-gate.node-test.js`. The tests for this revision have not run: the shared test queue was full. No real model was used, and the screen changes were not exercised. |
+| 4 | Not observed. No whole-session network capture exists for any build. |
+| 5 | No local claim was added to the app or these documents. The public landing page is unchanged (see Owner action). |
+| Docker | Not observed. Docker Engine answered on this workstation; no container was built or run. |
+
+For real inference: LM Studio at `localhost:1234` listed no models at each check on 2026-11-29. The resident model
+must be loaded before items 1-4 and Docker inference can be observed.
 
 ## How to check
 

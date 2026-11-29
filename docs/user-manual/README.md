@@ -33,7 +33,7 @@ Contents:
 ## Before you start
 
 - **Consent comes first.** Nothing is captured until you complete [the consent step](../kb/meeting-consent.md) with everyone present. Its wording is a draft that no lawyer has approved, and what it saves is your statement, not proof of consent.
-- **This build uses cloud AI.** Cards, spoken answers, action-item extraction and transcript cleanup use OpenAI or Anthropic. **AI transcript cleanup** is on by default. Read [What leaves your computer](#what-leaves-your-computer) before a confidential meeting.
+- **This build is not verified as local.** With **OpenAI** or **Anthropic** selected, cards, spoken answers, action-item extraction and transcript cleanup send meeting text to that cloud service. **AI transcript cleanup** is on by default. Read [What leaves your computer](#what-leaves-your-computer) before a confidential meeting.
 - **Check what the app tells you.** Cards and answers do not reliably name their sources. Verify important facts yourself.
 
 There are two ways to run the app. The **web app** runs in a browser against a server and uses accounts and a free trial. The **desktop app** runs on your own computer as a single local user.
@@ -103,7 +103,9 @@ Do not include a license key in a support message.
 
 ## Set up the AI provider
 
-You need an OpenAI or Anthropic API key for the AI features. Whisper transcription does not need one.
+The AI features need an OpenAI or Anthropic API key, or an LM Studio server. Whisper transcription needs neither.
+
+For LM Studio, an administrator sets the server address and model (`LM_STUDIO_URL`, `LM_STUDIO_MODEL`; see the [administrator guide](../admin-guide.md)). Choose **LM Studio (local)**, select **Save**, then run **Test AI**. No key is needed. The steps below are for the cloud providers.
 
 1. Select **Settings** (gear). On first use, when no key is saved, Settings opens by itself and a card says **Add an API key to get started**.
 2. Choose **AI Provider**: **OpenAI** or **Anthropic (Claude)**.
@@ -397,14 +399,16 @@ This build is **not** fully local. Choosing **Whisper** keeps speech-to-text on 
 
 Each consent record also stores the typed name of the person who confirmed, with the time and what was announced, alongside the meeting data on the app's server.
 
-With no AI key saved, the AI requests above are not made, and cards, answers, extraction and cleanup do not work. Whisper transcription still works.
+With **OpenAI** or **Anthropic** selected and no AI key saved, the AI requests above are not made, and cards, answers, extraction and cleanup do not work. Whisper transcription still works.
+
+With **LM Studio (local)** selected, the app sends the AI requests above, including company-name extraction, to the configured LM Studio server instead, with no cloud fallback. It refuses **Web Speech** consent and the Microsoft To Do routes, and does not research companies on the web. This has not been verified by a whole-session network capture, so do not treat it as local-only.
 
 The app also contacts outside services without meeting content: market data (EIA, Yahoo Finance) and energy news feeds; downloads of the transcription, document-indexing and voice models (Hugging Face), the voice runtime (cdnjs) and camera models (Google); and the screen icons (jsDelivr). Without access to the icon host, some buttons can appear blank. Statements on screens or on the product's web page that everything runs locally do not apply to the features listed in the table.
 
 ## Known limitations
 
 - **Consent:** the announcement wording is not approved by counsel, and the record is the host's statement, not proof. The room camera is turned off.
-- **AI backends:** only OpenAI and Anthropic. LM Studio, Claude Code and Codex cannot be selected.
+- **AI backends:** OpenAI, Anthropic and LM Studio. Claude Code and Codex cannot be selected. LM Studio has not passed the checks needed to call an installation local.
 - **Local use:** meeting text can leave your network, as listed above.
 - **Sources:** cards and spoken answers do not reliably name their sources.
 - **Spoken voice:** does not load, so answers and the consent announcement are not spoken.

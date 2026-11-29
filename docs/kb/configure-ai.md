@@ -7,7 +7,7 @@ applies_to: Settings, Test AI
 ---
 
 ## Short answer
-Save an OpenAI or Anthropic key in **Settings**, then run **Test AI** with the **Debug log** open. These are the only two providers in this build.
+Save an OpenAI or Anthropic key in **Settings**, then run **Test AI** with the **Debug log** open. You can instead choose **LM Studio (local)**, which needs no key: an administrator sets its address and model on the server. LM Studio has not been verified for local-only use.
 
 ## Steps
 1. Select **Settings** (gear).
