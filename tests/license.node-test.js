@@ -58,7 +58,8 @@ Module._load = function (request, ...rest) {
 function freePort() {
   return new Promise(resolve => {
     const probe = net.createServer();
-    probe.listen(0, '127.0.0.1', () => {
+    // Match server.js: wildcard listeners reserve the port across local interfaces.
+    probe.listen(0, '0.0.0.0', () => {
       const { port } = probe.address();
       probe.close(() => resolve(port));
     });
