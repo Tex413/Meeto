@@ -17,6 +17,7 @@ const SOURCES = [
   'mcp-server.js',
   'log-redaction.js',
   'meeting-delete.js',
+  'trial-cleanup.js',
   'local-control.js',
   'speech-mute.js',
   'consent-gate.js',
