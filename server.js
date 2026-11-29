@@ -3,6 +3,8 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const https = require('https');
+const LM_STUDIO_URL = process.env.LM_STUDIO_URL || 'http://host.docker.internal:1234/v1';
+const LM_STUDIO_MODEL = process.env.LM_STUDIO_MODEL || 'qwen/qwen3.8-27b';
 const { Worker } = require('worker_threads');
 const { createLicensing, CHECKOUT_PRODUCT } = require('./license');
 const { describeError, redactLogFile } = require('./log-redaction');
@@ -500,6 +502,33 @@ function proxyOpenAI(anthropicBody, openaiKey, model) {
   });
 }
 
+function proxyLmStudio(body, model) {
+  return new Promise((resolve, reject) => {
+    const endpoint = new URL(LM_STUDIO_URL.replace(/\/$/, '') + '/chat/completions');
+    if (!['http:', 'https:'].includes(endpoint.protocol)) return reject(new Error('Invalid LM Studio URL protocol'));
+    const payload = JSON.parse(body);
+    const messages = [];
+    if (payload.system) messages.push({ role: 'system', content: payload.system });
+    messages.push(...(payload.messages || []));
+    const data = JSON.stringify({ model, messages, max_tokens: payload.max_tokens || 1024 });
+    const transport = endpoint.protocol === 'https:' ? https : http;
+    const request = transport.request(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) } }, response => {
+      let responseBody = '';
+      response.on('data', chunk => responseBody += chunk);
+      response.on('end', () => {
+        try {
+          const result = JSON.parse(responseBody);
+          const text = result.choices?.[0]?.message?.content || '';
+          resolve({ status: response.statusCode, body: JSON.stringify({ content: [{ type: 'text', text }], model: result.model || model }) });
+        } catch (error) { reject(error); }
+      });
+    });
+    request.setTimeout(60000, () => request.destroy(new Error('LM Studio request timed out')));
+    request.on('error', reject);
+    request.end(data);
+  });
+}
+
 // Run one LLM completion through the user's configured provider/key.
 // Returns assistant text, or null on any failure (caller falls back gracefully).
 // Forces a cheap model for cost control unless the user already runs a cheap one.
@@ -510,6 +539,11 @@ async function llmComplete(userId, { system, messages, max_tokens = 512 }) {
   const body = JSON.stringify({ system, messages, max_tokens });
   const CHEAP_ANTHROPIC = 'claude-haiku-4-5-20251001', CHEAP_OPENAI = 'gpt-4o-mini';
   try {
+    if (provider === 'lmstudio') {
+      const r = await proxyLmStudio(body, LM_STUDIO_MODEL);
+      if (r.status !== 200) throw new Error('LM Studio request failed');
+      return JSON.parse(r.body)?.content?.[0]?.text || null;
+    }
     const useAnthropic = provider === 'anthropic' || (s.openai_key || '').startsWith('sk-ant-');
     if (useAnthropic) {
       const key = provider === 'anthropic' ? s.anthropic_key : s.openai_key;
@@ -1321,7 +1355,7 @@ const server = http.createServer(async (req, res) => {
     const ts = trialStatus(user);
     return json(res, 200, {
       provider: s?.ai_provider || 'openai',
-      model: s?.ai_model || 'gpt-4o',
+      model: s?.ai_provider === 'lmstudio' ? LM_STUDIO_MODEL : (s?.ai_model || 'gpt-4o'),
       hasAnthropicKey: !!(s?.anthropic_key) || (s?.openai_key || '').startsWith('sk-ant-'),
       hasOpenaiKey: isRealOpenAIKey(s?.openai_key),
       hasEiaKey: !!(s?.eia_api_key),
@@ -1336,7 +1370,8 @@ const server = http.createServer(async (req, res) => {
     const body = JSON.parse(await readBody(req));
     ensureUserSettings(userId);
     const updates = [];
-    if (body.provider) updates.push(`ai_provider = '${body.provider === 'anthropic' ? 'anthropic' : 'openai'}'`);
+    if (body.provider && !['openai', 'anthropic', 'lmstudio'].includes(body.provider)) return json(res, 400, { error: 'Unsupported AI provider' });
+    if (body.provider) updates.push(`ai_provider = '${body.provider}'`);
     if (body.model) updates.push(`ai_model = '${body.model.replace(/'/g, "''")}'`);
     if (body.anthropicKey) updates.push(`anthropic_key = '${body.anthropicKey.trim().replace(/'/g, "''")}'`);
     if (body.openaiKey) updates.push(`openai_key = '${body.openaiKey.trim().replace(/'/g, "''")}'`);
@@ -1637,6 +1672,13 @@ const server = http.createServer(async (req, res) => {
       : (isOpenAIModel ? rawModel : 'gpt-4o');
     const body = await readBody(req);
     try {
+      if (provider === 'lmstudio') {
+        const parsedBody = JSON.parse(body);
+        parsedBody.model = LM_STUDIO_MODEL;
+        const result = await proxyLmStudio(JSON.stringify(parsedBody), LM_STUDIO_MODEL);
+        res.writeHead(result.status, { 'Content-Type': 'application/json' });
+        return res.end(result.body);
+      }
       if (provider === 'anthropic') {
         const apiKey = s?.anthropic_key;
         if (!apiKey) return json(res, 400, { error: 'No Anthropic API key saved. Go to Settings to add your key.' });
@@ -1876,6 +1918,8 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'POST' && url === '/msft/create-tasks') {
+    const settings = dbGet(`SELECT ai_provider FROM user_settings WHERE user_id = ${userId}`);
+    if (settings?.ai_provider === 'lmstudio') return json(res, 403, { error: 'Microsoft To Do is disabled with the local AI backend' });
     const body = JSON.parse(await readBody(req));
     try {
       const tokens = await getValidMsftTokens(userId);
