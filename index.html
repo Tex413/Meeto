@@ -152,7 +152,7 @@ html, body {
   outline: none;
 }
 
-/* ── Board-member presence orb + BKV stock badge ──
+/* ── Board-member presence orb + stock badge ──
    One reactive "orb" rather than a separate waveform/avatar — its glow/scale
    respond to mic amplitude while listening (--amp, driven by JS reusing the
    existing analyserNode), and to a distinct thinking pulse during LLM calls.
@@ -889,12 +889,12 @@ html, body {
     <button class="btn small" onclick="openSettings()" title="Settings"><i class="ti ti-settings" aria-hidden="true"></i></button>
     <button class="btn small" onclick="doLogout()" title="Sign out"><i class="ti ti-lock" aria-hidden="true"></i></button>
     <div class="topbar-sep"></div>
-    <!-- Board-member presence + BKV stock -->
+    <!-- Board-member presence + stock badge (hidden until a symbol is saved in Settings) -->
     <div class="presence-group" title="Meeteor">
       <span class="camera-badge" id="cameraBadge"></span>
       <div class="presence-orb" id="presenceOrb" onclick="openPresenterView()" style="cursor:pointer" title="Click to expand for the room"></div>
       <button class="wake-badge" id="wakeBadge" onclick="openSettings()"></button>
-      <span class="stock-badge" id="bkvBadge" title="BKV Corporation">BKV --</span>
+      <span class="stock-badge" id="stockBadge" style="display:none"></span>
     </div>
   </div>
 
@@ -2294,7 +2294,7 @@ function initLocalControlChannel() {
   source.onerror = () => dbg('Local control channel disconnected - EventSource will auto-retry');
 }
 
-// ── Intel ticker: EIA market prices, energy news scroller, BKV stock badge ──
+// ── Intel ticker: EIA market prices, energy news scroller, stock badge ──
 // Board-room "standing" data — not tied to what's being discussed (that's the
 // meeting-scoped research agent, later). Loaded on init and refreshed on a timer.
 function initIntelTicker() {
@@ -2364,13 +2364,23 @@ function renderNewsScroller(items) {
   track.onmouseleave = () => { if (!_newsRaf) _newsRaf = requestAnimationFrame(step); };
 }
 
-async function loadStockBadge(symbol) {
-  symbol = symbol || 'BKV';
-  const badge = document.getElementById('bkvBadge');
+async function loadStockBadge() {
+  const badge = document.getElementById('stockBadge');
   if (!badge) return;
+  const symbol = _userSettings.stockSymbol || '';
+  badge.style.display = symbol ? '' : 'none';
+  badge.title = symbol ? symbol + ' stock quote' : '';
+  // A new or removed symbol must not leave the previous one's quote on screen.
+  if ((badge.dataset.symbol || '') !== symbol) {
+    badge.dataset.symbol = symbol;
+    badge.textContent = symbol ? symbol + ' --' : '';
+    badge.className = 'stock-badge';
+  }
+  if (!symbol) return;
   try {
-    const r = await fetch('/api/stock-price/' + symbol);
+    const r = await fetch('/api/stock-price');
     const q = await r.json();
+    if (badge.dataset.symbol !== symbol) return; // changed in Settings while this was loading
     if (q.error || q.price == null) { badge.textContent = symbol + ' --'; badge.className = 'stock-badge'; return; }
     const pct = q.changePercent;
     const arrow = pct == null ? '' : (pct >= 0 ? ' ▲' : ' ▼');
@@ -2775,7 +2785,7 @@ function renderWakeBadge() {
   if (!el) return;
   const modeLabel = INJECTION_MODE === 'suggest-approve' ? 'Suggest & approve' : 'Ask-only';
   el.textContent = `🎙️ Say "${wakeWordName()}" · ${modeLabel}`;
-  el.title = `Say "${wakeWordName()}" to get an instant spoken answer (e.g. "${wakeWordName()}, what's BKV trading at?"). Mode: ${modeLabel}. Click to change.`;
+  el.title = `Say "${wakeWordName()}" to get an instant spoken answer (e.g. "${wakeWordName()}, what did we decide about the timeline?"). Mode: ${modeLabel}. Click to change.`;
 }
 // How proactive the board member is: 'ask-only' (default) only ever answers when
 // addressed; 'suggest-approve' also offers to speak up about competitor research
@@ -3124,13 +3134,14 @@ async function maybeAnalyze() {
     }
   } catch(e) { /* non-fatal */ }
 
-  // Live boardroom ticker (BKV stock + EIA commodity prices) — cache-only read,
+  // Live boardroom ticker (saved stock symbol + EIA commodity prices) — cache-only read,
   // no network round-trip here, so this doesn't slow down the analysis cycle.
   let intelContext = '';
   try {
     const ir = await fetch('/api/intel-snapshot');
     const id = await ir.json();
-    if (id.text) intelContext = '\n\nLIVE MARKET DATA (current as of ' + id.asOf + ' — use these exact figures if asked about BKV stock or commodity prices, do not estimate):\n' + id.text;
+    const stock = _userSettings.stockSymbol ? _userSettings.stockSymbol + ' stock or ' : '';
+    if (id.text) intelContext = '\n\nLIVE MARKET DATA (current as of ' + id.asOf + ' — use these exact figures if asked about ' + stock + 'commodity prices, do not estimate):\n' + id.text;
   } catch(e) { /* non-fatal */ }
 
   // Fire-and-forget: notices competitor mentions and researches them in the
@@ -3805,7 +3816,7 @@ async function doLogout() {
 }
 
 // ── Settings ─────────────────────────────────────────────────
-let _userSettings = { provider: 'openai', model: 'gpt-4o', hasAnthropicKey: false, hasOpenaiKey: false, hasEiaKey: false, tier: 'trial', trialSecondsLeft: null };
+let _userSettings = { provider: 'openai', model: 'gpt-4o', hasAnthropicKey: false, hasOpenaiKey: false, hasEiaKey: false, stockSymbol: '', tier: 'trial', trialSecondsLeft: null };
 
 const CLAUDE_MODELS = [
   { id: 'claude-opus-4-7', name: 'Claude Opus 4.7 (most powerful)' },
@@ -3869,6 +3880,7 @@ function renderSettings() {
   document.getElementById('settingsOpenaiKey').value = '';
   document.getElementById('settingsEiaKey').value = '';
   document.getElementById('settingsWakeWord').value = wakeWordName();
+  document.getElementById('settingsStockSymbol').value = s.stockSymbol || '';
   document.getElementById('settingsInjectionMode').value = INJECTION_MODE;
 }
 
@@ -3893,14 +3905,23 @@ async function saveSettings() {
   if (ak) body.anthropicKey = ak;
   if (ok) body.openaiKey = ok;
   if (ek) body.eiaApiKey = ek;
+  // Sent only when edited, so a failed settings load cannot erase the saved symbol.
+  const sym = document.getElementById('settingsStockSymbol').value.trim().toUpperCase();
+  if (sym !== (_userSettings.stockSymbol || '')) body.stockSymbol = sym;
   const ww = document.getElementById('settingsWakeWord').value.trim().toLowerCase();
   if (ww) { BOARD_MEMBER_NAME = ww; localStorage.setItem('wakeWord', ww); }
   const im = document.getElementById('settingsInjectionMode').value;
   INJECTION_MODE = im; localStorage.setItem('injectionMode', im);
   renderWakeBadge();
   const store = async () => {
-    await fetch('/user/settings', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    const res = await fetch('/user/settings', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    if (res.status === 400) {
+      alert((await res.json()).error);
+      btn.disabled = false; btn.textContent = 'Save';
+      return;
+    }
     await loadUserSettings();
+    loadStockBadge();
     btn.disabled = false; btn.textContent = 'Save';
     closeSettings();
   };
@@ -3973,8 +3994,12 @@ init();
       <select id="settingsModel"></select>
     </div>
     <div class="settings-row">
-      <label>Wake word <span style="font-weight:400;color:var(--text3)">(say this to get an instant spoken answer, e.g. "Craig, what's BKV trading at")</span></label>
+      <label>Wake word <span style="font-weight:400;color:var(--text3)">(say this to get an instant spoken answer, e.g. "Craig, what did we decide about the timeline")</span></label>
       <input type="text" id="settingsWakeWord" placeholder="Craig" autocomplete="off" />
+    </div>
+    <div class="settings-row">
+      <label for="settingsStockSymbol">Stock symbol <span style="font-weight:400;color:var(--text3)">(optional — shows its quote on the toolbar and includes it with market data sent to the AI; leave blank for none)</span></label>
+      <input type="text" id="settingsStockSymbol" placeholder="e.g. a ticker symbol" maxlength="15" autocomplete="off" />
     </div>
     <div class="settings-row">
       <label>Injection mode <span style="font-weight:400;color:var(--text3)">(how proactive it is about competitor research — Anthropic provider only)</span></label>

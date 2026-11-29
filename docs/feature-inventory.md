@@ -17,7 +17,7 @@ This inventory maps the source to customer help. A route used only by a screen i
 | `index.html:2510-2611, 3626-3633`; `server.js:1362-1395` | Company research, injection mode, Speak and Dismiss; `/api/meeting-cache*` | UM: Company research and suggestions; `research-suggestions` |
 | `index.html:859-865, 2149-2205, 3635-3641` | Presence orb, presenter view | UM: Show the presence orb to the room; `presenter-view` |
 | `index.html:855, 2207-2311`; `server.js:947-954` | Room camera | UM: Use the room camera; `room-camera` |
-| `index.html:868-874, 2026-2110, 3682-3686`; `server.js:730-908, 1303-1360` | Market prices, headlines, stock badge, EIA key; `/api/market-prices*`, `/api/energy-news`, `/api/stock-price/*` | UM: Follow the market strip; `market-strip` |
+| `index.html:868-874, 2026-2110, 3682-3686`; `server.js:730-908, 1303-1360` | Market prices, headlines, stock badge, EIA key; `/api/market-prices*`, `/api/energy-news`, `/api/stock-price`; `stock-ticker.js` | UM: Follow the market strip; `market-strip` |
 | `index.html:977-991, 3222-3291`; `server.js:617-646, 1685-1748` | Documents add and remove; `/documents*` | UM: Add documents for context; `add-documents`, `document-upload-fails` |
 | `index.html:950-967, 1514-1639, 3425-3462`; `server.js:1565-1569` | To-dos, Extract, text and .ics export; `/meeting/todos` | UM: Manage action items; `action-items`, `todos-missing` |
 | `index.html:3293-3423, 3464-3468`; `server.js:648-708, 1750-1826` | Microsoft To Do; `/msft/*`, `/open-url` | UM: Send action items to Microsoft To Do; `microsoft-to-do` |
