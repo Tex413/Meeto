@@ -132,6 +132,7 @@
       const session = root.ConsentClient.createAnnouncement({
         text: preview.announcement, needsClip, speak, startClip: openClip, signal: speech.signal,
       });
+      let done = false;
       let spoken = false;
       let speaking = false;
       let clipTimer = null;
@@ -154,18 +155,22 @@
         return heard && (!needsClip || session.hasClip());
       }
       function refresh() {
+        if (done) return;
         allow.disabled = speaking || !announced() || !agreed.checked || !name.value.trim();
         play.disabled = speaking;
       }
 
       async function announce() {
+        if (done) return;
         speaking = true;
         status.textContent = 'Speaking the announcement…';
         refresh();
         try {
           const result = await session.announce();
+          if (done) return;
           if (needsClip && !clipTimer) {
             clipTimer = setTimeout(() => {
+              if (done) return;
               session.discard();
               spoken = false;
               read.checked = false;
@@ -184,14 +189,15 @@
               + '). Read the whole announcement aloud yourself.';
           }
         } catch (e) {
+          if (done) return;
           status.textContent = 'The announcement clip could not start, so A/V recording stays off: ' + e.message;
         }
+        if (done) return;
         speaking = false;
         refresh();
       }
 
       return new Promise(resolve => {
-        let done = false;
         async function finish(yes) {
           if (done) return;
           done = true;
