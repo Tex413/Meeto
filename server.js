@@ -9,6 +9,7 @@ const { describeError, redactLogFile } = require('./log-redaction');
 const { createMeetingDeleter } = require('./meeting-delete');
 const { createLocalControlGuard, resolveLocalControlSettings } = require('./local-control');
 const consentGate = require('./consent-gate');
+const { createStockTicker, normalizeSymbol } = require('./stock-ticker');
 
 // ── Version / build ──────────────────────────────────────────
 // Bump BUILD on every deploy so you can confirm in the UI that fresh code
@@ -175,6 +176,8 @@ async function initDb() {
   migrate('ALTER TABLE meetings ADD COLUMN recording_path TEXT');
   // BYOK key for EIA.gov Open Data API (market prices) — same shape as the openai/anthropic keys.
   migrate('ALTER TABLE user_settings ADD COLUMN eia_api_key TEXT');
+  // The stock badge's symbol. No default: NULL means no badge, no quote requests and no stock in prompts.
+  migrate('ALTER TABLE user_settings ADD COLUMN stock_symbol TEXT');
 
   // Data fix: an Anthropic key (sk-ant-) saved in the OpenAI slot breaks
   // Whisper transcription and confuses provider routing. Normalize it.
@@ -913,30 +916,7 @@ async function fetchEnergyNews() {
   return items.slice(0, 10);
 }
 
-// Stock quotes: Yahoo Finance's unofficial chart endpoint needs no API key, so the
-// BKV badge works out of the box — but it's undocumented and can change/rate-limit
-// without notice. Swapping in a real provider (Finnhub/Bloomberg/etc.) is Phase 4 work.
-async function fetchStockQuote(symbol) {
-  const { status, body } = await httpsGet(
-    `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}`,
-    { 'User-Agent': 'Mozilla/5.0' }
-  );
-  if (status !== 200) throw new Error('Yahoo Finance HTTP ' + status);
-  const meta = JSON.parse(body)?.chart?.result?.[0]?.meta;
-  if (!meta || meta.regularMarketPrice == null) throw new Error('No quote data for ' + symbol);
-  const price = meta.regularMarketPrice;
-  const prevClose = meta.previousClose ?? meta.chartPreviousClose ?? null;
-  const change = prevClose != null ? price - prevClose : null;
-  const changePercent = (prevClose) ? (change / prevClose) * 100 : null;
-  return { symbol, price, change, changePercent, asOf: new Date().toISOString() };
-}
-async function refreshStockPrice(symbol) {
-  try {
-    const quote = await fetchStockQuote(symbol);
-    cacheSet('global', 'stock', symbol, quote, 'yahoo_unofficial', null);
-    log(`Stock price refreshed: ${symbol} $${quote.price}`);
-  } catch(e) { log(`Stock price fetch failed for ${symbol}:`, e.message); }
-}
+const stockTicker = createStockTicker({ getDb: () => db, save: saveDb, cacheGet, cacheSet, httpsGet, log });
 
 // ── server ─────────────────────────────────────────────────────
 const server = http.createServer(async (req, res) => {
@@ -1325,6 +1305,7 @@ const server = http.createServer(async (req, res) => {
       hasAnthropicKey: !!(s?.anthropic_key) || (s?.openai_key || '').startsWith('sk-ant-'),
       hasOpenaiKey: isRealOpenAIKey(s?.openai_key),
       hasEiaKey: !!(s?.eia_api_key),
+      stockSymbol: stockTicker.symbolFor(userId),
       tier: user.tier,
       trialSecondsUsed: user.trial_seconds_used || 0,
       trialSecondsTotal: TRIAL_SECONDS,
@@ -1335,6 +1316,11 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && url === '/user/settings') {
     const body = JSON.parse(await readBody(req));
     ensureUserSettings(userId);
+    // An omitted symbol keeps the saved one; an empty one removes it.
+    const stockSymbol = body.stockSymbol === undefined ? undefined : normalizeSymbol(body.stockSymbol);
+    if (stockSymbol === null) {
+      return json(res, 400, { error: 'Stock symbol must be up to 15 letters, numbers, or . - = ^' });
+    }
     const updates = [];
     if (body.provider) updates.push(`ai_provider = '${body.provider === 'anthropic' ? 'anthropic' : 'openai'}'`);
     if (body.model) updates.push(`ai_model = '${body.model.replace(/'/g, "''")}'`);
