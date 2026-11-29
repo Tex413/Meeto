@@ -7,7 +7,7 @@ applies_to: Trial badge, trial dialog
 ---
 
 ## Short answer
-The web trial allows 20 minutes of Whisper-transcribed audio and 2 document uploads. About 7 days after the trial time is used up, the server **deletes the trial account's meetings, cards and documents** unless the account has been licensed.
+The web trial allows 20 minutes of Whisper-transcribed audio and 2 document uploads. About 7 days after the trial time is used up, the server **deletes the trial account's meetings, cards, cached research, recordings and documents** unless the account has been licensed. If a recording file cannot be deleted, the server logs the failure, keeps that meeting and tries again later.
 
 ## Steps
 1. Check the toolbar badge, for example **12 min trial left** or **Trial expired**. **Generate transcript** also uses trial time.
