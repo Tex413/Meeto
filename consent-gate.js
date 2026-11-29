@@ -23,18 +23,33 @@ function httpError(statusCode, message, code) {
 }
 
 // Where meeting data goes with these settings. Mirrors the key routing in /proxy: an
-// Anthropic key parked in the OpenAI slot is sent to Anthropic.
-function destinationFor({ settings, desktop }) {
+// Anthropic key parked in the OpenAI slot is sent to Anthropic. With LM Studio selected, saved
+// cloud keys and Microsoft sign-ins are not used.
+function destinationFor({ settings, desktop, lmStudioHost }) {
   const s = settings || {};
+  const local = s.ai_provider === 'lmstudio';
   let ai = 'none';
-  if (s.ai_provider === 'anthropic') {
+  if (local) {
+    ai = 'lmstudio';
+  } else if (s.ai_provider === 'anthropic') {
     if (s.anthropic_key) ai = 'anthropic';
   } else if (s.openai_key) {
     ai = s.openai_key.startsWith('sk-ant-') ? 'anthropic' : 'openai';
   }
   const server = desktop ? 'this-computer' : 'app-server';
-  const microsoft = !!s.msft_tokens;
-  return { server, ai, microsoft, key: `${server}|${ai}|${microsoft ? 'microsoft' : 'no-microsoft'}` };
+  const microsoft = !local && !!s.msft_tokens;
+  const aiKey = local ? `${ai}@${lmStudioHost}` : ai;
+  const key = `${server}|${aiKey}|${microsoft ? 'microsoft' : 'no-microsoft'}`;
+  return { server, ai, ...(local && { aiHost: lmStudioHost }), microsoft, key };
+}
+
+function aiSentence(destination) {
+  if (destination.ai === 'none') return 'No cloud AI provider is set up to receive the meeting text.';
+  if (destination.ai === 'lmstudio') {
+    return `Meeting text is sent to LM Studio, the local AI server set up for this installation at ${destination.aiHost}.`;
+  }
+  return `Meeting text is sent to ${AI_NAMES[destination.ai]}, a cloud AI provider, which may also use it `
+    + 'to search the web.';
 }
 
 function buildAnnouncement(modes, destination) {
@@ -60,10 +75,7 @@ function buildAnnouncement(modes, destination) {
     lines.push('A camera will watch the room to count faces and notice raised hands on this device. '
       + 'Camera images are not saved or sent.');
   }
-  lines.push(destination.ai === 'none'
-    ? 'No cloud AI provider is set up to receive the meeting text.'
-    : `Meeting text is sent to ${AI_NAMES[destination.ai]}, a cloud AI provider, which may also use it `
-      + 'to search the web.');
+  lines.push(aiSentence(destination));
   if (destination.microsoft) lines.push('Action items may be sent to Microsoft To Do, a Microsoft cloud service.');
   lines.push('Everyone present must agree before capture starts. If you do not agree now, or change your mind '
     + 'later, say so and all capture will stop.');
@@ -77,6 +89,13 @@ function normalizeModes(modes, { cameraEnabled }) {
     throw httpError(403, 'The room camera is turned off in this build.', 'camera_disabled');
   }
   return MODES.filter(mode => modes.includes(mode));
+}
+
+// Web Speech sends audio to the browser maker, so the local backend never gets consent for it.
+function refuseCloudCapture(modes, destination) {
+  if (destination.ai === 'lmstudio' && modes.includes('webspeech')) {
+    throw httpError(403, 'Web Speech is disabled with the local AI backend. Switch to Whisper.', 'webspeech_disabled');
+  }
 }
 
 function createConsentStore({ getDb, save, now = () => new Date().toISOString(), newId = () => crypto.randomUUID() }) {
@@ -225,6 +244,7 @@ function createConsentRouter({ store, sendJson, readBody, ownsMeeting, getDestin
     meetingIdFor(query.get('meetingId'), userId);
     const modes = normalizeModes((query.get('modes') || '').split(',').filter(Boolean), { cameraEnabled });
     const destination = getDestination(userId);
+    refuseCloudCapture(modes, destination);
     return {
       wordingVersion: WORDING_VERSION,
       wordingApproved: WORDING_APPROVED,
@@ -248,6 +268,7 @@ function createConsentRouter({ store, sendJson, readBody, ownsMeeting, getDestin
       throw httpError(400, 'A/V recording needs the announcement and answer in the recording.');
     }
     const destination = getDestination(userId);
+    refuseCloudCapture(modes, destination);
     if (body.wordingVersion !== WORDING_VERSION || body.destinationKey !== destination.key) {
       throw httpError(409, 'The announcement is out of date. Announce again.', 'announcement_changed');
     }
