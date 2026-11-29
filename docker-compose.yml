@@ -7,14 +7,13 @@ services:
     volumes:
       - ./data:/app/data
     env_file:
+      - ./docker-defaults.env
       - ./data/.env
     environment:
       - NODE_ENV=production
       - DATA_DIR=/app/data
       - PORT=7432
       - PUBLIC_URL=${PUBLIC_URL:-https://meetintel.io}
-      - LM_STUDIO_URL=${LM_STUDIO_URL:-http://host.docker.internal:1234/v1}
-      - LM_STUDIO_MODEL=${LM_STUDIO_MODEL:-qwen/qwen3.8-27b}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped
