@@ -3,8 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const https = require('https');
-const LM_STUDIO_URL = process.env.LM_STUDIO_URL || 'http://localhost:1234/v1';
-const LM_STUDIO_MODEL = process.env.LM_STUDIO_MODEL || 'qwen/qwen3.8-27b';
+const { createLmStudioClient, readConfig: readLmStudioConfig } = require('./lm-studio');
 const { Worker } = require('worker_threads');
 const { createLicensing, CHECKOUT_PRODUCT } = require('./license');
 const { describeError, redactLogFile } = require('./log-redaction');
@@ -41,6 +40,7 @@ const MODELS_DIR = path.join(DATA_DIR, 'models');
 const RECORDINGS_DIR = path.join(DATA_DIR, 'recordings');
 const LOG_FILE = path.join(DATA_DIR, 'meetintel.log');
 const ENV_FILE = path.join(DATA_DIR, '.env');
+const lmStudio = createLmStudioClient(readLmStudioConfig({ env: process.env, envFile: ENV_FILE }));
 
 const TRIAL_SECONDS = 20 * 60;
 const TRIAL_MAX_DOCS = 2;
@@ -225,7 +225,7 @@ const consents = consentGate.createConsentStore({ getDb: () => db, save: saveDb 
 function consentDestination(userId) {
   const settings = dbGet(
     'SELECT ai_provider, anthropic_key, openai_key, msft_tokens FROM user_settings WHERE user_id = ?', [userId]);
-  return consentGate.destinationFor({ settings, desktop: DESKTOP_MODE });
+  return consentGate.destinationFor({ settings, desktop: DESKTOP_MODE, lmStudioHost: lmStudio.host });
 }
 
 const handleConsent = consentGate.createConsentRouter({
@@ -502,48 +502,20 @@ function proxyOpenAI(anthropicBody, openaiKey, model) {
   });
 }
 
-function proxyLmStudio(body, model) {
-  return new Promise((resolve, reject) => {
-    const endpoint = new URL(LM_STUDIO_URL.replace(/\/$/, '') + '/chat/completions');
-    if (!['http:', 'https:'].includes(endpoint.protocol)) return reject(new Error('Invalid LM Studio URL protocol'));
-    const payload = JSON.parse(body);
-    const messages = [];
-    if (payload.system) messages.push({ role: 'system', content: payload.system });
-    messages.push(...(payload.messages || []));
-    const data = JSON.stringify({ model, messages, max_tokens: payload.max_tokens || 1024 });
-    const transport = endpoint.protocol === 'https:' ? https : http;
-    const request = transport.request(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) } }, response => {
-      let responseBody = '';
-      response.on('data', chunk => responseBody += chunk);
-      response.on('end', () => {
-        try {
-          const result = JSON.parse(responseBody);
-          const text = result.choices?.[0]?.message?.content || '';
-          resolve({ status: response.statusCode, body: JSON.stringify({ content: [{ type: 'text', text }], model: result.model || model }) });
-        } catch (error) { reject(error); }
-      });
-    });
-    request.setTimeout(60000, () => request.destroy(new Error('LM Studio request timed out')));
-    request.on('error', reject);
-    request.end(data);
-  });
-}
-
 // Run one LLM completion through the user's configured provider/key.
 // Returns assistant text, or null on any failure (caller falls back gracefully).
+// The exception is LM Studio, whose failures throw so the user is told.
 // Forces a cheap model for cost control unless the user already runs a cheap one.
 async function llmComplete(userId, { system, messages, max_tokens = 512 }) {
   const s = dbGet(`SELECT ai_provider, ai_model, anthropic_key, openai_key FROM user_settings WHERE user_id = ${userId}`);
   if (!s) return null;
   const provider = s.ai_provider || 'openai';
+  if (provider === 'lmstudio') {
+    return (await lmStudio.complete({ system, messages, max_tokens })).content[0].text;
+  }
   const body = JSON.stringify({ system, messages, max_tokens });
   const CHEAP_ANTHROPIC = 'claude-haiku-4-5-20251001', CHEAP_OPENAI = 'gpt-4o-mini';
   try {
-    if (provider === 'lmstudio') {
-      const r = await proxyLmStudio(body, LM_STUDIO_MODEL);
-      if (r.status !== 200) throw new Error('LM Studio request failed');
-      return JSON.parse(r.body)?.content?.[0]?.text || null;
-    }
     const useAnthropic = provider === 'anthropic' || (s.openai_key || '').startsWith('sk-ant-');
     if (useAnthropic) {
       const key = provider === 'anthropic' ? s.anthropic_key : s.openai_key;
@@ -1355,7 +1327,7 @@ const server = http.createServer(async (req, res) => {
     const ts = trialStatus(user);
     return json(res, 200, {
       provider: s?.ai_provider || 'openai',
-      model: s?.ai_provider === 'lmstudio' ? LM_STUDIO_MODEL : (s?.ai_model || 'gpt-4o'),
+      model: s?.ai_provider === 'lmstudio' ? lmStudio.model : (s?.ai_model || 'gpt-4o'),
       hasAnthropicKey: !!(s?.anthropic_key) || (s?.openai_key || '').startsWith('sk-ant-'),
       hasOpenaiKey: isRealOpenAIKey(s?.openai_key),
       hasEiaKey: !!(s?.eia_api_key),
@@ -1672,13 +1644,7 @@ const server = http.createServer(async (req, res) => {
       : (isOpenAIModel ? rawModel : 'gpt-4o');
     const body = await readBody(req);
     try {
-      if (provider === 'lmstudio') {
-        const parsedBody = JSON.parse(body);
-        parsedBody.model = LM_STUDIO_MODEL;
-        const result = await proxyLmStudio(JSON.stringify(parsedBody), LM_STUDIO_MODEL);
-        res.writeHead(result.status, { 'Content-Type': 'application/json' });
-        return res.end(result.body);
-      }
+      if (provider === 'lmstudio') return json(res, 200, await lmStudio.complete(JSON.parse(body)));
       if (provider === 'anthropic') {
         const apiKey = s?.anthropic_key;
         if (!apiKey) return json(res, 400, { error: 'No Anthropic API key saved. Go to Settings to add your key.' });
@@ -1708,7 +1674,7 @@ const server = http.createServer(async (req, res) => {
         return res.end(result.body);
       }
     } catch(e) {
-      log('proxy error:', e instanceof SyntaxError ? describeError(e) : e.message);
+      log('proxy error:', e instanceof SyntaxError ? describeError(e) : (e.logMessage || e.message));
       return json(res, 500, { error: e.message });
     }
   }
@@ -1780,10 +1746,16 @@ const server = http.createServer(async (req, res) => {
       + 'If unsure about a word, leave it unchanged.';
     const userMsg = (context ? 'Context/glossary:\n' + context.slice(0, 4000) + '\n\n' : '')
       + 'Transcript to correct:\n' + text;
-    const corrected = await llmComplete(userId, {
-      system, messages: [{ role: 'user', content: userMsg }],
-      max_tokens: Math.min(1024, Math.ceil(text.length / 2) + 64)
-    });
+    let corrected;
+    try {
+      corrected = await llmComplete(userId, {
+        system, messages: [{ role: 'user', content: userMsg }],
+        max_tokens: Math.min(1024, Math.ceil(text.length / 2) + 64)
+      });
+    } catch (e) {
+      log('refine error:', e.logMessage || e.message);
+      return json(res, 502, { error: 'ai_failed', message: e.message });
+    }
     const out = (corrected && corrected.trim()) ? corrected.trim() : text;
     return json(res, 200, { text: out });
   }

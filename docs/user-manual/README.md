@@ -404,7 +404,7 @@ The app also contacts outside services without meeting content: market data (EIA
 ## Known limitations
 
 - **Consent:** the announcement wording is not approved by counsel, and the record is the host's statement, not proof. The room camera is turned off.
-- **AI backends:** only OpenAI and Anthropic. LM Studio, Claude Code and Codex cannot be selected.
+- **AI backends:** OpenAI, Anthropic and LM Studio. Claude Code and Codex cannot be selected. LM Studio has not passed the checks needed to call an installation local.
 - **Local use:** meeting text can leave your network, as listed above.
 - **Sources:** cards and spoken answers do not reliably name their sources.
 - **Spoken voice:** does not load, so answers and the consent announcement are not spoken.

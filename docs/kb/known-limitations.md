@@ -7,11 +7,11 @@ applies_to: Settings and live meeting screen
 ---
 
 ## Short answer
-The spoken voice does not load, so answers appear only on cards and you must read the consent announcement aloud. There is no local AI backend, reliable source citation, typed question box, speaker identification or cross-meeting memory. The consent step uses draft wording that no lawyer has approved, and the room camera is turned off.
+The spoken voice does not load, so answers appear only on cards and you must read the consent announcement aloud. The LM Studio option is not yet verified for local-only use. There is no reliable source citation, typed question box, speaker identification or cross-meeting memory. The consent step uses draft wording that no lawyer has approved, and the room camera is turned off.
 
 ## Steps
 1. Do not treat the consent step as proof of consent or of meeting any law; it records the host's statement. Ask a lawyer what your meetings require.
-2. Choose only **OpenAI** or **Anthropic (Claude)**. LM Studio, Claude Code and Codex are not available, and meeting text can leave your network.
+2. Choose **OpenAI**, **Anthropic (Claude)** or **LM Studio (local)**. Claude Code and Codex are not available. Do not rely on any choice to keep meeting data on your network; that has not been verified.
 3. Verify answers and cards; they do not reliably name sources. Questions are by voice only.
 4. Do not expect **Others only** to keep your words out of cards, or any speaker identification.
 5. Use the app for cards and action items. It does not create plans, documents, slides or code changes, and only uploaded documents serve as organisational data. No bot joins Zoom, Teams or Meet.
