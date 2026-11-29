@@ -329,7 +329,7 @@ async function gateRun(page, server) {
   const id = await meetingId(page);
   const [record] = (await records(server, id)).slice(-1);
   assert.ok(!Number.isNaN(Date.parse(record.granted_at)));
-  assert.equal(record.wording_version, 'unapproved-draft-1');
+  assert.equal(record.wording_version, 'unapproved-draft-2');
   assert.equal(record.wording_approved, 0);
   assert.deepEqual(record.modes, ['microphone']);
   assert.equal(record.destination.server, 'this-computer');

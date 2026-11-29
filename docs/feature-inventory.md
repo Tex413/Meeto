@@ -36,7 +36,7 @@ This inventory maps the source to customer help. A route used only by a screen i
 
 ## Absent from this build
 
-The charter's consent step, LM Studio, Claude Code and Codex backends, enforced source citations, plan, document and slide generation, cross-meeting project memory, connected organisational systems and configurable avatar have no matching control in the screens or server. They appear only as limitations.
+LM Studio is selectable in Settings, but has not passed the local-claim gate. The charter's consent step, Claude Code and Codex backends, enforced source citations, plan, document and slide generation, cross-meeting project memory, connected organisational systems and configurable avatar have no matching control in the screens or server. They appear only as limitations.
 
 ## Not verified
 
