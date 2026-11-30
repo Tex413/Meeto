@@ -17,7 +17,10 @@ https.request = (options, onResponse) => {
   const request = new EventEmitter();
   request.write = () => {};
   request.end = () => {
-    if (options.hostname !== 'api.openai.com') {
+    // Lets a test see every outbound request the server attempted, answered or not.
+    process.stdout.write(`outbound ${options.hostname}${options.path}\n`);
+    const fakeQuote = options.hostname === 'query1.finance.yahoo.com' && process.env.FAKE_STOCK_QUOTE;
+    if (options.hostname !== 'api.openai.com' && !fakeQuote) {
       setImmediate(() => request.emit('error', new Error('outbound blocked in tests')));
       return;
     }
@@ -25,7 +28,9 @@ https.request = (options, onResponse) => {
     response.statusCode = 200;
     setImmediate(() => {
       onResponse(response);
-      response.emit('data', JSON.stringify({ choices: [{ message: { content: process.env.FAKE_REFINED } }] }));
+      response.emit('data', fakeQuote
+        ? JSON.stringify({ chart: { result: [{ meta: JSON.parse(fakeQuote) }] } })
+        : JSON.stringify({ choices: [{ message: { content: process.env.FAKE_REFINED } }] }));
       response.emit('end');
     });
   };
