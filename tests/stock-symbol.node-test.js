@@ -108,6 +108,24 @@ test('the real server has no default symbol, and saves, validates, keeps and cle
   assert.equal(await saved(), '');
 });
 
+test('the real server requests a quote only for a saved symbol, then puts it in the prompt data', async t => {
+  const env = { FAKE_STOCK_QUOTE: JSON.stringify({ regularMarketPrice: 22, previousClose: 20 }) };
+  const server = await startServer(t, { dataDir: tempDataDir(t), env });
+  const headers = await register(server);
+  const get = async url => (await server.send('GET', url, { headers })).body;
+  const stockRequests = () => server.output().match(/outbound query1\.finance\.yahoo\.com\S*/g) || [];
+
+  await get('/api/stock-price');
+  assert.equal((await get('/api/intel-snapshot')).text, '');
+  assert.deepEqual(stockRequests(), []);
+
+  await server.send('POST', '/user/settings', { headers, body: { stockSymbol: 'ACME' } });
+  const quote = await get('/api/stock-price');
+  assert.deepEqual([quote.symbol, quote.price, quote.changePercent], ['ACME', 22, 10]);
+  assert.equal((await get('/api/intel-snapshot')).text, 'ACME stock $22.00 (+10.0%)');
+  assert.deepEqual(stockRequests(), ['outbound query1.finance.yahoo.com/v8/finance/chart/ACME']);
+});
+
 test('the badge is hidden and silent with no symbol, and shows a saved symbol\'s quote', async () => {
   const badge = { style: {}, dataset: {}, textContent: '', title: '', className: '' };
   const requests = [];
