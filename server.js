@@ -8,6 +8,7 @@ const { createLicensing, CHECKOUT_PRODUCT } = require('./license');
 const { describeError, redactLogFile } = require('./log-redaction');
 const { createMeetingDeleter } = require('./meeting-delete');
 const { createTrialCleanup } = require('./trial-cleanup');
+const { createOrphanSweep } = require('./orphan-sweep');
 const { createLocalControlGuard, resolveLocalControlSettings } = require('./local-control');
 const consentGate = require('./consent-gate');
 const { createStockTicker, normalizeSymbol } = require('./stock-ticker');
@@ -361,6 +362,17 @@ const cleanupExpiredTrials = createTrialCleanup({
   getDb: () => db, saveDb, deleteMeeting, log, trialSeconds: TRIAL_SECONDS, deleteAfterMs: TRIAL_DELETE_AFTER_MS,
 });
 setInterval(cleanupExpiredTrials, 60 * 60 * 1000);
+
+const orphanSweep = createOrphanSweep({ getDb: () => db, saveDb, recordingsDir: RECORDINGS_DIR, log });
+// Also run once at startup, from the listen callback: before that the database is not open.
+function runOrphanSweep() {
+  try {
+    orphanSweep.sweep();
+  } catch (e) {
+    log('Orphan sweep failed:', describeError(e));
+  }
+}
+setInterval(runOrphanSweep, 60 * 60 * 1000);
 
 // ── request helpers ────────────────────────────────────────────
 function readBody(req) {
@@ -1466,7 +1478,9 @@ const server = http.createServer(async (req, res) => {
     // One file per consent record: a re-announcement must not overwrite the earlier part.
     const filename = `meeting-${meetingId}-${consent.id}.webm`;
     const dest = path.join(RECORDINGS_DIR, filename);
+    const uploadDone = orphanSweep.trackUpload(filename);
     const ws = fs.createWriteStream(dest);
+    ws.once('close', uploadDone);   // after 'finish' has saved the reference, or after a failure
     req.pipe(ws);
     ws.on('finish', () => {
       db.run(`UPDATE meetings SET recording_path=? WHERE id=${meetingId}`, [filename]);
@@ -1859,6 +1873,7 @@ const serverReady = new Promise((resolve, reject) => {
       server.off('error', reject);
       const localControlNotice = localControl.startupNotice();
       if (localControlNotice) log(localControlNotice);
+      runOrphanSweep();   // only once the port is ours, so a second copy never sweeps
       log(`Meetintel v${VERSION} build ${BUILD} running at http://${HOST}:${PORT}`);
       resolve();
       // Spawn the inference worker now so Whisper/embedder are warm (it logs

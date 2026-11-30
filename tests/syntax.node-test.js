@@ -18,6 +18,7 @@ const SOURCES = [
   'log-redaction.js',
   'meeting-delete.js',
   'trial-cleanup.js',
+  'orphan-sweep.js',
   'local-control.js',
   'speech-mute.js',
   'consent-gate.js',

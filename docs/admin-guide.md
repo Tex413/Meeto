@@ -175,6 +175,8 @@ The data directory (`DATA_DIR`) contains:
 
 Browser-held items (wake word, injection mode, Context text) are not in this directory.
 
+At startup and every hour, the server removes cached research and recording files whose meeting no longer exists. It only removes files named like its own recordings (`meeting-<number>.webm` or `meeting-<number>-<id>.webm`) whose meeting number the current database has already used, so recordings newer than a restored or replaced database are left in place. A file that cannot be deleted is named in `meetintel.log` and tried again on the next run.
+
 ### Back up
 
 1. End meetings and stop the application (`docker compose down`, stop the `npm start` process, or close the desktop app).
