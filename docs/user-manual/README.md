@@ -190,7 +190,7 @@ The amount shown as **$… est.** in the controls bar is a rough figure from car
 
 ## Ask a spoken question
 
-**Known fault:** the spoken voice does not load in this version. Answers appear as **board member** cards but are not spoken, and you must read the consent announcement aloud. The descriptions of speech below are how the app is designed to behave.
+The first spoken answer needs a one-time voice download, so connect to the internet once; the voice is then saved for later meetings. Until it has downloaded, answers appear as **board member** cards without sound.
 
 You ask by voice. There is no box for typing questions.
 
@@ -409,7 +409,7 @@ The app also contacts outside services without meeting content: market data (EIA
 - **AI backends:** only OpenAI and Anthropic. LM Studio, Claude Code and Codex cannot be selected.
 - **Local use:** meeting text can leave your network, as listed above.
 - **Sources:** cards and spoken answers do not reliably name their sources.
-- **Spoken voice:** does not load, so answers and the consent announcement are not spoken.
+- **Spoken voice:** needs a one-time voice download from the internet before the first spoken answer.
 - **Asking:** voice only. No typed questions.
 - **Speakers:** no speaker identification. **Others only** does not keep your words out of cards.
 - **Materials:** the app makes cards and an action-item list. It does not create plans, documents, slides or code changes.
