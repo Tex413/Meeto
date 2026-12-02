@@ -24,6 +24,7 @@ This inventory maps the source to customer help. A route used only by a screen i
 | `index.html:845, 1182-1280`, `main.js`; `server.js:1447-1500` | Record A/V; `/recording/*` | UM: Record screen and audio; `record-av` |
 | `index.html:1025-1056, 1282-1367, 1382-1497`; `server.js:1433-1438, 1528-1543` | History, playback, Generate transcript; `/meetings`, `/meeting/<id>`, `/meeting/transcript` | UM: Review past meetings; `history`, `generate-transcript` |
 | `index.html:1499-1512`; `meeting-delete.js`; `server.js:1545-1548` | Delete meeting | UM: Delete a meeting; `delete-meeting` |
+| `trial-cleanup.js`, `orphan-sweep.js`; `server.js` (hourly timer) | Expired-trial cleanup of meetings, cached research, recordings and documents; hourly sweep of leftover research rows and recording files | Admin: Trial limits and automatic deletion, Logs and meeting data; `free-trial` |
 | `index.html:851`; `server.js:1550-1563` | Export CSV; `/export/csv` | UM: Export cards to CSV; `export-csv` |
 | `index.html:852, 3198-3205` | Clear all | UM: Clear the live screen; `old-text-in-new-meeting` |
 | `index.html:2015-2024`, `local-control.js`, `mcp-server.js`; `server.js:1121-1151` | Remote start and stop, MCP; `/api/local/*` | UM: Start and stop listening from another program; Admin: Remote start and stop; `remote-control`, `remote-control-not-working` |
