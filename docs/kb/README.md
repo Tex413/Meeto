@@ -59,6 +59,8 @@ This file is an index. It is not a knowledge article.
 
 - [Does my meeting data leave my computer?](data-privacy.md)
 - [What are the known limitations of this version?](known-limitations.md)
+- [Can I use LM Studio, Claude Code, Codex or a fully local setup?](local-ai-and-other-backends.md)
+- [Can Meeteor write plans, documents or slides, cite sources or remember earlier meetings?](plans-documents-and-memory.md)
 
 ## Load into Sulenna
 
