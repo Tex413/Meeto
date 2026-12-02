@@ -1,0 +1,49 @@
+'use strict';
+
+// Only the HTTP transport and inference worker are faked. Routes, SQL, provider
+// request construction and browser functions in these tests are the product's.
+require('./server-preload');
+const { EventEmitter } = require('node:events');
+const https = require('node:https');
+https.request = (options, onResponse) => {
+  const req = new EventEmitter();
+  let payload = '';
+  req.write = chunk => { payload += chunk; };
+  req.setTimeout = () => req;
+  req.destroy = error => { if (error) req.emit('error', error); };
+  req.end = chunk => {
+    if (chunk) payload += chunk;
+    setImmediate(() => {
+      const anthropic = options.hostname === 'api.anthropic.com';
+      if (!anthropic && options.hostname !== 'api.openai.com') {
+        req.emit('error', new Error('External network disabled in flow tests'));
+        return;
+      }
+      const key = anthropic ? options.headers['x-api-key'] : options.headers.Authorization?.replace('Bearer ', '');
+      const expected = anthropic ? 'sk-ant-flow-valid' : 'sk-flow-valid';
+      const response = new EventEmitter();
+      response.statusCode = key === expected ? 200 : 401;
+      onResponse(response);
+      if (key !== expected) {
+        response.emit('data', JSON.stringify({ error: { type: 'authentication_error', message: 'Invalid API key' } }));
+      } else {
+        const body = JSON.parse(payload);
+        const system = body.system || body.messages?.find(m => m.role === 'system')?.content || '';
+        const text = system.includes('Extract action items')
+          ? '["Send the release notes by Friday","Schedule the customer review"]'
+          : system.includes('surfacing insight cards')
+            ? '[{"tag":"action","title":"Release notes","body":"Send the release notes by Friday."}]'
+          : system.includes('direct question')
+            ? (system.includes('Alex will send the release notes by Friday.')
+              ? 'We agreed to send the release notes by Friday.'
+              : 'I do not have the meeting discussion needed to answer that.')
+            : 'OK';
+        response.emit('data', JSON.stringify(anthropic
+          ? { content: [{ type: 'text', text }] }
+          : { choices: [{ message: { content: text } }], model: body.model }));
+      }
+      response.emit('end');
+    });
+  };
+  return req;
+};

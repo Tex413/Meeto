@@ -12,7 +12,7 @@ services:
       - NODE_ENV=production
       - DATA_DIR=/app/data
       - PORT=7432
-      - PUBLIC_URL=${PUBLIC_URL:-https://meetintel.io}
+      - PUBLIC_URL=${PUBLIC_URL:-http://localhost:7432}
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "node", "-e", "require('http').get('http://localhost:7432/auth/status', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
@@ -21,9 +21,8 @@ services:
       retries: 3
       start_period: 15s
 
-  # Cloudflare tunnel for meetintel.io → routes to the meetintel container.
-  # Set TUNNEL_TOKEN in a .env file next to this compose, and in the Cloudflare
-  # dashboard point the tunnel's public hostname to: http://meetintel:7432
+  # Optional locally managed Cloudflare tunnel. Supply data/cloudflared/config.yml
+  # and its referenced credentials; route your hostname to http://meetintel:7432.
   # Only starts when you run with the "tunnel" profile: docker-compose --profile tunnel up -d
   cloudflared:
     image: cloudflare/cloudflared:latest

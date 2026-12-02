@@ -1,21 +1,86 @@
-# Meeto
+# Meeteor
 
-Real-time AI meeting assistant — self-hosted web service.
+Meeteor captures a live meeting transcript, produces AI insight cards and spoken-question answers, and keeps action items for review and export. **This build uses cloud AI:** cards, answers, extraction and transcript cleanup send meeting text to OpenAI or Anthropic with your own API key. Whisper runs on the app server; Chrome Web Speech uses the browser vendor's speech service.
 
+The product is **Meeteor**. `Meeto` is an earlier name retained in `MEETO_BASE_URL` and `Meeto.vbs`. `Meetintel` is the legacy package, installer and some screen labels; `meetintel.sqlite`, `meetintel.log`, Docker service `meetintel` and `MEETINTEL2-` license keys retain that name for compatibility. They refer to this same product, not other installations.
+
+## Install and run from source on Windows
+
+Use Node.js 24 with npm, Chrome for Web Speech, and a working microphone. Run these commands in PowerShell in this checkout:
+
+```powershell
+npm ci --no-audit --no-fund
+npm start
 ```
-npm install
-npm start          # runs the web app at http://localhost:7432
+
+`npm ci` installs exactly `package-lock.json`; do not substitute `npm install` for a reproducible install. Keep the terminal open. Open **http://localhost:7432**. Check **http://localhost:7432/version** for runtime version `2.1.0`. Stop with Ctrl+C when no meeting is active.
+
+No configuration file is required for localhost. Data is stored in this folder's `data` directory. Optional server settings go in `data/.env`; see [configuration, backups and upgrades](docs/admin-guide.md). To use a different web port, set `$env:PORT = '7440'` before `npm start` and open that port. The web server listens on all interfaces, so use your firewall to limit access. Other-computer browser microphone access requires HTTPS.
+
+### First meeting, from account to deletion
+
+1. On the web sign-in page select **Create account**, enter your email and a password of at least 6 characters twice, then select **Create account & start trial**. Desktop uses a single local user instead of accounts.
+2. Open **Settings** (gear), select **OpenAI** or **Anthropic (Claude)** and a matching model, paste your provider's API key in its field, then **Save**. Keys are saved on this server; protect the data directory. AI usage is billed by your provider, separately from the app license.
+3. Select **Debug log**, then **Test AI**. Look for **AI test passed**. An invalid key produces an error card; fix it in Settings before continuing. The web trial includes 20 minutes of Whisper audio and 2 document uploads. About 7 days after its Whisper time is exhausted, trial meeting data is automatically deleted.
+4. Enter a **Session title**, optionally add **Context** or documents, and select **Record**. Select **Whisper** next to **STT**, or **Web Speech** in Chrome. Whisper's first use downloads a model and may take time.
+5. Select **Start listening**. Complete **Consent before capture** with everyone present, read the announcement aloud if it cannot play, and allow microphone access. The wording is a draft; the saved host statement is not proof of consent. Confirm that words appear in **Live transcript**.
+6. Speak at least a few sentences and allow an analysis interval (20 seconds by default). AI may produce cards when it finds useful material. To ask a question, say the wake word shown beside the orb (default **Craig**) and your question together. Pause at least 8 seconds before another question. Answers appear as **board member** cards. Keep **Mute voice** off for spoken playback.
+7. Before ending, select **Extract** in **To-dos** after at least 20 transcript words. Review the results; add or correct tasks manually as needed. **Export action items** downloads `action-items.txt`. Pin or delete insight cards with their card buttons.
+8. Select **Stop**, wait for the final words, then **End**. Open **History**, select the saved meeting, and review **Cards**, **Transcript** and **To-dos**. Use **Export to-dos** there to download saved tasks. **Export CSV** on the toolbar downloads saved card rows, excluding deleted cards; it does not export transcripts or to-dos.
+9. In that History detail, select the trash button and confirm deletion. The meeting disappears. Deleting it does not erase separate exports or backups. Uploaded context documents are account-wide; remove them separately under **Documents** when no longer wanted.
+10. Use **Sign out** on the toolbar. To reset a forgotten web password, select **Forgot password?**. Without configured SMTP, no email is sent: the server operator retrieves the one-hour reset link from `data/meetintel.log` or the admin console. Never share that log publicly.
+
+Detailed controls and limitations: [user manual](docs/user-manual/README.md), [privacy](docs/kb/data-privacy.md), [known limitations](docs/kb/known-limitations.md), and [all help articles](docs/kb/README.md).
+
+## Windows desktop build
+
+After `npm ci`, `npm run desktop` runs the Electron development app. It skips licensing and opens developer tools. `npm run dist` creates the Windows installer under `dist/`; packaging is not a usability test. A packaged installation requires a signed license from the operator, entered on its activation screen. No public download service is included in this repository.
+
+The desktop server uses **7433**, binds only to `127.0.0.1`, and has no account sign-in. Source web (`npm start`) uses **7432** and accounts. Desktop stores its data under Electron's user-data directory, not this checkout's `data`. Never proxy or tunnel the desktop server: any local program can act as its user. Cloud AI still applies to the desktop app.
+
+## Verify the checkout
+
+```powershell
+npm run verify
+node docs/validate-help.js
 ```
+
+Tests use isolated fixture data and fake providers; they do not prove microphone quality, real-provider access, or daily usability. Real speech and provider checks remain part of the owner's acceptance run.
 
 ## Local recording control (Stream Deck, MCP, other automation)
 
-`server.js` exposes three loopback-only, unauthenticated endpoints for triggering the recording
-already-open in a logged-in browser tab on the *same machine* — they are never reachable from
-Meeto's hosted multi-user service, only from `127.0.0.1`/`::1`:
+`server.js` exposes three endpoints, with no login, for triggering the recording
+already-open in a logged-in browser tab on the *same machine*:
 
 - `GET /api/local/events` — Server-Sent Events stream a browser tab subscribes to.
 - `POST /api/local/start-recording`
 - `POST /api/local/stop-recording`
+
+All three accept only a loopback connection with a loopback `Host` (`localhost`, `127.0.0.1` or `[::1]`), no
+proxy headers (`X-Forwarded-For`, `-Host`, `-Proto`, `X-Real-IP`, `Forwarded`, `Via`, `CF-Connecting-IP`), no
+non-loopback `Origin` and no cross-site `Sec-Fetch-Site`.
+
+Those checks cannot detect a same-host proxy that rewrites `Host` and adds no forwarding headers (nginx's default
+`proxy_pass http://127.0.0.1:7432` does this), so the two POST endpoints are **refused unless configured**:
+
+| Server | `LOCAL_CONTROL_TOKEN` | `PUBLIC_URL` (or `APP_URL`) | Start/stop |
+| --- | --- | --- | --- |
+| any | set | any | needs `Authorization: Bearer <LOCAL_CONTROL_TOKEN value>` |
+| desktop app | unset | unset or loopback | allowed without a token |
+| `npm start` or Docker with `LOCAL_CONTROL_ALLOW_TOKENLESS=1` | unset | unset or loopback | allowed without a token |
+| `npm start` or Docker without it | unset | unset or loopback | refused |
+| any | unset | not loopback | refused |
+
+Set `LOCAL_CONTROL_TOKEN` to a long random value, and give the same value to each controller. For a server on your
+own machine whose controller cannot send a token, set `LOCAL_CONTROL_ALLOW_TOKENLESS=1` instead. **That opt-in is
+unsafe behind any proxy or tunnel**, and so is putting a proxy in front of the desktop app, which has no login.
+
+The server reads these settings (and `PUBLIC_URL`/`APP_URL` for this check) at startup from its environment, then
+from `DATA_DIR/.env`. The server logs which mode applies when start/stop is disabled or tokenless.
+
+The event stream takes no token, because the browser tab cannot send one. It carries only start/stop signals and
+cannot start capture, but through a header-less proxy an outsider could see when they happen and be counted in
+`listeners`.
 
 ### MCP server
 
@@ -32,19 +97,21 @@ To point Claude Desktop at it, add to its MCP config (`claude_desktop_config.jso
 ```json
 {
   "mcpServers": {
-    "meeto": {
+    "meeteor": {
       "command": "node",
-      "args": ["S:\\source\\repos\\Meeteor\\mcp-server.js"]
+      "args": ["C:\\path\\to\\Meeteor\\mcp-server.js"]
     }
   }
 }
 ```
 
-For Claude Code, add the same server via `claude mcp add meeto -- node S:\source\repos\Meeteor\mcp-server.js`
+For Claude Code, add the same server via `claude mcp add meeteor -- node C:\path\to\Meeteor\mcp-server.js`
 (adjust the path to wherever this repo lives).
 
-Meeto must already be running (`npm start`) and logged in in a browser tab for either tool to have
+Meeteor must already be running (`npm start`) and logged in in a browser tab for either tool to have
 any effect — the MCP server and the Stream Deck tile are just remote triggers for that existing
-session, not a way to run Meeto headless.
+session, not a way to run Meeteor headless.
 
-Set `MEETO_BASE_URL` if Meeto isn't running on the default `http://127.0.0.1:7432`.
+Set `MEETO_BASE_URL` if Meeteor isn't running on the default `http://127.0.0.1:7432`. If the server has
+`LOCAL_CONTROL_TOKEN`, set it in the MCP server's environment too (it does not read `DATA_DIR/.env`). A controller
+that cannot send the bearer header (check your Stream Deck tile) only works with a tokenless setup in the table above.

@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Meetintel</title>
+<title>Meeteor</title>
+<script type="importmap">{"imports":{"onnxruntime-web/wasm":"/vendor/onnx/ort.wasm.min.mjs"}}</script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
 <style>
 :root {
@@ -152,7 +153,7 @@ html, body {
   outline: none;
 }
 
-/* ── Board-member presence orb + BKV stock badge ──
+/* ── Board-member presence orb + stock badge ──
    One reactive "orb" rather than a separate waveform/avatar — its glow/scale
    respond to mic amplitude while listening (--amp, driven by JS reusing the
    existing analyserNode), and to a distinct thinking pulse during LLM calls.
@@ -204,6 +205,17 @@ html, body {
 }
 .presenter-exit:hover { background: var(--surface3); color: var(--text); }
 .presenter-hint { position: absolute; bottom: 26px; font-size: 12px; color: var(--text3); }
+
+/* ── Voice mute (above presenter view and every overlay) ── */
+.voice-mute {
+  position: fixed; right: 18px; bottom: 18px; z-index: 3000;
+  display: flex; align-items: center; gap: 7px;
+  background: var(--surface2); border: 1px solid var(--border2); color: var(--text);
+  font-size: 13px; font-weight: 600; padding: 9px 15px; border-radius: 99px; cursor: pointer;
+  font-family: inherit; box-shadow: 0 6px 24px rgba(0,0,0,0.5);
+}
+.voice-mute:hover { background: var(--surface3); }
+.voice-mute.muted { background: linear-gradient(var(--danger-bg), var(--danger-bg)), var(--surface2); border-color: var(--danger-border); color: var(--danger-text); }
 
 /* ── Suggestion banner (suggest & approve mode) ── */
 .suggestion-banner {
@@ -667,11 +679,13 @@ html, body {
   backdrop-filter: blur(5px);
   z-index: 1000; display: flex;
   align-items: center; justify-content: center; padding: 24px;
+  /* The capture bar stays on top of dialogs, so they keep clear of it. */
+  padding-bottom: max(24px, calc(var(--capture-clearance, 0px) + 8px));
 }
 .overlay-card {
   background: var(--surface); border: 1px solid var(--border2);
   border-radius: 20px; padding: 32px 28px;
-  width: 100%; max-width: 440px;
+  width: 100%; max-width: 440px; max-height: 100%; overflow-y: auto;
   box-shadow: 0 32px 80px rgba(0,0,0,0.6);
   position: relative;
 }
@@ -685,6 +699,26 @@ html, body {
   transition: background 0.15s;
 }
 .overlay-close:hover { background: var(--surface3); }
+
+/* ── Meeting consent ── */
+.consent-overlay { z-index: 1200; }
+.consent-overlay .overlay-card { max-width: 560px; }
+.consent-draft { font-size: 11px; font-weight: 700; color: var(--warn-text); margin-bottom: 8px; }
+.consent-text { font-size: 15px; line-height: 1.6; margin-bottom: 12px; }
+.consent-status { font-size: 12px; color: var(--text2); margin: 10px 0; }
+.consent-check { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; margin-bottom: 10px; cursor: pointer; }
+.capture-bar {
+  position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 2000;
+  display: flex; align-items: center; gap: 10px; padding: 8px 14px;
+  background: var(--surface); border: 1px solid var(--border2); border-radius: 99px;
+  box-shadow: 0 8px 30px rgba(0,0,0,0.5); font-size: 12px; font-weight: 600;
+  width: max-content; max-width: calc(100% - 360px); flex-wrap: wrap; justify-content: center;
+}
+/* On a narrow screen the bar sits above the voice mute button instead of beside it. */
+@media (max-width: 900px) { .capture-bar { max-width: calc(100% - 24px); bottom: 68px; } }
+.capture-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--text3); }
+.capture-bar.on { border-color: #ef4444; }
+.capture-bar.on .capture-dot { background: #ef4444; animation: pulse 1.5s infinite; }
 
 .settings-row { margin-bottom: 16px; }
 .settings-row label { font-size: 11px; font-weight: 700; color: var(--text2); display: block; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.06em; }
@@ -822,7 +856,7 @@ html, body {
     <!-- Brand -->
     <div class="tb-brand">
       <div class="brand-icon">☄️</div>
-      <span class="brand-name">Meetintel</span>
+      <span class="brand-name">Meeteor</span>
     </div>
     <div class="topbar-sep"></div>
     <!-- Session -->
@@ -852,16 +886,16 @@ html, body {
     <button class="btn small" onclick="clearAll()" title="Clear all"><i class="ti ti-trash" aria-hidden="true"></i></button>
     <button class="btn small" onclick="testAI()" title="Test AI connection" id="testAIBtn"><i class="ti ti-plug" aria-hidden="true"></i> Test AI</button>
     <button class="btn small" onclick="toggleDbg()" title="Debug log"><i class="ti ti-bug" aria-hidden="true"></i></button>
-    <button class="btn small" onclick="toggleRoomCamera()" id="cameraToggleBtn" title="Enable room camera — presence/hand-raise detection only, ephemeral, nothing ever recorded or sent anywhere"><i class="ti ti-camera" aria-hidden="true"></i></button>
+    <button class="btn small" onclick="toggleRoomCamera()" id="cameraToggleBtn" style="display:none" title="Enable room camera — presence/hand-raise detection only, ephemeral, nothing ever recorded or sent anywhere"><i class="ti ti-camera" aria-hidden="true"></i></button>
     <button class="btn small" onclick="openSettings()" title="Settings"><i class="ti ti-settings" aria-hidden="true"></i></button>
     <button class="btn small" onclick="doLogout()" title="Sign out"><i class="ti ti-lock" aria-hidden="true"></i></button>
     <div class="topbar-sep"></div>
-    <!-- Board-member presence + BKV stock -->
+    <!-- Board-member presence + stock badge (hidden until a symbol is saved in Settings) -->
     <div class="presence-group" title="Meeteor">
       <span class="camera-badge" id="cameraBadge"></span>
       <div class="presence-orb" id="presenceOrb" onclick="openPresenterView()" style="cursor:pointer" title="Click to expand for the room"></div>
       <button class="wake-badge" id="wakeBadge" onclick="openSettings()"></button>
-      <span class="stock-badge" id="bkvBadge" title="BKV Corporation">BKV --</span>
+      <span class="stock-badge" id="stockBadge" style="display:none"></span>
     </div>
   </div>
 
@@ -877,9 +911,9 @@ html, body {
 
   <div class="controls-bar">
     <div class="ctrl-group">
-      <label title="Web Speech: fast, cloud-based (Google). Whisper: accurate, fully local."><i class="ti ti-device-audio-tape" aria-hidden="true"></i> STT</label>
+      <label title="Web Speech uses browser cloud recognition. Whisper transcribes on the server; AI insights still use your selected provider."><i class="ti ti-device-audio-tape" aria-hidden="true"></i> STT</label>
       <button class="mode-btn" id="btnWebSpeech" onclick="setSttMode('webspeech')" title="Web Speech API — requires Chrome browser with Google speech keys. Does NOT work in Electron.">Web Speech <span style="font-weight:400;opacity:0.7">Chrome only</span></button>
-      <button class="mode-btn active" id="btnWhisper" onclick="setSttMode('whisper')" title="Whisper local AI — accurate, fully private, works offline, ~2-4s delay per chunk">Whisper <span style="font-weight:400;opacity:0.7">accurate·local</span></button>
+      <button class="mode-btn active" id="btnWhisper" onclick="setSttMode('whisper')" title="Whisper transcribes on the server after a model download; insight cards and transcript cleanup use your cloud AI provider">Whisper <span style="font-weight:400;opacity:0.7">server STT</span></button>
     </div>
     <div class="ctrl-sep"></div>
     <div class="ctrl-group">
@@ -968,7 +1002,7 @@ html, body {
 
     <div class="ctx-area">
         <label>Context — paste notes, study guide excerpts, client specifics</label>
-        <textarea id="ctx" placeholder="e.g. NOG (NYSE: NOG) uses Palantir Foundry for well master, budget, analytics. New ERP must integrate via REST API. Key contacts: Chad Schneider (Asst Controller), Gus Bell. Pat Schooler is Integration Architect — owns ERP-Foundry design and delivery. NOG has 12,000+ wells, 100+ operators, hundreds of thousands of monthly JIB transactions..."></textarea>
+        <textarea id="ctx" placeholder="e.g. The goal of this meeting, project background, systems involved, roles of the people attending, open questions, and terms or acronyms to know..."></textarea>
         <label class="ai-refine-opt" style="display:flex;align-items:center;gap:6px;margin-top:7px;font-size:11px;font-weight:500;text-transform:none;letter-spacing:0;color:var(--text2);cursor:pointer;">
           <input type="checkbox" id="aiRefineToggle" checked style="width:auto;margin:0;cursor:pointer;" />
           AI transcript cleanup <span style="color:var(--text3);">(uses your API key)</span>
@@ -1037,11 +1071,14 @@ html, body {
       <div class="hist-tabs">
         <button class="hist-tab active" onclick="showTab('cards')" id="tabCards">Cards</button>
         <button class="hist-tab" onclick="showTab('transcript')" id="tabTranscript">Transcript</button>
+        <button class="hist-tab" onclick="showTab('todos')" id="tabTodos">To-dos</button>
         <button class="hist-tab" onclick="showTab('recording')" id="tabRecording" style="display:none;">Recording</button>
       </div>
       <div class="hist-tab-content" id="histCards"></div>
       <div class="hist-tab-content" id="histTranscript" style="display:none;white-space:pre-wrap;font-size:12px;color:var(--text2);"></div>
+      <div class="hist-tab-content" id="histTodos" style="display:none;"></div>
       <div class="hist-tab-content" id="histRecording" style="display:none;">
+        <select id="histPart" class="mic-select" style="display:none;margin-bottom:8px;" onchange="showRecordingPart(this.value)" aria-label="Recording part"></select>
         <video id="histVideo" controls preload="metadata" style="width:100%;border-radius:8px;background:#000;"></video>
         <div style="margin-top:10px;display:flex;align-items:center;gap:8px;">
           <button class="btn small" id="genTranscriptBtn" onclick="generateTranscriptFromRecording()"><i class="ti ti-file-text" aria-hidden="true"></i> Generate transcript</button>
@@ -1057,9 +1094,48 @@ html, body {
   </div>
 </div>
 
+<!-- Instant voice mute: outside every panel and stacked above presenter view, so it is always reachable.
+     Declared before the script so the saved mute state shows as soon as the page runs. -->
+<button type="button" class="voice-mute" id="voiceMuteBtn" onclick="toggleVoiceMute()" aria-pressed="false" title="Stop the spoken voice at once and keep it silent until you unmute">
+  <i class="ti ti-volume" id="voiceMuteIcon" aria-hidden="true"></i> <span id="voiceMuteLabel">Mute voice</span>
+</button>
+
+<!-- Capture indicator: on screen the whole time anything is captured, above every overlay -->
+<div class="capture-bar" id="captureBar" role="status" style="display:none">
+  <span class="capture-dot"></span>
+  <span id="captureText"></span>
+  <button class="btn small" id="lateArrivalBtn" onclick="lateArrival()" title="Stops capture and announces again; capture restarts only if everyone agrees">Someone joined</button>
+  <button class="btn small danger" id="withdrawBtn" onclick="withdrawConsent()">Withdraw consent · stop all capture</button>
+</div>
+
+<!-- Meeting consent prompt (consent-prompt.js) -->
+<div class="overlay consent-overlay" id="consentOverlay" style="display:none">
+  <div class="overlay-card" role="dialog" aria-modal="true" aria-labelledby="consentTitle">
+    <button class="overlay-close" id="consentCloseBtn" title="Close (capture stays off)">×</button>
+    <h3 id="consentTitle">Consent before capture</h3>
+    <p class="consent-draft" id="consentDraft"></p>
+    <p class="consent-text" id="consentText"></p>
+    <p class="sub" id="consentClipNote" style="display:none">For A/V recording, the microphone records only this announcement and the answers, so they are part of the recording. The clip is discarded if anyone declines. Counsel has not approved this step.</p>
+    <button class="btn small" id="consentPlayBtn">Speak again</button>
+    <p class="consent-status" id="consentStatus" aria-live="polite"></p>
+    <label class="consent-check" id="consentReadRow"><input type="checkbox" id="consentReadAloud"> I read the whole announcement aloud to everyone present</label>
+    <label class="consent-check"><input type="checkbox" id="consentEveryone"> Everyone present heard it and agreed</label>
+    <div class="settings-row">
+      <label for="consentConfirmer">Your name (who is confirming)</label>
+      <input type="text" id="consentConfirmer" maxlength="120" autocomplete="off">
+    </div>
+    <button class="btn-upgrade" id="consentAgreeBtn" disabled>Record consent and start capture</button>
+    <button class="btn small" id="consentDeclineBtn" style="width:100%;justify-content:center;">Decline · capture stays off</button>
+  </div>
+</div>
+
+<script src="/speech-mute.js"></script>
+<script src="/consent-client.js"></script>
+<script src="/consent-prompt.js"></script>
 <script>
 const APP_BUILD = '__BUILD__';
 const IS_DESKTOP = ('__DESKTOP__' === '1');   // injected by server; A/V recording is desktop-only
+const ROOM_CAMERA_ENABLED = ('__ROOM_CAMERA__' === '1');   // off in sold builds pending counsel
 let listening = false;
 let transcript_final = '';
 let audioCtx = null, micStream = null, workletNode = null;
@@ -1118,8 +1194,118 @@ function updateTerse(val) {
 let currentMeetingId = null;
 let autoSaveTimer = null;
 let currentHistMeetingId = null;
+let historyTodos = [];
+let _meetingEnded = false;
+
+// ── meeting consent (rules: consent-client.js, server: consent-gate.js) ──
+async function consentFetch(url, body) {
+  const r = await fetch(url, body
+    ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+    : undefined);
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.message || d.error || ('HTTP ' + r.status));
+  return d;
+}
+
+// The announcement is the AI's voice too: the instant mute silences it, and the host then reads it aloud.
+const consentSpeaker = ConsentPrompt.createSpeaker({
+  synthesize: text => synthesizeSpeech(text),
+  setSpeaking: on => { _speaking = on; setPresenceState(on ? 'speaking' : listening ? 'listening' : 'idle'); },
+  isMuted: () => spokenAudio.isMuted()
+});
+document.getElementById('voiceMuteBtn').addEventListener('click', () => {
+  if (spokenAudio.isMuted()) consentSpeaker.mute();
+});
+
+const consentPrompt = ConsentPrompt.createConsentPrompt({
+  speak: consentSpeaker,
+  onCaptureChange: () => updateCaptureIndicator()
+});
+
+const consent = ConsentClient.createConsentController({
+  api: {
+    preview: (meetingId, modes) => consentFetch('/consent/preview?meetingId=' + meetingId + '&modes=' + modes.join(',')),
+    grant: body => consentFetch('/consent/grant', body),
+    withdraw: (meetingId, reason) => consentFetch('/consent/withdraw', { meetingId, reason })
+  },
+  prompt: consentPrompt,
+  stopCapture: stopAllCapture,
+  isRecording: () => _recording,
+  onError: message => { dbg(message); alert(message); }
+});
+
+// Resolves to null when capture must stay off. Consent belongs to a meeting, so one is
+// started first if none is active.
+async function ensureConsent(mode) {
+  if (!currentMeetingId) await startMeeting();
+  if (!currentMeetingId) return null;
+  const granted = await consent.ensure(currentMeetingId, [mode]);
+  updateCaptureIndicator();
+  return granted;
+}
+
+function stopAllCapture() {
+  stopListen();
+  stopRecord();
+  if (_cameraStarting) _cameraStopRequested = true;
+  if (_cameraStream) stopRoomCamera();
+  updateCaptureIndicator();
+}
+
+async function withdrawConsent() {
+  await consent.withdraw('withdrawn', currentMeetingId);
+  updateCaptureIndicator();
+}
+
+function activeModes() {
+  return [listening && _listenMode, _recording && 'recording', _cameraStream && 'camera'].filter(Boolean);
+}
+
+async function restartCapture(modes, clip) {
+  if (modes.includes('recording')) await startRecord(clip);
+  const listenMode = modes.find(mode => mode === 'microphone' || mode === 'webspeech');
+  if (listenMode) { setSttMode(listenMode === 'webspeech' ? 'webspeech' : 'whisper'); await startListen(); }
+  if (modes.includes('camera')) await startRoomCamera();
+}
+
+// A late arrival, or meeting data going somewhere new: stop, then ask again.
+async function reaskConsent(reason, change) {
+  await consent.reask(reason, { activeModes: activeModes(), restart: restartCapture, change });
+  updateCaptureIndicator();
+}
+
+function lateArrival() { return reaskConsent('late_arrival'); }
+
+// Meeting text leaves the page for an AI provider or Microsoft only while consent is live.
+function mayShareMeetingText() { return !!consent.current(); }
+
+// Driven by the open devices themselves, not by button state.
+function updateCaptureIndicator() {
+  const bar = document.getElementById('captureBar');
+  if (!bar) return;
+  const isLive = stream => !!stream && stream.getTracks().some(t => t.readyState === 'live');
+  const capturing = [
+    consentPrompt.clipLive() && 'consent announcement clip',
+    isLive(micStream) && 'microphone',
+    recognition && listening && 'Web Speech (cloud)',
+    _rec && _rec.captures.some(isLive) && 'screen and audio recording',
+    isLive(_cameraStream) && 'camera'
+  ].filter(Boolean);
+  const record = consent.current();
+  bar.style.display = capturing.length || record ? '' : 'none';
+  bar.classList.toggle('on', capturing.length > 0);
+  document.getElementById('captureText').textContent = capturing.length
+    ? 'Capturing: ' + capturing.join(', ')
+    : 'Consent recorded · nothing is being captured';
+  document.getElementById('lateArrivalBtn').style.display = record ? '' : 'none';
+  const clearance = bar.style.display === 'none' ? 0 : window.innerHeight - bar.getBoundingClientRect().top;
+  document.documentElement.style.setProperty('--capture-clearance', clearance + 'px');
+}
 
 async function startMeeting() {
+  if (currentMeetingId) return;
+  // Text captured in an earlier meeting must not be saved or shared under this one's consent.
+  if (_meetingEnded) { _meetingEnded = false; clearAll(); }
   const title = document.getElementById('meetingTitle').value.trim()
     || 'Meeting ' + new Date().toLocaleString('en-US', {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'});
   const ctx = document.getElementById('ctx').value.trim();
@@ -1130,6 +1316,7 @@ async function startMeeting() {
     });
     if (r.status === 402) { openPaywall(); return; }
     const d = await r.json();
+    if (!r.ok || !d.id) throw new Error(d.error || 'Could not start the meeting');
     currentMeetingId = d.id;
     document.getElementById('meetingBadge').textContent = '● ' + title;
     document.getElementById('meetingBadge').className = 'meeting-badge recording';
@@ -1137,7 +1324,7 @@ async function startMeeting() {
     document.getElementById('endMeetingBtn').style.display = '';
     document.getElementById('meetingTitle').value = title;
     autoSaveTimer = setInterval(autoSave, 15000);
-  } catch(e) { console.error('Start meeting failed:', e); }
+  } catch(e) { alert('Start meeting failed: ' + e.message); }
 }
 
 async function autoSave() {
@@ -1157,9 +1344,16 @@ async function autoSave() {
 
 async function endMeeting() {
   if (!currentMeetingId) return;
+  const endButton = document.getElementById('endMeetingBtn');
+  if (endButton.disabled) return;
+  endButton.disabled = true;
   clearInterval(autoSaveTimer);
+  await stopListen({ drain: true }); // finish already captured words while the meeting's consent is still valid
+  consent.end();   // stops all capture (and uploads any A/V recording); consent ends with the meeting
+  _meetingEnded = true;
   try {
-    await fetch('/meeting/end', {
+    await saveTodosToDb();
+    const response = await fetch('/meeting/end', {
       method: 'POST', headers: {'Content-Type':'application/json'},
       body: JSON.stringify({
         id: currentMeetingId,
@@ -1168,106 +1362,153 @@ async function endMeeting() {
         totalCards: cardCount
       })
     });
+    if (!response.ok) throw new Error('The server could not save the meeting. Try End again.');
     document.getElementById('meetingBadge').textContent = 'Saved';
     document.getElementById('meetingBadge').className = 'meeting-badge';
     document.getElementById('startMeetingBtn').style.display = '';
     document.getElementById('endMeetingBtn').style.display = 'none';
     document.getElementById('meetingTitle').value = '';
     currentMeetingId = null;
-    if (listening) stopListen();
-    if (_recording) stopRecord();   // flush + upload any in-progress A/V recording
-  } catch(e) { console.error('End meeting failed:', e); }
+    updateCaptureIndicator();
+  } catch(e) { alert('End meeting failed: ' + e.message); }
+  finally { endButton.disabled = false; }
 }
 
 // ── A/V recording (desktop only) ───────────────────────────────
 // Captures the screen + system audio (other participants) via getDisplayMedia
 // and mixes in the local mic (system audio doesn't include your own voice).
 // The combined stream is recorded to webm and streamed to disk on the server.
-let _recorder = null, _recChunks = [], _recording = false;
-let _recDisplayStream = null, _recMicStream = null, _recMixStream = null, _recAudioCtx = null;
-let _recMeetingId = null;
+// _rec holds the running recording; each one keeps its own chunks and consent record, so
+// a restart cannot clobber a recording that is still uploading.
+let _rec = null, _recording = false, _recStarting = false;
+const CLIP_TAIL_MS = 500;
 
 function toggleRecord() { return _recording ? stopRecord() : startRecord(); }
 
-async function startRecord() {
+// clip: the announcement clip, passed in when consent was just given again.
+async function startRecord(clip = null) {
   if (!IS_DESKTOP) { alert('A/V recording is available in the desktop app.'); return; }
-  // A recording must attach to a meeting; start one if none is active.
-  if (!currentMeetingId) { await startMeeting(); }
-  if (!currentMeetingId) return;   // start failed (e.g. paywall)
-
+  if (_recording || _recStarting || _listenDrainPromise) return;
+  _recStarting = true;
   try {
-    _recDisplayStream = await navigator.mediaDevices.getDisplayMedia({
+    if (!clip) {
+      // A recording must attach to a meeting; ensureConsent starts one if none is active.
+      const granted = await ensureConsent('recording');
+      if (!granted) return;
+      clip = granted.clip;
+    }
+    if (clip && consent.current()) await openRecording(clip);
+  } finally { _recStarting = false; updateCaptureIndicator(); }
+}
+
+async function openRecording(clip) {
+  const meetingId = currentMeetingId;
+  const consentId = consent.current().consentId;
+  const live = consent.ticket('recording', meetingId);
+  const rec = { meetingId, consentId, chunks: [], captures: [], audioCtx: null, recorder: null, clipDone: null };
+  const abandon = () => {
+    rec.captures.forEach(s => s.getTracks().forEach(t => t.stop()));
+    if (rec.audioCtx) rec.audioCtx.close().catch(() => { /* already closed */ });
+  };
+
+  // The announcement and answer go into the recording itself; without them, no recording.
+  let announcement;
+  try {
+    rec.audioCtx = new AudioContext();
+    announcement = await rec.audioCtx.decodeAudioData(await clip.arrayBuffer());
+  } catch(e) { abandon(); alert('Recording did not start: the announcement clip could not be read. ' + e.message); return; }
+  if (!live()) return abandon();
+
+  let display;
+  try {
+    display = await navigator.mediaDevices.getDisplayMedia({
       video: { frameRate: 15 },
       audio: true            // system audio (Electron 'loopback' on Windows)
     });
-  } catch(e) { dbg('Screen capture cancelled: ' + e.message); return; }
+  } catch(e) { dbg('Screen capture cancelled: ' + e.message); return abandon(); }
+  rec.captures.push(display);
+  if (!live()) return abandon();
 
-  // Mix system audio + mic into a single track.
+  // Without the microphone, a repeat announcement read aloud in the room could be missing from
+  // the recording, so there is no recording.
+  let mic;
   try {
-    _recMicStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-  } catch(e) { _recMicStream = null; dbg('Recording without mic: ' + e.message); }
-
-  const sysAudio = _recDisplayStream.getAudioTracks();
-  let audioTrack = null;
-  if (_recMicStream || sysAudio.length) {
-    _recAudioCtx = new AudioContext();
-    const dest = _recAudioCtx.createMediaStreamDestination();
-    if (sysAudio.length) _recAudioCtx.createMediaStreamSource(new MediaStream(sysAudio)).connect(dest);
-    if (_recMicStream) _recAudioCtx.createMediaStreamSource(_recMicStream).connect(dest);
-    audioTrack = dest.stream.getAudioTracks()[0];
+    mic = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+  } catch(e) {
+    abandon();
+    alert('Recording did not start: the microphone could not be opened. ' + e.message);
+    return;
   }
+  rec.captures.push(mic);
+  await rec.audioCtx.resume();
+  if (!live()) return abandon();
 
-  const videoTrack = _recDisplayStream.getVideoTracks()[0];
-  const tracks = [videoTrack];
-  if (audioTrack) tracks.push(audioTrack);
-  else sysAudio.forEach(t => tracks.push(t));
-  _recMixStream = new MediaStream(tracks);
+  const mix = rec.audioCtx.createMediaStreamDestination();
+  const sysAudio = display.getAudioTracks();
+  if (sysAudio.length) rec.audioCtx.createMediaStreamSource(new MediaStream(sysAudio)).connect(mix);
+  rec.audioCtx.createMediaStreamSource(mic).connect(mix);
+  const announcementSource = rec.audioCtx.createBufferSource();
+  announcementSource.buffer = announcement;
+  announcementSource.connect(mix);
 
+  const videoTrack = display.getVideoTracks()[0];
   const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
     .find(t => MediaRecorder.isTypeSupported(t)) || 'video/webm';
-  _recChunks = [];
-  _recorder = new MediaRecorder(_recMixStream, { mimeType: mime, videoBitsPerSecond: 2500000 });
-  _recorder.ondataavailable = e => { if (e.data && e.data.size) _recChunks.push(e.data); };
-  _recorder.onstop = onRecordStop;
+  rec.recorder = new MediaRecorder(new MediaStream([videoTrack, mix.stream.getAudioTracks()[0]]),
+    { mimeType: mime, videoBitsPerSecond: 2500000 });
+  rec.recorder.ondataavailable = e => { if (e.data && e.data.size) rec.chunks.push(e.data); };
+  rec.recorder.onstop = () => onRecordStop(rec);
   // If the user ends screen-share from the OS/Electron UI, stop cleanly.
-  videoTrack.addEventListener('ended', () => { if (_recording) stopRecord(); });
+  videoTrack.addEventListener('ended', () => { if (_rec === rec) stopRecord(); });
 
-  _recorder.start(1000);   // emit a chunk each second
+  rec.recorder.start(1000);   // emit a chunk each second
+  // onended means played, not yet written: stopping at once cuts the end of the answers off the file.
+  rec.clipDone = new Promise(resolve => { announcementSource.onended = () => setTimeout(resolve, CLIP_TAIL_MS); });
+  announcementSource.start();
+  _rec = rec;
   _recording = true;
-  _recMeetingId = currentMeetingId;
   updateRecordUI('on');
   dbg('Recording started (' + mime + ')');
 }
 
 function stopRecord() {
-  if (!_recorder || !_recording) return;
+  const rec = _rec;
+  if (!rec || !_recording) return;
   _recording = false;
+  _rec = null;
   updateRecordUI('saving');
-  try { _recorder.stop(); } catch(e) {}
+  // Capture devices close at once. The recorder itself finishes only after the stored
+  // announcement has been written into the file.
+  rec.captures.forEach(s => s.getTracks().forEach(t => t.stop()));
+  rec.clipDone.then(() => { if (rec.recorder.state !== 'inactive') rec.recorder.stop(); });
+  updateCaptureIndicator();
 }
 
-async function onRecordStop() {
-  // Tear down every stream/context we opened.
-  [_recDisplayStream, _recMicStream].forEach(s => s && s.getTracks().forEach(t => t.stop()));
-  if (_recMixStream) _recMixStream.getTracks().forEach(t => t.stop());
-  if (_recAudioCtx) { try { await _recAudioCtx.close(); } catch(e) {} }
+async function onRecordStop(rec) {
+  rec.captures.forEach(s => s.getTracks().forEach(t => t.stop()));
+  try { await rec.audioCtx.close(); } catch(e) { /* already closed */ }
 
-  const blob = new Blob(_recChunks, { type: (_recorder && _recorder.mimeType) || 'video/webm' });
-  _recChunks = [];
+  const blob = new Blob(rec.chunks, { type: rec.recorder.mimeType || 'video/webm' });
+  rec.chunks = [];
   dbg('Recording stopped: ' + Math.round(blob.size / 1048576 * 10) / 10 + ' MB — uploading');
+  let failure = '';
   try {
-    const r = await fetch('/recording/upload?meetingId=' + _recMeetingId, {
+    const r = await fetch('/recording/upload?meetingId=' + rec.meetingId + '&consentId=' + rec.consentId, {
       method: 'POST',
       headers: { 'Content-Type': blob.type || 'video/webm' },
       body: blob
     });
     const d = await r.json().catch(() => ({}));
     if (r.ok && d.ok) dbg('Recording saved (' + (Math.round((d.bytes || 0) / 1048576 * 10) / 10) + ' MB)');
-    else dbg('Recording upload failed: ' + (d.error || r.status));
-  } catch(e) { dbg('Recording upload error: ' + e.message); }
+    else failure = d.message || d.error || ('HTTP ' + r.status);
+  } catch(e) { failure = e.message; }
+  if (failure) {
+    dbg('Recording upload failed: ' + failure);
+    alert('The recording was not saved: ' + failure);
+  }
 
-  _recorder = null; _recDisplayStream = null; _recMicStream = null; _recMixStream = null; _recAudioCtx = null;
-  updateRecordUI('off');
+  if (!_recording) updateRecordUI('off');
+  updateCaptureIndicator();
 }
 
 function updateRecordUI(state) {
@@ -1297,7 +1538,8 @@ async function generateTranscriptFromRecording() {
   setGenProgress(0, 'Loading recording…');
 
   try {
-    const resp = await fetch('/recording/' + meetingId);
+    // The part now in the player (a meeting has one per consent record).
+    const resp = await fetch(document.getElementById('histVideo').getAttribute('src') || '/recording/' + meetingId);
     if (!resp.ok) throw new Error('recording not available');
     const ab = await (await resp.blob()).arrayBuffer();
 
@@ -1318,9 +1560,13 @@ async function generateTranscriptFromRecording() {
       const resampled = await resampleTo16k(slice, rate);
       const r = await fetch('/transcribe', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ audio: encodeAudioBase64(resampled), sampleRate: CAPTURE_RATE, context: ctxText })
+        body: JSON.stringify({
+          meetingId, source: 'recording',
+          audio: encodeAudioBase64(resampled), sampleRate: CAPTURE_RATE, context: ctxText
+        })
       });
       if (r.status === 402) { setGenProgress(Math.round(c / total * 100), 'License required'); openPaywall(); return; }
+      if (r.status === 403) throw new Error('this meeting has no recording made with consent');
       const d = await r.json().catch(() => ({}));
       const clean = (d.text || '').replace(/\[.*?\]/g, '').replace(/\(.*?\)/g, '').trim();
       if (clean) transcript += clean + ' ';
@@ -1467,6 +1713,12 @@ async function loadMeetingDetail(id, title) {
 
     // transcript tab
     document.getElementById('histTranscript').textContent = d.meeting.transcript || '(no transcript saved)';
+    try { historyTodos = JSON.parse(d.meeting.todos || '[]'); } catch (_) { historyTodos = []; }
+    if (!Array.isArray(historyTodos)) historyTodos = [];
+    document.getElementById('histTodos').innerHTML = historyTodos.length
+      ? '<button class="btn small" onclick="exportHistoryTodos()">Export to-dos</button>'
+        + historyTodos.map(t => '<p>' + (t.done ? '☑ ' : '☐ ') + esc(t.text) + '</p>').join('')
+      : '<p>No action items saved. Use Extract from transcript during a meeting, or type a to-do.</p>';
 
     // recording tab — only shown when an A/V recording exists for this meeting
     const recTab = document.getElementById('tabRecording');
@@ -1478,6 +1730,14 @@ async function loadMeetingDetail(id, title) {
     if (d.meeting.recording_path) {
       recTab.style.display = '';
       vid.src = '/recording/' + id;
+      const parts = (d.consents || []).filter(c => c.recording_path);
+      const partSelect = document.getElementById('histPart');
+      partSelect.style.display = parts.length > 1 ? '' : 'none';
+      partSelect.innerHTML = parts.map((c, i) =>
+        `<option value="${esc(c.id)}">Recording part ${i + 1} · consent ${new Date(c.granted_at).toLocaleTimeString()}</option>`
+      ).join('');
+      const latest = parts.find(c => c.recording_path === d.meeting.recording_path);
+      if (latest) partSelect.value = latest.id;
     } else {
       recTab.style.display = 'none';
       vid.removeAttribute('src'); vid.load();
@@ -1487,7 +1747,13 @@ async function loadMeetingDetail(id, title) {
   }
 }
 
+function showRecordingPart(consentId) {
+  document.getElementById('histVideo').src = '/recording/' + currentHistMeetingId + '?part=' + encodeURIComponent(consentId);
+}
+
 function showTab(tab) {
+  document.getElementById('histTodos').style.display = tab === 'todos' ? '' : 'none';
+  document.getElementById('tabTodos').classList.toggle('active', tab === 'todos');
   document.getElementById('histCards').style.display = tab === 'cards' ? '' : 'none';
   document.getElementById('histTranscript').style.display = tab === 'transcript' ? '' : 'none';
   document.getElementById('histRecording').style.display = tab === 'recording' ? '' : 'none';
@@ -1500,10 +1766,15 @@ async function deleteMeeting() {
   if (!currentHistMeetingId) return;
   if (!confirm('Delete this meeting and all its cards? This cannot be undone.')) return;
   try {
-    await fetch('/meeting/' + currentHistMeetingId, { method: 'DELETE' });
+    const r = await fetch('/meeting/' + currentHistMeetingId, { method: 'DELETE' });
+    if (!r.ok) {
+      const failure = await r.json().catch(() => ({}));
+      alert(failure.message || 'The meeting could not be deleted.');
+      return;
+    }
     backToList();
     await loadHistoryList();
-  } catch(e) {}
+  } catch(e) { alert('The meeting could not be deleted: the server did not respond.'); }
 }
 
 // ── todo list ─────────────────────────────────────────────────
@@ -1525,7 +1796,7 @@ function addTodo(text) {
   const input = document.getElementById('todoInput');
   const t = (text || input.value).trim();
   if (!t) return;
-  todos.push({ id: Date.now(), text: t, done: false, time: new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) });
+  todos.push({ id: Math.max(Date.now(), ...todos.map(item => item.id + 1)), text: t, done: false, time: new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) });
   if (!text) input.value = '';
   renderTodos();
   saveTodosToDb();
@@ -1563,6 +1834,7 @@ function renderTodos() {
 }
 
 async function aiExtractTodos() {
+  if (!mayShareMeetingText()) { alert('Meeting text is sent to AI only while consent is recorded. Start listening to announce and ask first.'); return; }
   const transcript = (transcript_final || '').trim();
   if (wordCount(transcript) < 20) { alert('Not enough transcript yet — speak more first.'); return; }
   const btn = document.querySelector('.todo-ai-btn');
@@ -1596,7 +1868,8 @@ async function aiExtractTodos() {
         }
       }
     }
-  } catch(e) { console.error('AI extract error:', e); }
+    else if (data.error) showApiError(data.error);
+  } catch(e) { showApiError(e.message); }
   btn.innerHTML = '<i class="ti ti-sparkles" aria-hidden="true"></i> Extract from transcript';
   btn.disabled = false;
 }
@@ -1612,11 +1885,13 @@ async function saveTodosToDb() {
   } catch(e) {}
 }
 
-function exportTodos() {
-  if (!todos.length) return;
+function exportHistoryTodos() { exportTodos(historyTodos); }
+
+function exportTodos(items = todos) {
+  if (!items.length) return;
   const lines = ['MEETING ACTION ITEMS', '===================', ''];
-  const open = todos.filter(t => !t.done);
-  const done = todos.filter(t => t.done);
+  const open = items.filter(t => !t.done);
+  const done = items.filter(t => t.done);
   if (open.length) {
     lines.push('OPEN:');
     open.forEach(t => lines.push('  [ ] ' + t.text + ' (' + t.time + ')'));
@@ -1631,6 +1906,7 @@ function exportTodos() {
   a.href = URL.createObjectURL(blob);
   a.download = 'action-items.txt';
   a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 // ── PTT keyboard listeners
@@ -1671,16 +1947,19 @@ async function init() {
   renderWakeBadge();
   prewarmPiper();
 
-  dbg('━━ Meetintel v' + APP_BUILD + ' ━━');
+  dbg('━━ Meeteor v' + APP_BUILD + ' ━━');
   const bb = document.getElementById('buildBadge');
   if (bb) bb.textContent = 'v' + APP_BUILD;
-  dbg('Meetintel ready — provider=' + (_userSettings.provider || 'openai') +
+  dbg('Meeteor ready — provider=' + (_userSettings.provider || 'openai') +
       ' model=' + (_userSettings.model || 'gpt-4o') +
       ' anthropicKey=' + (_userSettings.hasAnthropicKey ? '✓' : '✗') +
       ' tier=' + _userSettings.tier);
 
   // Transcription runs locally (offline Whisper) — no key needed.
   setSttMode('whisper');
+
+  if (ROOM_CAMERA_ENABLED) document.getElementById('cameraToggleBtn').style.display = '';
+  setInterval(updateCaptureIndicator, 1000);   // catches devices closed from outside the page
 
   // A/V recording is a desktop-only feature (recordings stored on local disk).
   if (IS_DESKTOP) { const rb = document.getElementById('recordBtn'); if (rb) rb.style.display = ''; }
@@ -1719,7 +1998,7 @@ function setStatus(state, label) {
 }
 
 function toggleListen() {
-  listening ? stopListen() : startListen();
+  listening ? stopListen({ drain: true }) : startListen();
 }
 
 function setSttMode(mode) {
@@ -1741,13 +2020,27 @@ function onAudioSettingChange() {
   }
 }
 
+let _listenStarting = false;
+let _listenMode = null;   // the consent mode of the running listener
+
 async function startListen() {
-  if (sttMode === 'webspeech') await startWebSpeech();
-  else await startWhisper();
+  if (listening || _listenStarting || _listenDrainPromise) return;
+  _listenStarting = true;
+  try {
+    const mode = sttMode === 'webspeech' ? 'webspeech' : 'microphone';
+    if (!await ensureConsent(mode)) return;   // nothing opens without consent
+    const live = consent.ticket(mode, currentMeetingId);
+    if (!live()) return;
+    _listenMode = mode;
+    if (mode === 'webspeech') await startWebSpeech(live);
+    else await startWhisper(live);
+  } finally { _listenStarting = false; updateCaptureIndicator(); }
 }
 
 // Open mic + set up visualiser. Returns raw source node or null on failure.
-async function initAudioGraph() {
+// live() turns false if consent ends while the device is opening.
+async function initAudioGraph(live) {
+  let stream;
   try {
     const deviceId = document.getElementById('micSelect').value;
     const constraints = {
@@ -1757,14 +2050,18 @@ async function initAudioGraph() {
     };
     if (deviceId) constraints.deviceId = { exact: deviceId };
     dbg('Mic constraints: echo=' + constraints.echoCancellation + ' noise=' + constraints.noiseSuppression + ' agc=' + constraints.autoGainControl);
-    micStream = await navigator.mediaDevices.getUserMedia({ audio: constraints, video: false });
+    stream = await navigator.mediaDevices.getUserMedia({ audio: constraints, video: false });
   } catch(e) {
     alert('Microphone access denied: ' + e.message);
     return null;
   }
+  if (!live()) { stream.getTracks().forEach(t => t.stop()); return null; }
+  micStream = stream;
+  updateCaptureIndicator();
   populateMicList();
   audioCtx = new AudioContext();
-  await audioCtx.resume();
+  await audioCtx.resume().catch(e => dbg('AudioContext resume failed: ' + e.message));
+  if (!live()) return null;   // stopAllCapture has already closed the stream and context
   dbg('AudioContext state: ' + audioCtx.state + '  sampleRate: ' + audioCtx.sampleRate);
 
   const source = audioCtx.createMediaStreamSource(micStream);
@@ -1831,23 +2128,25 @@ function dbg(msg) {
   while (log.children.length > 50) log.removeChild(log.lastChild);
 }
 
-async function startWebSpeech() {
+async function startWebSpeech(live) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { alert('Web Speech API not available in this browser. Switch to Whisper.'); return; }
 
   // Viz (best-effort — Web Speech manages its own mic internally)
-  initAudioGraph();
+  await initAudioGraph(live);
+  if (!live()) return;
 
   recognition = new SR();
   recognition.continuous = true;
   recognition.interimResults = true;
   recognition.lang = 'en-US';
   recognition.onresult = ev => {
+    if (!live()) return;
     let interimText = '';
     for (let i = ev.resultIndex; i < ev.results.length; i++) {
       if (ev.results[i].isFinal) {
         const text = ev.results[i][0].transcript.trim();
-        dbg('Web Speech: ' + JSON.stringify(text));
+        dbg('Web Speech: received ' + text.length + ' characters');
         if (wordCount(text) >= 1) {
           transcript_final += text + ' ';
           pushTurn(text, iAmTalking);
@@ -1865,7 +2164,7 @@ async function startWebSpeech() {
     if (ev.error === 'network') {
       dbg('Web Speech: Electron does not support Web Speech API (requires Chrome with Google keys) — switching to Whisper');
       stopListen();
-      setTimeout(() => { setSttMode('whisper'); startWhisper(); }, 200);
+      setTimeout(() => { setSttMode('whisper'); startListen(); }, 200);   // a new mode asks again
       return;
     }
   };
@@ -1889,9 +2188,9 @@ async function startWebSpeech() {
   startCountdown();
 }
 
-async function startWhisper() {
-  const source = await initAudioGraph();
-  if (!source) return;
+async function startWhisper(live) {
+  const source = await initAudioGraph(live);
+  if (!source || !live()) return;
 
   _sampleBuf = [];
   _silentSamplesRun = 0;
@@ -1956,37 +2255,74 @@ async function startWhisper() {
 
 // MediaRecorder fallback — records CHUNK_SEC-second clips, decodes to PCM, sends to Whisper
 let mediaRecorder = null;
+let _mediaDecodePromise = Promise.resolve();
+let _listenDrainPromise = null;
+let _drainingListen = false;
 function startMediaRecorder() {
   if (!micStream) return;
   dbg('MediaRecorder started');
   const mimeType = ['audio/webm;codecs=opus','audio/webm','audio/ogg'].find(t => MediaRecorder.isTypeSupported(t)) || '';
   let chunks = [];
   mediaRecorder = new MediaRecorder(micStream, mimeType ? { mimeType } : {});
+  const recorder = mediaRecorder;
+  const recordingContext = audioCtx;
+  const live = consent.ticket('microphone', currentMeetingId);
   mediaRecorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
-  mediaRecorder.onstop = async () => {
-    if (!listening) return;
-    const blob = new Blob(chunks, { type: mediaRecorder.mimeType });
+  mediaRecorder.onstop = () => { _mediaDecodePromise = (async () => {
+    if ((!listening && !_drainingListen) || !live()) return;
+    const blob = new Blob(chunks, { type: recorder.mimeType });
     chunks = [];
     dbg('MediaRecorder chunk: ' + Math.round(blob.size/1024) + ' KB  decoding...');
     try {
       const ab = await blob.arrayBuffer();
-      const decoded = await audioCtx.decodeAudioData(ab);
+      const decoded = await recordingContext.decodeAudioData(ab);
       const pcm = decoded.getChannelData(0);
       dbg('Decoded: ' + pcm.length + ' samples @ ' + decoded.sampleRate + ' Hz');
-      queueChunk(pcm, iAmTalking, decoded.sampleRate);
+      if (live() && (listening || _drainingListen)) queueChunk(pcm, iAmTalking, decoded.sampleRate);
     } catch(e) { dbg('Decode error: ' + e.message); }
     // Restart
     if (listening && mediaRecorder) {
       mediaRecorder.start();
       setTimeout(() => { if (mediaRecorder?.state === 'recording') mediaRecorder.stop(); }, CHUNK_SEC * 1000);
     }
-  };
+  })(); };
   mediaRecorder.onerror = e => dbg('MediaRecorder error: ' + e.error);
   mediaRecorder.start();
   setTimeout(() => { if (mediaRecorder?.state === 'recording') mediaRecorder.stop(); }, CHUNK_SEC * 1000);
 }
 
-function stopListen() {
+// A normal Stop drains captured audio. Consent withdrawal still uses the immediate path below.
+function finishListening() {
+  if (_listenDrainPromise) return _listenDrainPromise;
+  _drainingListen = true;
+  const lastEvent = (target, name) => target ? new Promise(resolve => {
+    const timer = setTimeout(resolve, 3000);
+    target.addEventListener(name, () => { clearTimeout(timer); resolve(); }, { once: true });
+  }) : Promise.resolve();
+  const speechEnded = lastEvent(recognition, 'end');
+  const recorderEnded = mediaRecorder?.state === 'recording' ? lastEvent(mediaRecorder, 'stop') : Promise.resolve();
+  if (_sampleBuf.length && _hasSpeechInBuf) queueChunk(new Float32Array(_sampleBuf), iAmTalking, audioCtx?.sampleRate);
+  stopListen({ preserve: true });
+  const button = document.getElementById('listenBtn');
+  button.disabled = true;
+  setStatus('thinking', 'Finishing transcript…');
+  _listenDrainPromise = (async () => {
+    await Promise.all([speechEnded, recorderEnded]);
+    await _mediaDecodePromise;
+    while (_chunkProcessing) await new Promise(resolve => setTimeout(resolve, 25));
+    await autoSave();
+  })().finally(() => {
+    _drainingListen = false;
+    _listenDrainPromise = null;
+    button.disabled = false;
+    setStatus('', 'Stopped');
+  });
+  return _listenDrainPromise;
+}
+
+function stopListen({ drain = false, preserve = false } = {}) {
+  if (drain) return finishListening();
+  if (!preserve) _drainingListen = false;
   listening = false;
   if (recognition) { try { recognition.stop(); } catch(e) {} recognition = null; }
   if (mediaRecorder) { try { mediaRecorder.stop(); } catch(e) {} mediaRecorder = null; }
@@ -1996,7 +2332,8 @@ function stopListen() {
   audioCtx?.close(); audioCtx = null;
   micStream?.getTracks().forEach(t => t.stop()); micStream = null;
   analyserNode = null; _gainNode = null;
-  _chunkQueue = []; _sampleBuf = []; _silentSamplesRun = 0; _hasSpeechInBuf = false;
+  if (!preserve) _chunkQueue = [];
+  _sampleBuf = []; _silentSamplesRun = 0; _hasSpeechInBuf = false;
   clearInterval(tickInterval);
   setStatus('', 'Stopped');
   refineTurns(true);   // flush: refine any remaining turns, including the last
@@ -2005,6 +2342,7 @@ function stopListen() {
   b.innerHTML = '<i class="ti ti-microphone" aria-hidden="true"></i> Start listening';
   b.classList.remove('danger');
   document.getElementById('countdown').textContent = '';
+  updateCaptureIndicator();
 }
 
 // Remote start/stop from a local, same-machine controller (Stream Deck tile, MCP tool, etc.) via
@@ -2013,12 +2351,13 @@ function stopListen() {
 // click could race.
 function initLocalControlChannel() {
   const source = new EventSource('/api/local/events');
+  // Remote start never gives consent: without a record, startListen only opens the prompt.
   source.addEventListener('start-recording', () => { if (!listening) startListen(); });
-  source.addEventListener('stop-recording', () => { if (listening) stopListen(); });
+  source.addEventListener('stop-recording', () => { consent.cancelPrompt(); if (listening) stopListen({ drain: true }); });
   source.onerror = () => dbg('Local control channel disconnected - EventSource will auto-retry');
 }
 
-// ── Intel ticker: EIA market prices, energy news scroller, BKV stock badge ──
+// ── Intel ticker: EIA market prices, energy news scroller, stock badge ──
 // Board-room "standing" data — not tied to what's being discussed (that's the
 // meeting-scoped research agent, later). Loaded on init and refreshed on a timer.
 function initIntelTicker() {
@@ -2088,13 +2427,23 @@ function renderNewsScroller(items) {
   track.onmouseleave = () => { if (!_newsRaf) _newsRaf = requestAnimationFrame(step); };
 }
 
-async function loadStockBadge(symbol) {
-  symbol = symbol || 'BKV';
-  const badge = document.getElementById('bkvBadge');
+async function loadStockBadge() {
+  const badge = document.getElementById('stockBadge');
   if (!badge) return;
+  const symbol = _userSettings.stockSymbol || '';
+  badge.style.display = symbol ? '' : 'none';
+  badge.title = symbol ? symbol + ' stock quote' : '';
+  // A new or removed symbol must not leave the previous one's quote on screen.
+  if ((badge.dataset.symbol || '') !== symbol) {
+    badge.dataset.symbol = symbol;
+    badge.textContent = symbol ? symbol + ' --' : '';
+    badge.className = 'stock-badge';
+  }
+  if (!symbol) return;
   try {
-    const r = await fetch('/api/stock-price/' + symbol);
+    const r = await fetch('/api/stock-price');
     const q = await r.json();
+    if (badge.dataset.symbol !== symbol) return; // changed in Settings while this was loading
     if (q.error || q.price == null) { badge.textContent = symbol + ' --'; badge.className = 'stock-badge'; return; }
     const pct = q.changePercent;
     const arrow = pct == null ? '' : (pct >= 0 ? ' ▲' : ' ▼');
@@ -2226,8 +2575,12 @@ async function toggleRoomCamera() {
 }
 
 async function startRoomCamera() {
+  if (!ROOM_CAMERA_ENABLED || _cameraStarting || _cameraStream) return;
   _cameraStarting = true;
   _cameraStopRequested = false;
+  // A withdrawal or decline sets _cameraStopRequested through stopAllCapture.
+  const granted = await ensureConsent('camera');
+  if (!granted || _cameraStopRequested) { _cameraStarting = false; return; }
   try {
     _cameraStream = await navigator.mediaDevices.getUserMedia({ video: true });
   } catch(e) {
@@ -2240,7 +2593,9 @@ async function startRoomCamera() {
   _cameraVideo = document.createElement('video');   // never inserted into the page — no on-screen preview
   _cameraVideo.muted = true;
   _cameraVideo.srcObject = _cameraStream;
-  await _cameraVideo.play();
+  updateCaptureIndicator();
+  try { await _cameraVideo.play(); }
+  catch(e) { dbg('Camera video did not start: ' + e.message); _cameraStopRequested = true; }
   if (_cameraStopRequested) { stopRoomCamera(); _cameraStarting = false; return; }
 
   _cameraCanvas = document.createElement('canvas');
@@ -2302,6 +2657,7 @@ function stopRoomCamera() {
   const badge = document.getElementById('cameraBadge');
   if (badge) badge.style.display = 'none';
   document.getElementById('cameraToggleBtn')?.classList.remove('danger');
+  updateCaptureIndicator();
   dbg('Room camera disabled');
 }
 
@@ -2333,7 +2689,9 @@ function queueChunk(samples, isMe, nativeRate) {
   }
 
   dbg('Chunk: ' + samples.length + ' samples  rms=' + rms.toFixed(4) + '  active=' + (activeRatio*100).toFixed(0) + '%  → Whisper');
-  _chunkQueue.push({ samples, isMe, nativeRate: nativeRate || audioCtx?.sampleRate || CAPTURE_RATE });
+  const meetingId = currentMeetingId;
+  _chunkQueue.push({ samples, isMe, nativeRate: nativeRate || audioCtx?.sampleRate || CAPTURE_RATE,
+    meetingId, consentId: consent.current()?.consentId, live: consent.ticket('microphone', meetingId) });
   if (!_chunkProcessing) processChunkQueue();
 }
 
@@ -2383,28 +2741,42 @@ function isHallucinatedRepetition(text) {
 async function processChunkQueue() {
   _chunkProcessing = true;
   while (_chunkQueue.length) {
-    const { samples, isMe, nativeRate } = _chunkQueue.shift();
+    const { samples, isMe, nativeRate, meetingId, consentId, live } = _chunkQueue.shift();
     try {
       dbg('Transcribing ' + samples.length + ' samples @ ' + nativeRate + ' Hz → resampling to 16kHz');
       const resampled = await resampleTo16k(samples, nativeRate);
+      if (!live()) continue;   // consent ended: the audio is dropped, not sent
       const resp = await fetch('/transcribe', {
+        signal: AbortSignal.timeout(45000),
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ audio: encodeAudioBase64(resampled), sampleRate: CAPTURE_RATE, context: (document.getElementById('ctx')?.value || '') })
+        body: JSON.stringify({
+          meetingId, consentId,
+          audio: encodeAudioBase64(resampled), sampleRate: CAPTURE_RATE, context: (document.getElementById('ctx')?.value || '')
+        })
       });
-      if (resp.status === 402) { stopListen(); openPaywall(); return; }
+      if (resp.status === 402) { stopListen(); openPaywall(); break; }
+      if (resp.status === 403) {
+        if (!live() || consent.current().consentId !== consentId) continue;
+        // The server refused a record this page believes is live: the destination changed.
+        const d = await resp.json().catch(() => ({}));
+        await consent.withdraw('destination_changed');
+        alert('Capture stopped. ' + (d.message || 'Consent is required.'));
+        break;
+      }
       if (!resp.ok) {
         const d = await resp.json().catch(() => ({}));
         stopListen();
         showApiError(d.message || d.error || ('Transcription error (HTTP ' + resp.status + ')'));
-        return;
+        break;
       }
       const { text } = await resp.json();
       await loadUserSettings(); // refresh trial counter
-      dbg('Whisper result: ' + JSON.stringify(text));
+      if (!live()) continue;
+      dbg('Whisper: received ' + (text || '').length + ' characters');
       const clean = (text || '').replace(/\[.*?\]/g, '').replace(/\(.*?\)/g, '').trim();
       if (wordCount(clean) >= 1) {
         if (isHallucinatedRepetition(clean)) {
-          dbg('Discarded likely Whisper hallucination (repeated phrase): ' + JSON.stringify(clean.slice(0, 80)));
+          dbg('Discarded likely Whisper hallucination (repeated phrase)');
         } else {
           transcript_final += clean + ' ';
           pushTurn(clean, isMe);
@@ -2477,7 +2849,7 @@ function renderWakeBadge() {
   if (!el) return;
   const modeLabel = INJECTION_MODE === 'suggest-approve' ? 'Suggest & approve' : 'Ask-only';
   el.textContent = `🎙️ Say "${wakeWordName()}" · ${modeLabel}`;
-  el.title = `Say "${wakeWordName()}" to get an instant spoken answer (e.g. "${wakeWordName()}, what's BKV trading at?"). Mode: ${modeLabel}. Click to change.`;
+  el.title = `Say "${wakeWordName()}" to request a spoken answer (e.g. "${wakeWordName()}, what did we decide about the timeline?"). Mode: ${modeLabel}. Click to change.`;
 }
 // How proactive the board member is: 'ask-only' (default) only ever answers when
 // addressed; 'suggest-approve' also offers to speak up about competitor research
@@ -2512,7 +2884,7 @@ function checkForAddressTrigger() {
 let researchedEntities = new Set();
 
 async function extractEntities(recentText) {
-  if (!currentMeetingId || _userSettings.provider !== 'anthropic') return;
+  if (!currentMeetingId || !mayShareMeetingText() || _userSettings.provider !== 'anthropic') return;
   try {
     const resp = await fetch('/proxy', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -2532,7 +2904,7 @@ async function extractEntities(recentText) {
       researchedEntities.add(key.toLowerCase());
       researchEntity(key);
     }
-  } catch(e) { dbg('Entity extraction failed: ' + e.message); }
+  } catch(e) { dbg('Entity extraction failed'); }
 }
 
 async function researchEntity(entity) {
@@ -2543,6 +2915,7 @@ async function researchEntity(entity) {
       if (INJECTION_MODE === 'suggest-approve') showSuggestion(entity, cd.summary);
       return;
     }
+    if (!mayShareMeetingText()) return;
     const resp = await fetch('/proxy', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -2560,14 +2933,14 @@ async function researchEntity(entity) {
     // the summary — confirmed empirically: a real call came back as 7 text
     // blocks, and the last one alone was only ", signaling a broader push...").
     const summary = (data?.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim();
-    if (!summary) { dbg('Entity research: no summary for ' + entity + ' — ' + JSON.stringify(data.error || data).slice(0, 150)); return; }
+    if (!summary) { dbg('Entity research returned no summary'); return; }
     await fetch('/api/meeting-cache', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ meetingId: currentMeetingId, category: 'competitor', key: entity, payload: { summary }, ttlMs: 30 * 60 * 1000 })
     });
-    dbg('Researched ' + entity + ': ' + summary.slice(0, 80));
+    dbg('Entity research completed');
     if (INJECTION_MODE === 'suggest-approve') showSuggestion(entity, summary);
-  } catch(e) { dbg('Entity research failed for ' + entity + ': ' + e.message); }
+  } catch(e) { dbg('Entity research failed'); }
 }
 
 // Folded into answerDirectQuestion()'s context — same "researched, handy for
@@ -2636,9 +3009,13 @@ async function answerDirectQuestion(question) {
 
 ${ctx ? 'CONTEXT:\n' + ctx : ''}${ragContext}${intelContext}${await meetingCompetitorContext()}
 
+RECENT MEETING TRANSCRIPT (discussion already heard; use this to answer questions about decisions):
+${transcript_final.slice(-4000)}
+
 Answer in 1-3 short sentences, conversationally — this will be read aloud, so no markdown, no bullet points, no code blocks. If you don't have enough information to answer confidently, say so briefly rather than guessing.`;
 
   let answer;
+  if (!mayShareMeetingText()) { setPresenceState(listening ? 'listening' : 'idle'); return; }
   try {
     const resp = await fetch('/proxy', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -2649,13 +3026,13 @@ Answer in 1-3 short sentences, conversationally — this will be read aloud, so 
     });
     const data = await resp.json();
     answer = data?.content?.[0]?.text?.trim();
-    if (!answer) dbg('Addressed question: no answer returned — ' + JSON.stringify(data.error || data));
+    if (!answer) dbg('Addressed question returned no answer');
   } catch(e) {
     dbg('Addressed question fetch failed: ' + e.message);
   }
   if (!answer) { setPresenceState(listening ? 'listening' : 'idle'); return; }
 
-  dbg('Addressed question answered — speaking: ' + answer.slice(0, 80));
+  dbg('Addressed question answered — preparing speech');
   // Independent try/catches: speaking is the primary behavior here, so a
   // failure logging the card (e.g. no meeting started, so nothing to persist
   // to) must never be able to silently prevent the answer from being spoken.
@@ -2676,9 +3053,21 @@ Answer in 1-3 short sentences, conversationally — this will be read aloud, so 
 const PIPER_VOICE = 'en_US-ryan-high';
 let _speaking = false;
 let _piperModule = null;
+let _piperSession = null;
 async function getPiper() {
   if (!_piperModule) _piperModule = await import('/vendor/piper/piper-tts-web.js');
   return _piperModule;
+}
+async function synthesizeSpeech(text) {
+  const piper = await getPiper();
+  if (!_piperSession) {
+    _piperSession = piper.TtsSession.create({ voiceId: PIPER_VOICE, wasmPaths: {
+      onnxWasm: location.origin + '/vendor/onnx/',
+      piperWasm: piper.WASM_BASE + '.wasm',
+      piperData: piper.WASM_BASE + '.data'
+    }}).catch(error => { _piperSession = null; throw error; });
+  }
+  return (await _piperSession).predict(text);
 }
 // Pre-warm: downloads the voice model once (a few MB, cached by the library
 // in OPFS) so the first real question doesn't pay that cost. Fire-and-forget.
@@ -2687,26 +3076,32 @@ function prewarmPiper() {
     if (p.total) dbg('Piper voice download: ' + Math.round(p.loaded * 100 / p.total) + '% — ' + p.url);
   })).catch(e => dbg('Piper pre-warm failed: ' + e.message));
 }
-async function speakAnswer(text) {
-  try {
-    const piper = await getPiper();
-    const wav = await piper.predict({ text, voiceId: PIPER_VOICE });
-    const audio = new Audio(URL.createObjectURL(wav));
-    audio.onplay = () => { _speaking = true; setPresenceState('speaking'); };
-    const done = (why) => {
-      _speaking = false;
-      dbg('Piper TTS ' + why);
-      URL.revokeObjectURL(audio.src);
-      setPresenceState(listening ? 'listening' : 'idle');
-    };
-    audio.onended = () => done('finished');
-    audio.onerror = () => done('playback error');
-    await audio.play();
-  } catch(e) {
-    dbg('Piper TTS failed: ' + e.message);
-    setPresenceState(listening ? 'listening' : 'idle');
-  }
+const spokenAudio = createSpokenAudio({
+  synthesize: synthesizeSpeech,
+  createAudio: url => new Audio(url),
+  createUrl: wav => URL.createObjectURL(wav),
+  revokeUrl: url => URL.revokeObjectURL(url),
+  storage: localStorage,
+  onPlaying: () => { _speaking = true; setPresenceState('speaking'); },
+  onIdle: () => { _speaking = false; setPresenceState(listening ? 'listening' : 'idle'); },
+  log: message => dbg(message),
+});
+function speakAnswer(text) {
+  return spokenAudio.speak(text);
 }
+function renderVoiceMute() {
+  const muted = spokenAudio.isMuted();
+  const btn = document.getElementById('voiceMuteBtn');
+  btn.classList.toggle('muted', muted);
+  btn.setAttribute('aria-pressed', String(muted));
+  document.getElementById('voiceMuteIcon').className = muted ? 'ti ti-volume-off' : 'ti ti-volume';
+  document.getElementById('voiceMuteLabel').textContent = muted ? 'Voice muted · Unmute' : 'Mute voice';
+}
+function toggleVoiceMute() {
+  spokenAudio.setMuted(!spokenAudio.isMuted());
+  renderVoiceMute();
+}
+renderVoiceMute();
 
 // LLM refine pass over finalized turns. Layered on top of the local correction.
 // Runs on the analysis cadence; only touches settled turns; gated by the toggle.
@@ -2726,6 +3121,7 @@ async function refineTurns(includeLast) {
   _refining = true;
   try {
     for (const i of jobs) {
+      if (!mayShareMeetingText()) break;
       const original = turnChunks[i];
       try {
         const resp = await fetch('/transcribe/refine', {
@@ -2776,22 +3172,25 @@ async function testAI() {
     const data = await resp.json();
     if (data.content?.[0]?.text) {
       dbg('✓ AI test passed — response: ' + data.content[0].text.trim());
+      btn.textContent = 'AI connected';
     } else if (data.error) {
       const { title, body: b } = friendlyApiError(data.error);
       dbg('✗ AI test FAILED — ' + title + ': ' + b);
       showApiError(data.error);
     } else {
       dbg('✗ AI test unexpected response: ' + JSON.stringify(data).substring(0, 100));
+      showApiError('The AI service returned an empty response. Check the selected model and try again.');
     }
   } catch(e) {
     dbg('✗ AI test error: ' + e.message);
+    showApiError(e.message);
   }
   btn.disabled = false;
 }
 
 async function maybeAnalyze() {
   refineTurns();            // refine settled turns on the analysis cadence (fire-and-forget)
-  if (analysisRunning) return;
+  if (analysisRunning || !mayShareMeetingText()) return;
   const newWords = transcript_final.slice(lastSent.length).trim();
   const nw = wordCount(newWords);
   if (nw < 12) { dbg('Analysis skipped — only ' + nw + ' new words (need 12)'); return; }
@@ -2817,13 +3216,14 @@ async function maybeAnalyze() {
     }
   } catch(e) { /* non-fatal */ }
 
-  // Live boardroom ticker (BKV stock + EIA commodity prices) — cache-only read,
+  // Live boardroom ticker (saved stock symbol + EIA commodity prices) — cache-only read,
   // no network round-trip here, so this doesn't slow down the analysis cycle.
   let intelContext = '';
   try {
     const ir = await fetch('/api/intel-snapshot');
     const id = await ir.json();
-    if (id.text) intelContext = '\n\nLIVE MARKET DATA (current as of ' + id.asOf + ' — use these exact figures if asked about BKV stock or commodity prices, do not estimate):\n' + id.text;
+    const stock = _userSettings.stockSymbol ? _userSettings.stockSymbol + ' stock or ' : '';
+    if (id.text) intelContext = '\n\nLIVE MARKET DATA (current as of ' + id.asOf + ' — use these exact figures if asked about ' + stock + 'commodity prices, do not estimate):\n' + id.text;
   } catch(e) { /* non-fatal */ }
 
   // Fire-and-forget: notices competitor mentions and researches them in the
@@ -2884,6 +3284,7 @@ For code in body, use: \n\`\`\`python\ncode here\n\`\`\`
 For multiple cards keep them focused — better one deep card than three shallow ones.
 If nothing noteworthy, return [].`;
 
+  if (!mayShareMeetingText()) { removeThinking(); analysisRunning = false; return; }
   try {
     const resp = await fetch('/proxy', {
       method: 'POST',
@@ -2912,13 +3313,13 @@ If nothing noteworthy, return [].`;
           const items = JSON.parse(arrMatch[0]);
           if (Array.isArray(items) && items.length) addCards(items);
           else dbg('Analysis: no cards generated');
-        } catch(e) { dbg('Card parse error: ' + e.message); }
+        } catch(e) { dbg('AI card response could not be parsed'); }
       } else {
-        dbg('Analysis: model returned no JSON array — ' + raw.substring(0,80));
+        dbg('Analysis: model returned no JSON array');
       }
     } else if (data.error) {
       const msg = typeof data.error === 'string' ? data.error : (data.error.message || JSON.stringify(data.error));
-      dbg('API error: ' + msg);
+      dbg('AI request failed; see the error card');
       setStatus('error', 'AI error — check Settings');
       showApiError(msg);
     }
@@ -3133,7 +3534,7 @@ function friendlyApiError(raw) {
     return { title: 'API account out of credits', body: 'Your API account has no remaining credits. Top up at console.anthropic.com or platform.openai.com, then try again.', action: null };
   }
   if (s.includes('rate limit') || s.includes('rate_limit') || s.includes('too many requests')) {
-    return { title: 'Rate limited', body: 'Too many requests were sent. Analysis will retry automatically — no action needed.', action: null };
+    return { title: 'Rate limited', body: 'Too many requests were sent. Wait a moment and try again; automatic analysis resumes as new speech arrives.', action: null };
   }
   if (s.includes('model') && (s.includes('not found') || s.includes('does not exist') || s.includes('invalid model'))) {
     return { title: 'Model not available', body: 'The selected AI model is unavailable. Open Settings and choose a different model.', action: 'settings' };
@@ -3161,22 +3562,11 @@ function showSetupCard() {
   area.innerHTML = '';
   const el = document.createElement('div');
   el.className = 'card';
+  el.id = 'setupCard';
   el.style.cssText = 'border-color:rgba(99,102,241,0.4)';
-  el.innerHTML = `<span class="tag" style="background:rgba(99,102,241,0.15);color:#6366f1">setup needed</span><div class="card-title">Add an API key to get started</div><div class="card-body">Meetintel needs an Anthropic or OpenAI key to generate insight cards. Your key is stored on this server only — never shared.<br><button id="_setupBtn" style="margin-top:8px;font-size:11px;padding:4px 12px;border-radius:6px;border:1px solid rgba(99,102,241,0.4);background:rgba(99,102,241,0.1);color:#6366f1;cursor:pointer">Open Settings →</button></div>`;
+  el.innerHTML = `<span class="tag" style="background:rgba(99,102,241,0.15);color:#6366f1">setup needed</span><div class="card-title">Add an API key to get started</div><div class="card-body">Meeteor needs an Anthropic or OpenAI key to generate insight cards. Your key is stored in this server’s database and sent to the selected provider to authenticate requests. Meeting text and relevant document excerpts are sent for AI features.<br><button id="_setupBtn" style="margin-top:8px;font-size:11px;padding:4px 12px;border-radius:6px;border:1px solid rgba(99,102,241,0.4);background:rgba(99,102,241,0.1);color:#6366f1;cursor:pointer">Open Settings →</button></div>`;
   el.querySelector('#_setupBtn').onclick = openSettings;
   area.appendChild(el);
-}
-
-function showNoOpenAIKeyBanner() {
-  const area = document.getElementById('cards');
-  const el = document.createElement('div');
-  el.className = 'card';
-  el.style.cssText = 'border-color:rgba(234,179,8,0.4)';
-  el.innerHTML = `<span class="tag" style="background:rgba(234,179,8,0.15);color:#ca8a04">transcription</span><div class="card-title">Whisper needs an OpenAI key</div><div class="card-body">You're using an Anthropic key — Whisper transcription requires a separate OpenAI key. Either add an OpenAI key in Settings, or switch to <strong>Web Speech</strong> mode (free, no key needed).<br><button id="_wsBtnA" style="margin-top:8px;font-size:11px;padding:4px 12px;border-radius:6px;border:1px solid rgba(99,102,241,0.4);background:rgba(99,102,241,0.1);color:#6366f1;cursor:pointer;margin-right:6px">Switch to Web Speech</button><button id="_wsBtnB" style="margin-top:8px;font-size:11px;padding:4px 12px;border-radius:6px;border:1px solid rgba(234,179,8,0.4);background:rgba(234,179,8,0.1);color:#ca8a04;cursor:pointer">Open Settings</button></div>`;
-  el.querySelector('#_wsBtnA').onclick = () => { setSttMode('webspeech'); startListen(); };
-  el.querySelector('#_wsBtnB').onclick = openSettings;
-  area.querySelector('.ph-cards')?.remove();
-  area.insertBefore(el, area.firstChild);
 }
 
 function showThinking() {
@@ -3365,6 +3755,7 @@ function startMsftPoll(deviceCode, interval) {
       if (r.status === 'authenticated') {
         stopMsftPoll();
         document.getElementById('msftBtnLabel').textContent = 'Connected';
+        reaskConsent('destination_changed');   // Microsoft is a new destination
         renderMsftSend(document.getElementById('msftPanel'));
       } else if (r.status === 'error') {
         stopMsftPoll();
@@ -3405,6 +3796,10 @@ async function renderMsftSend(panel) {
 async function sendToMsft() {
   const listId = document.getElementById('msftListSelect')?.value;
   if (!listId) return;
+  if (transcript_final.trim() && !mayShareMeetingText()) {
+    alert('Tasks from a captured meeting go to Microsoft only while consent is recorded.');
+    return;
+  }
   const tasks = todos.filter(t => !t.done).map(t => t.text);
   const btn = document.querySelector('#msftPanel .msft-btn');
   if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
@@ -3434,7 +3829,7 @@ function exportTodosIcs() {
   const open = todos.filter(t => !t.done);
   if (!open.length) { alert('No open to-do items.'); return; }
   const now = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-  const title = document.getElementById('meetingTitle')?.value.trim() || 'Meetintel Tasks';
+  const title = document.getElementById('meetingTitle')?.value.trim() || 'Meeteor Tasks';
   const vtodos = open.map((t, i) => [
     'BEGIN:VTODO',
     'UID:meeteor-' + (Date.now() + i) + '@meeteor',
@@ -3444,7 +3839,7 @@ function exportTodosIcs() {
     'PRIORITY:5',
     'END:VTODO'
   ].join('\r\n')).join('\r\n');
-  const ics = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Meetintel//Tasks//1.0//EN\r\nCALSCALE:GREGORIAN\r\n' + vtodos + '\r\nEND:VCALENDAR\r\n';
+  const ics = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Meeteor//Tasks//1.0//EN\r\nCALSCALE:GREGORIAN\r\n' + vtodos + '\r\nEND:VCALENDAR\r\n';
   const blob = new Blob([ics], { type: 'text/calendar' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -3457,7 +3852,7 @@ function exportTodosIcs() {
 }
 
 async function disconnectMsft() {
-  await fetch('/msft/disconnect', { method:'POST' });
+  await reaskConsent('destination_changed', () => fetch('/msft/disconnect', { method:'POST' }));
   document.getElementById('msftBtnLabel').textContent = 'To Do';
   await renderMsftPanel();
 }
@@ -3492,7 +3887,7 @@ async function doLogout() {
 }
 
 // ── Settings ─────────────────────────────────────────────────
-let _userSettings = { provider: 'openai', model: 'gpt-4o', hasAnthropicKey: false, hasOpenaiKey: false, hasEiaKey: false, tier: 'trial', trialSecondsLeft: null };
+let _userSettings = { provider: 'openai', model: 'gpt-4o', hasAnthropicKey: false, hasOpenaiKey: false, hasEiaKey: false, stockSymbol: '', tier: 'trial', trialSecondsLeft: null };
 
 const CLAUDE_MODELS = [
   { id: 'claude-opus-4-7', name: 'Claude Opus 4.7 (most powerful)' },
@@ -3510,6 +3905,9 @@ async function loadUserSettings() {
   try {
     const r = await fetch('/user/settings').then(r => r.json());
     _userSettings = r;
+    if (r.provider === 'anthropic' ? r.hasAnthropicKey : r.hasOpenaiKey) {
+      document.getElementById('setupCard')?.remove();
+    }
     updateTrialBadge();
   } catch(e) {}
 }
@@ -3556,6 +3954,7 @@ function renderSettings() {
   document.getElementById('settingsOpenaiKey').value = '';
   document.getElementById('settingsEiaKey').value = '';
   document.getElementById('settingsWakeWord').value = wakeWordName();
+  document.getElementById('settingsStockSymbol').value = s.stockSymbol || '';
   document.getElementById('settingsInjectionMode').value = INJECTION_MODE;
 }
 
@@ -3564,7 +3963,7 @@ function updateModelOptions() {
   const modelSel = document.getElementById('settingsModel');
   const models = provider === 'anthropic' ? CLAUDE_MODELS : OPENAI_MODELS;
   modelSel.innerHTML = models.map(m => `<option value="${m.id}">${m.name}</option>`).join('');
-  if (_userSettings.model) modelSel.value = _userSettings.model;
+  if (models.some(m => m.id === _userSettings.model)) modelSel.value = _userSettings.model;
 }
 
 async function saveSettings() {
@@ -3580,15 +3979,35 @@ async function saveSettings() {
   if (ak) body.anthropicKey = ak;
   if (ok) body.openaiKey = ok;
   if (ek) body.eiaApiKey = ek;
+  // Sent only when edited, so a failed settings load cannot erase the saved symbol.
+  const sym = document.getElementById('settingsStockSymbol').value.trim().toUpperCase();
+  if (sym !== (_userSettings.stockSymbol || '')) body.stockSymbol = sym;
   const ww = document.getElementById('settingsWakeWord').value.trim().toLowerCase();
   if (ww) { BOARD_MEMBER_NAME = ww; localStorage.setItem('wakeWord', ww); }
   const im = document.getElementById('settingsInjectionMode').value;
   INJECTION_MODE = im; localStorage.setItem('injectionMode', im);
   renderWakeBadge();
-  await fetch('/user/settings', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
-  await loadUserSettings();
-  btn.disabled = false; btn.textContent = 'Save';
-  closeSettings();
+  const store = async () => {
+    const res = await fetch('/user/settings', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({}));
+      throw new Error(error.error || 'Settings could not be saved. Please try again.');
+    }
+    await loadUserSettings();
+    loadStockBadge();
+    btn.disabled = false; btn.textContent = 'Save';
+    closeSettings();
+  };
+  // A new provider or key can send meeting data somewhere new: stop before saving, then ask again.
+  const newDestination = body.provider !== _userSettings.provider || !!ak || !!ok;
+  try {
+    if (newDestination) await reaskConsent('destination_changed', store);
+    else await store();
+  } catch (e) {
+    alert('Settings were not saved: ' + e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = 'Save';
+  }
 }
 
 function openPaywall() {
@@ -3640,7 +4059,7 @@ init();
   <div class="overlay-card">
     <button class="overlay-close" onclick="closeSettings()">×</button>
     <h3>Settings</h3>
-    <p class="sub">Configure your AI provider and API keys. Keys are stored server-side only.</p>
+    <p class="sub">Configure your AI provider and API keys. Keys are saved in the server database and used to authenticate provider requests. AI features send meeting text and relevant document excerpts to the selected cloud provider.</p>
 
     <div class="settings-row">
       <label>AI Provider</label>
@@ -3654,8 +4073,12 @@ init();
       <select id="settingsModel"></select>
     </div>
     <div class="settings-row">
-      <label>Wake word <span style="font-weight:400;color:var(--text3)">(say this to get an instant spoken answer, e.g. "Craig, what's BKV trading at")</span></label>
+      <label>Wake word <span style="font-weight:400;color:var(--text3)">(say this to request a spoken answer, e.g. "Craig, what did we decide about the timeline")</span></label>
       <input type="text" id="settingsWakeWord" placeholder="Craig" autocomplete="off" />
+    </div>
+    <div class="settings-row">
+      <label for="settingsStockSymbol">Stock symbol <span style="font-weight:400;color:var(--text3)">(optional — shows its quote on the toolbar and includes it with market data sent to the AI; leave blank for none)</span></label>
+      <input type="text" id="settingsStockSymbol" placeholder="e.g. a ticker symbol" maxlength="15" autocomplete="off" />
     </div>
     <div class="settings-row">
       <label>Injection mode <span style="font-weight:400;color:var(--text3)">(how proactive it is about competitor research — Anthropic provider only)</span></label>
@@ -3700,7 +4123,7 @@ init();
     <button class="btn-upgrade" onclick="window.open('/landing#pricing','_blank')">See pricing →</button>
     <p class="sub" style="text-align:center;margin-top:12px;margin-bottom:0">Already have a license key?</p>
     <div class="license-input-row">
-      <input type="text" id="licenseKeyInput" placeholder="MEETINTEL-..." />
+      <input type="text" id="licenseKeyInput" placeholder="MEETINTEL2-..." />
       <button id="activateLicenseBtn" onclick="activateLicense()">Activate</button>
     </div>
   </div>

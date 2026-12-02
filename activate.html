@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Activate Meetintel</title>
+<title>Activate Meeteor</title>
 <style>
   :root { --bg:#0b0f17; --surface:#131a26; --surface2:#1b2433; --border:#26303f; --text:#e8edf4; --text2:#9fb0c3; --text3:#6b7a8d; --accent:#3b82f6; --danger:#ef4444; --ok:#22c55e; }
   * { box-sizing: border-box; }
@@ -28,8 +28,8 @@
 <body>
   <div class="card">
     <div class="logo">☄️</div>
-    <h1>Activate Meetintel</h1>
-    <p class="sub">Paste the license key from your purchase email to unlock the desktop app. Everything runs locally on this machine — no account needed.</p>
+    <h1>Activate Meeteor</h1>
+    <p class="sub">Paste the license key from your checkout confirmation or administrator. Desktop needs no account and stores data on this computer. AI features send meeting text to your OpenAI or Anthropic provider; they need your own key.</p>
 
     <label for="key">License key</label>
     <textarea id="key" placeholder="MEETINTEL2-..." autofocus spellcheck="false"></textarea>
@@ -37,8 +37,7 @@
     <div id="msg" class="msg"></div>
 
     <div class="foot">
-      No license yet? <a href="https://meetintel.io/#pricing" target="_blank" rel="noopener">Buy Meetintel</a>
-      &nbsp;·&nbsp; Want to try first? <a href="https://meetintel.io" target="_blank" rel="noopener">Use the free web demo</a>.
+      No license yet? Ask your administrator for a signed key or configured checkout address. To try the web app from source, run <code>npm start</code> and open <code>http://localhost:7432</code>.
     </div>
   </div>
 
@@ -56,7 +55,7 @@
         body: JSON.stringify({ key })
       });
       const d = await r.json();
-      if (r.ok && d.ok) { show('ok', 'Activated! Loading Meetintel…'); setTimeout(() => location.href = '/', 700); }
+      if (r.ok && d.ok) { show('ok', 'Activated! Loading Meeteor…'); setTimeout(() => location.href = '/', 700); }
       else { show('err', d.error || 'Activation failed.'); $('btn').disabled = false; }
     } catch(e) { show('err', 'Could not reach the app. Try again.'); $('btn').disabled = false; }
   }

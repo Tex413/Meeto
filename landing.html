@@ -3,10 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Meetintel — Local AI Meeting Assistant</title>
-  <meta name="description" content="Meetintel is a private, local AI meeting assistant for Windows. Real-time transcription, AI insight cards, and action item capture — entirely on your machine." />
+  <title>Meeteor — AI Meeting Assistant</title>
+  <meta name="description" content="Meeteor is a meeting assistant for Windows and the web. Transcribe with Whisper or Web Speech, and use your own OpenAI or Anthropic key for insights and action items." />
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
 
     *, *::before, *::after {
       box-sizing: border-box;
@@ -1131,7 +1130,7 @@
   <nav>
     <a class="nav-logo" href="#">
       <div class="nav-logo-icon">☄️</div>
-      Meetintel
+      Meeteor
     </a>
     <ul class="nav-links">
       <li><a href="#features">Features</a></li>
@@ -1139,7 +1138,7 @@
       <li><a href="#privacy">Privacy</a></li>
       <li><a href="#integrations">Integrations</a></li>
       <li><a href="#pricing">Pricing</a></li>
-      <li><a class="nav-cta" href="#pricing">Get Meetintel</a></li>
+      <li><a class="nav-cta" href="#pricing">Get Meeteor</a></li>
     </ul>
   </nav>
 
@@ -1147,15 +1146,15 @@
   <section class="hero">
     <div class="hero-badge">
       <span class="hero-badge-dot"></span>
-      Now available for Windows
+      Windows desktop and self-hosted web app
     </div>
     <h1>Your meetings,<br /><em>actually understood.</em></h1>
     <p class="hero-sub">
-      Meetintel runs entirely on your machine — real-time transcription, AI-surfaced insights, and automatic action item capture. No cloud. No subscription. No leaks.
+      Follow a live transcript, ask spoken questions, and review AI insight cards and action items. Whisper runs on the app server; AI features send meeting text to OpenAI or Anthropic using your own key.
     </p>
     <div class="hero-actions">
-      <a href="#download" class="btn-primary">
-        ⬇ Download for Windows
+      <a href="/" class="btn-primary">
+        Open this app
       </a>
       <a href="#features" class="btn-ghost">
         See all features ↓
@@ -1163,16 +1162,16 @@
     </div>
     <div class="hero-stats">
       <div class="hero-stat">
-        <div class="hero-stat-number">100%</div>
-        <div class="hero-stat-label">Local processing</div>
+        <div class="hero-stat-number">2</div>
+        <div class="hero-stat-label">AI providers: bring your key</div>
       </div>
       <div class="hero-stat">
-        <div class="hero-stat-number">0</div>
-        <div class="hero-stat-label">Bytes sent to the cloud</div>
+        <div class="hero-stat-number">20 min</div>
+        <div class="hero-stat-label">Whisper audio in the web trial</div>
       </div>
       <div class="hero-stat">
-        <div class="hero-stat-number">∞</div>
-        <div class="hero-stat-label">Meetings, no cap</div>
+        <div class="hero-stat-number">CSV</div>
+        <div class="hero-stat-label">Export insight cards</div>
       </div>
     </div>
   </section>
@@ -1184,13 +1183,13 @@
         <div class="app-dot app-dot-red"></div>
         <div class="app-dot app-dot-yellow"></div>
         <div class="app-dot app-dot-green"></div>
-        <div class="app-titlebar-text">Meetintel — Q2 Quarterly Review</div>
+        <div class="app-titlebar-text">Meeteor — illustrative meeting preview</div>
       </div>
       <div class="app-body">
         <div class="app-panel">
           <div class="app-panel-label">Live Transcript</div>
           <div class="transcript-line" style="animation-delay:0s">
-            <span class="transcript-speaker">Sarah</span>
+            <span class="transcript-speaker">Speaker</span>
             <span class="transcript-text">So the renewal is up in Q3, we need to get the proposal over by Friday.</span>
           </div>
           <div class="transcript-line" style="animation-delay:0.15s">
@@ -1198,7 +1197,7 @@
             <span class="transcript-text">Agreed. I'll pull the pricing deck from last year and update the numbers.</span>
           </div>
           <div class="transcript-line" style="animation-delay:0.3s">
-            <span class="transcript-speaker">Marcus</span>
+            <span class="transcript-speaker">Speaker</span>
             <span class="transcript-text">We should loop in legal on the new SLA terms before we send anything<span class="transcript-cursor"></span></span>
           </div>
           <div class="viz-bar" id="vizBar"></div>
@@ -1240,37 +1239,37 @@
       <div class="feature-card">
         <div class="feature-icon">🎙️</div>
         <h3>Real-Time Transcription</h3>
-        <p>Whisper AI runs directly on your CPU — no audio ever leaves your machine. Speaker-labeled, punctuated, and rolling as you speak.</p>
+        <p>Whisper processes audio on the app server: your Windows PC for desktop or localhost, the hosting server for remote web use. Chrome Web Speech uses a browser speech service. Speaker identification is not built in.</p>
       </div>
 
       <div class="feature-card">
         <div class="feature-icon">⚡</div>
         <h3>AI Insight Cards</h3>
-        <p>As conversation flows, Meetintel surfaces relevant facts, follow-ups, definitions, and context in a live card grid — right when you need them.</p>
+        <p>With your OpenAI or Anthropic key, Meeteor sends recent meeting text for insight cards. Pin useful cards, delete others, and verify AI suggestions before relying on them.</p>
       </div>
 
       <div class="feature-card">
         <div class="feature-icon">✅</div>
-        <h3>Auto Action Items</h3>
-        <p>Every commitment, task, or deadline mentioned in conversation is captured automatically into a structured task list — no manual notes required.</p>
+        <h3>Action Items</h3>
+        <p>Action-item cards add tasks to a list. Use Extract to ask AI for tasks from recent speech, or add them yourself. Review the list and export it as text.</p>
       </div>
 
       <div class="feature-card">
         <div class="feature-icon">📄</div>
         <h3>Document Context (RAG)</h3>
-        <p>Upload PDFs, Word files, or HTML pages. Meetintel references them during your meeting so the AI actually knows your business context.</p>
+        <p>Upload text-based PDFs, Word .docx files, text or HTML. Matching excerpts can be sent to your AI provider as context. Scanned documents without a text layer need OCR elsewhere first.</p>
       </div>
 
       <div class="feature-card">
         <div class="feature-icon">🔍</div>
-        <h3>Searchable History</h3>
-        <p>Every transcript, card, and task is stored locally in SQLite. Full-text search across all your past meetings — instantly.</p>
+        <h3>Meeting History</h3>
+        <p>Review saved transcripts and cards from History. Data is stored in SQLite on the app server. Delete meetings when they are no longer needed; exported files and backups are separate copies.</p>
       </div>
 
       <div class="feature-card">
         <div class="feature-icon">🎨</div>
-        <h3>Mic Visualizer & Themes</h3>
-        <p>Know your mic is live at a glance. Resizable panels, dark and light mode — a workspace that fits how you work.</p>
+        <h3>Microphone and Layout Controls</h3>
+        <p>Watch the microphone level, choose your input device, and resize the transcript panel. A consent step comes before capture; stop listening or withdraw consent from the meeting screen.</p>
       </div>
 
     </div>
@@ -1281,26 +1280,26 @@
     <div class="section-header" style="text-align:center; max-width:600px; margin:0 auto 64px;">
       <span class="section-tag">How it works</span>
       <h2 class="section-title">Up and running in minutes.</h2>
-      <p class="section-sub">Install, join your meeting, and Meetintel handles the rest.</p>
+      <p class="section-sub">Start the app, configure your AI key, and complete the consent step before capture.</p>
     </div>
     <div class="steps-container">
 
       <div class="step">
         <div class="step-number">1</div>
         <h3>Install & configure</h3>
-        <p>Download the Windows installer. Point Meetintel at your microphone and optionally add your Claude API key for AI card generation.</p>
+        <p>Use the Windows build supplied by your administrator, or run npm ci then npm start from the source folder. Open Settings and save an OpenAI or Anthropic API key for cards, answers and extraction.</p>
       </div>
 
       <div class="step">
         <div class="step-number">2</div>
         <h3>Load your context</h3>
-        <p>Drop in PDFs, briefs, or reference docs. Meetintel indexes them locally so the AI knows your products, clients, and talking points.</p>
+        <p>Add reference documents or type Context. Documents are indexed on the app server; matching excerpts and Context can be sent to the selected AI provider.</p>
       </div>
 
       <div class="step">
         <div class="step-number">3</div>
-        <h3>Meet — Meetintel takes notes</h3>
-        <p>Hit Record. Watch the transcript roll in, insight cards appear in real time, and action items capture themselves as they're spoken.</p>
+        <h3>Capture, review and export</h3>
+        <p>Select Record, then Start listening and complete Consent before capture. Ask your question after the wake word. Extract and review tasks, End the meeting, then review History and export.</p>
       </div>
 
     </div>
@@ -1310,36 +1309,36 @@
   <section id="privacy">
     <div class="privacy-layout">
       <div class="privacy-content">
-        <span class="section-tag">Privacy-first by design</span>
-        <h2 class="section-title">Your conversations<br />stay yours.</h2>
-        <p class="section-sub">Most AI meeting tools ship your audio and transcripts to data centers you've never heard of. Meetintel does the opposite.</p>
+        <span class="section-tag">Understand the data flow</span>
+        <h2 class="section-title">Choose what you capture.<br />Know where it goes.</h2>
+        <p class="section-sub">This build is not fully local. Read these data flows before using it for confidential meetings.</p>
         <ul class="privacy-list">
           <li>
             <span class="privacy-list-icon">🔒</span>
-            Whisper AI transcription runs entirely on-device — audio is never streamed or stored off-machine.
+            Whisper transcribes on the app server. Remote web use sends audio to that server. Web Speech sends audio to the browser vendor’s speech service.
           </li>
           <li>
             <span class="privacy-list-icon">💾</span>
-            All transcripts, cards, and tasks are saved in a local SQLite database. No sync, no backup service, no third-party storage.
+            Saved meeting data and API keys are stored in the app server’s data directory. Protect that directory and its backups. The app does not encrypt the database.
           </li>
           <li>
             <span class="privacy-list-icon">🔑</span>
-            Claude API is optional and opt-in. You provide your own API key. Transcripts sent to Claude contain only what you choose.
+            With a saved OpenAI or Anthropic key, cards, spoken-question answers, task extraction and transcript cleanup send meeting text, Context and relevant document excerpts to that provider. Cleanup is on by default.
           </li>
           <li>
             <span class="privacy-list-icon">🚫</span>
-            No account required. No telemetry. No analytics. No tracking of any kind.
+            The web app uses an account; desktop uses one local user. Model and voice downloads, icons, market data and news also need outside services. Sending tasks to Microsoft is optional.
           </li>
           <li>
             <span class="privacy-list-icon">🏢</span>
-            Built for regulated industries, NDAs, and anyone who needs meeting content to stay inside the building.
+            The consent record is the host’s statement, not proof of consent. Its wording is a draft. LM Studio and other local AI backends are not available in this build.
           </li>
         </ul>
       </div>
       <div class="privacy-visual">
         <div class="privacy-diagram">
           <div class="diag-on-machine">
-            <div class="diag-on-machine-label">On your machine</div>
+            <div class="diag-on-machine-label">Whisper path: on the app server</div>
           </div>
           <div class="diag-row">
             <div class="diag-box"><span class="diag-box-icon">🎙️</span> Microphone</div>
@@ -1358,8 +1357,8 @@
           </div>
           <div class="diag-divider"></div>
           <div class="diag-blocked">
-            <span style="font-size:16px">🚫</span>
-            <span class="diag-blocked-text">Audio never leaves your machine</span>
+            <span style="font-size:16px">☁️</span>
+            <span class="diag-blocked-text">Meeting text → your cloud AI provider</span>
           </div>
         </div>
       </div>
@@ -1371,28 +1370,28 @@
     <div class="section-header">
       <span class="section-tag">Integrations</span>
       <h2 class="section-title">Your tasks, where you work.</h2>
-      <p class="section-sub">Push captured action items directly to the tools your team already uses — no copy-paste required.</p>
+      <p class="section-sub">Export tasks as a file, or configure the optional Microsoft To Do connection.</p>
     </div>
     <div class="integrations-grid">
 
       <div class="integration-card">
         <span class="integration-logo">📋</span>
         <h3>Microsoft To Do</h3>
-        <p>Send action items from any meeting directly into your Microsoft To Do lists with one click. Due dates included.</p>
-        <span class="integration-badge">Connected</span>
+        <p>Configure your own Microsoft app registration and sign in to send open tasks during a consented meeting. Check the destination list before sending again.</p>
+        <span class="integration-badge">Setup required</span>
       </div>
 
       <div class="integration-card">
         <span class="integration-logo">📧</span>
-        <h3>Outlook Tasks</h3>
-        <p>Action items flow into Outlook Tasks and sync across your Microsoft 365 environment — visible on desktop and mobile.</p>
-        <span class="integration-badge">Connected</span>
+        <h3>Calendar Task File</h3>
+        <p>Before a Microsoft client ID is saved, Export .ics for Outlook creates a task file. Whether tasks import depends on the receiving calendar application.</p>
+        <span class="integration-badge">Setup required</span>
       </div>
 
       <div class="integration-card">
         <span class="integration-logo">📊</span>
         <h3>CSV Export</h3>
-        <p>Export full transcripts, insight card history, or task lists to CSV. Works with Excel, Notion, or any tool you prefer.</p>
+        <p>Export saved insight cards with meeting metadata to CSV. Export action items separately as text; copy a transcript from History.</p>
         <span class="integration-badge">Always available</span>
       </div>
 
@@ -1402,7 +1401,7 @@
   <!-- PRICING -->
   <section class="pricing-section" id="pricing">
     <h2>Simple, honest pricing.</h2>
-    <p>One app. Your machine. Your data. Pick the plan that fits.</p>
+    <p>Licensing is available only when your server administrator has configured checkout. AI-provider usage is billed separately by your provider.</p>
     <div class="pricing-grid">
 
       <div class="pricing-card">
@@ -1410,11 +1409,11 @@
         <div class="pricing-price"><span>$</span>29<span style="font-size:1.4rem;vertical-align:baseline;">.95</span></div>
         <div class="pricing-cadence">per year — renews automatically</div>
         <ul class="pricing-features">
-          <li>Full Meetintel app for Windows</li>
+          <li>Full Meeteor app for Windows</li>
           <li>All current features included</li>
-          <li>All updates during subscription</li>
-          <li>Bring your own Claude API key</li>
-          <li>Local processing — no cloud</li>
+          <li>Recurring annual billing when checkout is configured</li>
+          <li>Bring your own OpenAI or Anthropic key</li>
+          <li>Whisper on the app server; cloud AI for insights</li>
         </ul>
         <button class="pricing-cta secondary" onclick="checkout('annual')">Get annual plan</button>
       </div>
@@ -1423,30 +1422,30 @@
         <div class="pricing-badge">Best value</div>
         <div class="pricing-plan">Lifetime</div>
         <div class="pricing-price"><span>$</span>119</div>
-        <div class="pricing-cadence">one-time payment — yours forever</div>
+        <div class="pricing-cadence">one-time payment</div>
         <ul class="pricing-features">
-          <li>Full Meetintel app for Windows</li>
-          <li>All current &amp; future features</li>
-          <li>Lifetime updates included</li>
-          <li>Bring your own Claude API key</li>
-          <li>Local processing — no cloud</li>
-          <li>Priority support</li>
+          <li>Full Meeteor app for Windows</li>
+          <li>Current licensed features</li>
+          <li>One-time license purchase</li>
+          <li>Bring your own OpenAI or Anthropic key</li>
+          <li>Whisper on the app server; cloud AI for insights</li>
+          <li>No built-in update service</li>
         </ul>
         <button class="pricing-cta primary" onclick="checkout('lifetime')">Get lifetime license</button>
       </div>
 
     </div>
-    <p class="pricing-guarantee">🔒 Secure checkout &nbsp;·&nbsp; License key delivered instantly &nbsp;·&nbsp; 14-day money-back guarantee</p>
+    <p class="pricing-guarantee">Checkout, when configured, uses Stripe. Save the key on the confirmation page; this app does not email it. This build has no automatic update or renewal-key delivery service; contact your administrator for support.</p>
   </section>
 
   <!-- DOWNLOAD CTA -->
   <section class="cta-section" id="download">
     <h2>Stop losing the thread.</h2>
-    <p>Walk out of every meeting knowing exactly what was said, what was decided, and what happens next.</p>
-    <a href="#pricing" class="btn-primary" style="font-size:1.05rem; padding:18px 40px; position:relative;">
-      See pricing &amp; download
+    <p>Try the meeting flow, review the transcript and AI suggestions, and keep the exports you need.</p>
+    <a href="/" class="btn-primary" style="font-size:1.05rem; padding:18px 40px; position:relative;">
+      Open this app
     </a>
-    <p class="cta-note">Bring your own Claude API key (anthropic.com). No recurring fees on the lifetime plan.</p>
+    <p class="cta-note">This page does not host an installer. Use the source installation instructions in README.md, or obtain a Windows build from your administrator. AI-provider fees are separate.</p>
   </section>
 
   <!-- FOOTER -->
@@ -1455,9 +1454,9 @@
       <div>
         <div class="footer-brand">
           <div class="footer-brand-icon">☄️</div>
-          <div class="footer-brand-name">Meetintel</div>
+          <div class="footer-brand-name">Meeteor</div>
         </div>
-        <div class="footer-tagline">The meeting assistant that stays on your machine.</div>
+        <div class="footer-tagline">Meeting capture with your choice of cloud AI provider.</div>
       </div>
       <ul class="footer-links">
         <li><a href="#features">Features</a></li>
@@ -1467,7 +1466,7 @@
       </ul>
     </div>
     <div class="footer-copy">
-      &copy; 2026 Meetintel. Built for Windows. All processing local. All data yours.
+      &copy; 2026 Meeteor. Windows desktop and web. Review data flows before capturing a meeting.
     </div>
   </footer>
 
