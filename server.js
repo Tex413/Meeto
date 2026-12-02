@@ -959,6 +959,17 @@ const server = http.createServer(async (req, res) => {
       path.join(__dirname, 'node_modules', '@mintplex-labs', 'piper-tts-web', 'dist'));
   }
 
+  // ONNX Runtime Web for Piper: the import map in index.html points piper-tts-web's bare
+  // 'onnxruntime-web/wasm' import at piper-ort-shim.js, which loads the runtime from here.
+  if (req.method === 'GET' && url === '/vendor/piper-ort-shim.js') {
+    res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(fs.readFileSync(path.join(__dirname, 'piper-ort-shim.js')));
+  }
+  if (req.method === 'GET' && url.startsWith('/vendor/onnxruntime-web/')) {
+    return serveVendorFile(decodeURIComponent(url.slice('/vendor/onnxruntime-web/'.length)),
+      path.join(__dirname, 'node_modules', 'onnxruntime-web', 'dist'));
+  }
+
   // Local MediaPipe vision runtime (presence/hand-raise detection — see
   // initRoomCamera() in index.html). The JS bundle and WASM binaries are both
   // served from here; only the small detection models themselves are fetched
