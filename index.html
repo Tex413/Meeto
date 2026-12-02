@@ -931,7 +931,7 @@ html, body {
     <div class="ctrl-sep"></div>
     <div class="ctrl-group">
       <label><i class="ti ti-ear" aria-hidden="true"></i> Mode</label>
-      <button class="mode-btn" id="btnListenOthers" onclick="setMode('others')" title="Only generate cards for what other people say">Others only</button>
+      <button class="mode-btn" id="btnListenOthers" onclick="setMode('others')" title="Hold Space to mark your own lines in the transcript; your words are still used for cards">Others only</button>
       <button class="mode-btn active" id="btnListenAll" onclick="setMode('all')" title="Generate cards for everyone including yourself">Everyone</button>
       <button class="mode-btn" id="btnFactCheck" onclick="setMode('factcheck')" title="Fact-check your own statements">Fact-check me</button>
     </div>
@@ -1173,7 +1173,7 @@ function setMode(mode) {
   const hint = document.getElementById('pttHint');
   hint.textContent = mode === 'factcheck'
     ? 'Hold Space = your voice (fact-checked)'
-    : 'Hold Space = your voice (ignored for cards)';
+    : 'Hold Space = mark your voice (still used for cards)';
 }
 
 function updateInterval(val) {
@@ -1902,7 +1902,7 @@ document.addEventListener('keyup', e => {
       hint.classList.remove('active');
       hint.textContent = speakerMode === 'factcheck'
         ? 'Hold Space = your voice (fact-checked)'
-        : 'Hold Space = your voice (ignored for cards)';
+        : 'Hold Space = mark your voice (still used for cards)';
     }
   }
 });

@@ -148,7 +148,7 @@ Names and terms in **Context** also help: Whisper output is corrected toward wor
 Next to **Mode**:
 
 - **Everyone** (default): cards are based on the whole transcript.
-- **Others only**: shows the hint **Hold Space = your voice (ignored for cards)**. In this build, holding Space only marks your lines differently in the transcript. **Your words are still used for cards.**
+- **Others only**: shows the hint **Hold Space = mark your voice (still used for cards)**. Holding Space only marks your lines differently in the transcript. **Your words are still used for cards.**
 - **Fact-check me**: asks the AI to flag inaccurate or incomplete statements with **fact check** cards. It receives the recent transcript from all speakers, not only the parts spoken while you held Space.
 
 Holding Space has no effect while the cursor is in a text box. The app does not identify speakers.
