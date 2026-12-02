@@ -76,7 +76,7 @@ If no email arrives, ask your administrator. A server without mail settings does
 - The trial allows **20 minutes of audio sent for Whisper transcription**, including **Generate transcript**, and **2 document uploads**. Removing a document does not give an upload back.
 - The toolbar badge shows the time left, for example **12 min trial left**, or **Trial expired**.
 - When the trial time is used up, you cannot start a new meeting record, transcribe with Whisper, or upload documents.
-- **Warning: trial data is deleted.** About 7 days after your trial time runs out, if the account is still on the trial, the server deletes its meetings, cards and documents. This cannot be undone from the app. Copy anything you need, or activate a license, before then.
+- **Warning: trial data is deleted.** About 7 days after your trial time runs out, if the account is still on the trial, the server deletes its meetings, cards, cached research, recordings and documents. This cannot be undone from the app. Copy anything you need, or activate a license, before then.
 
 ### Activate a license in the web app
 

@@ -121,7 +121,7 @@ The server exposes `POST /api/local/start-recording`, `POST /api/local/stop-reco
 
 ### Trial limits and automatic deletion
 
-Web accounts get 20 minutes of Whisper-transcribed audio and 2 document uploads. **The server automatically deletes the meetings, cards and documents of trial accounts about 7 days after the trial time is used up.** It checks hourly while running. The account itself remains and is marked **deleted** in the admin user list. Tell trial users, and back up if your policy requires recovery.
+Web accounts get 20 minutes of Whisper-transcribed audio and 2 document uploads. **The server automatically deletes the meetings, cards, cached research, recordings and documents of trial accounts about 7 days after the trial time is used up.** It checks hourly while running. If a recording file cannot be deleted, that meeting is kept, the failure is written to `meetintel.log`, and the account is tried again on the next hourly run until every meeting is gone. The account itself remains and is marked **deleted** in the admin user list. Tell trial users, and back up if your policy requires recovery.
 
 ### Logs and meeting data
 
