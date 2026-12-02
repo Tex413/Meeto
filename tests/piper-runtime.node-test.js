@@ -32,7 +32,7 @@ test('the server serves the mapped shim and the runtime files it loads', async t
   assert.match(shim.headers['content-type'], /^application\/javascript/);
   assert.equal(shim.body, fs.readFileSync(path.join(ROOT, 'piper-ort-shim.js'), 'utf8'));
 
-  const runtime = await server.send('GET', '/vendor/onnxruntime-web/ort.wasm.min.mjs');
+  const runtime = await server.send('GET', '/vendor/onnxruntime-web/esm/ort.wasm.min.js');
   assert.equal(runtime.status, 200);
   const wasm = await server.send('GET', '/vendor/onnxruntime-web/ort-wasm-simd-threaded.wasm');
   assert.equal(wasm.status, 200);
