@@ -186,7 +186,7 @@ test('the local check passes a good tenant and fails one where a repeat sync wri
   const expected = new Map(set.manifest.answerChecks.map((c) => [c.question, `meeteor-${c.expectArticle}`]));
   const cite = (question) => [expected.get(question)];
   const verify = (fetchFn) => {
-    const work = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-check-test-'));
+    const work = fs.mkdtempSync(path.join(testTempRoot(), 'kb-check-test-'));
     t.after(() => fs.rmSync(work, { recursive: true, force: true }));
     return localCheck.verifyTenant({ baseUrl: ENV.AGENTA_URL, adminKey: KEY, work, fetchFn, log: () => {} });
   };
@@ -220,7 +220,7 @@ test('the throwaway server ignores inherited settings; the local check needs an 
 });
 
 test('bad tenant settings, a bad article or a failing offline answer check fail the dry run', async (t) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-sync-'));
+  const root = fs.mkdtempSync(path.join(testTempRoot(), 'kb-sync-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   for (const folder of ['config', path.join('docs', 'kb')]) {
     fs.cpSync(path.join(ROOT, folder), path.join(root, folder), { recursive: true });
@@ -240,3 +240,9 @@ test('bad tenant settings, a bad article or a failing offline answer check fail 
   assert.match(output, /broken: missing front matter/);
   assert.match(output, /expects history, ranked first: getting-started/);
 });
+
+function testTempRoot() {
+  const root = path.join(__dirname, '..', 'data', 'test-tmp');
+  fs.mkdirSync(root, { recursive: true });
+  return root;
+}

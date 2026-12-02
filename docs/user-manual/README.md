@@ -32,7 +32,7 @@ Contents:
 
 ## Before you start
 
-- **Consent comes first.** Nothing is captured until you complete [the consent step](../kb/meeting-consent.md) with everyone present. Its wording is a draft that no lawyer has approved, and what it saves is your statement, not proof of consent.
+- **Consent comes first.** Meeting capture waits until you complete [the consent step](../kb/meeting-consent.md) with everyone present. The optional A/V announcement clip records the notice and answers before confirmation and is discarded on decline. Its wording is a draft that no lawyer has approved, and what it saves is your statement, not proof of consent.
 - **This build uses cloud AI.** Cards, spoken answers, action-item extraction and transcript cleanup use OpenAI or Anthropic. **AI transcript cleanup** is on by default. Read [What leaves your computer](#what-leaves-your-computer) before a confidential meeting.
 - **Check what the app tells you.** Cards and answers do not reliably name their sources. Verify important facts yourself.
 
@@ -59,7 +59,7 @@ A sign-in lasts no more than 8 hours in the browser, and a server restart signs 
 ### Reset a forgotten password
 
 1. On the sign-in screen, select **Forgot password?**
-2. Enter your email and select **Send reset link**. The same confirmation appears whether or not the email is registered.
+2. Enter your email and select **Request reset link**. The same confirmation appears whether or not the email is registered.
 3. Open the link in the email within 1 hour.
 4. Under **Set a new password**, enter at least 6 characters twice and select **Set new password**.
 
@@ -86,7 +86,7 @@ If no email arrives, ask your administrator. A server without mail settings does
 
 ### Activate the desktop app
 
-1. Start the desktop app. A packaged build without a valid license shows **Activate Meetintel**.
+1. Start the desktop app. A packaged build without a valid license shows **Activate Meeteor**.
 2. Paste your key into **License key**.
 3. Select **Activate**, or press Ctrl+Enter. The key is checked on your computer, and the main screen loads.
 
@@ -97,7 +97,7 @@ If no email arrives, ask your administrator. A server without mail settings does
 3. On the **Payment confirmed!** page, select **Copy key** and store the key somewhere safe. The app does not email the key.
 4. Activate it as described above.
 
-The success page says the key will not be shown again, and its instructions mention **Settings → License**. There is no License section in Settings: use the trial dialog or the desktop activation screen. The activation screen mentions a "purchase email", but the app does not send one. If the page shows **Key unavailable**, contact your administrator or support with your payment receipt.
+Use the trial dialog or the desktop activation screen; there is no License section in Settings. Reloading the same valid checkout confirmation can show the same key, but keep your own safe copy. If the page shows **Key unavailable**, contact your administrator or support with your payment receipt.
 
 Do not include a license key in a support message.
 
@@ -158,7 +158,7 @@ Holding Space has no effect while the cursor is in a text box. The app does not 
 **Record** creates the saved meeting. **Start listening** asks for consent and then opens the microphone; if no meeting is active, it creates one.
 
 1. Have everyone who will be heard present for the consent step.
-2. If you need the to-dos of a meeting you ended, export them now: starting the next meeting clears the live screen.
+2. Starting the next meeting clears the live screen. You can review and export saved to-dos later from History.
 3. Enter a **Session title**. If you leave it blank, the app uses the date and time.
 4. Optionally type or paste notes into **Context**. The app keeps this text in your browser for later visits, so remove anything you do not want kept or sent to the AI.
 5. Select **Record**. The badge shows the title.
@@ -180,7 +180,7 @@ The **AI transcript cleanup** box under **Context** is on by default. It sends t
 4. Set **Terseness**: **terse**, **balanced** (default) or **detailed**.
 5. A new insight on an existing topic may be added to the existing card instead of making another.
 6. To keep a card at the top, select its **Pin** button. Select it again to unpin.
-7. To remove a card, select its **Delete** button. It disappears from the live list and from History. It can still appear in the CSV export.
+7. To remove a card, select its **Delete** button. It disappears from the live list, History and subsequent CSV exports.
 8. To search the live list, type in **Filter cards…**. Select the clear button to show all cards again.
 9. To tidy the live list, choose **Auto-clear**: **Off**, **5m**, **10m**, **15m**, **30m** or **60m**. Unpinned cards older than that fade from the live list. They stay in History.
 
@@ -190,7 +190,7 @@ The amount shown as **$… est.** in the controls bar is a rough figure from car
 
 ## Ask a spoken question
 
-**Known fault:** the spoken voice does not load in this version. Answers appear as **board member** cards but are not spoken, and you must read the consent announcement aloud. The descriptions of speech below are how the app is designed to behave.
+Answers appear as **board member** cards and are spoken through Piper in your browser. The first voice-model download can take several minutes. If it cannot finish, read the answer card and check **Debug log**; read the consent announcement aloud when prompted.
 
 You ask by voice. There is no box for typing questions.
 
@@ -200,7 +200,7 @@ You ask by voice. There is no box for typing questions.
 4. Wait. The app sends the question, with Context, matching document excerpts and market figures, to your AI provider. It speaks a short answer and adds a **board member** card with it.
 5. Before asking another question, pause for at least 8 seconds. A second question run into the same stretch of speech can be ignored.
 
-Speaking needs voice files that your browser downloads from the internet the first time. With **Whisper**, the app ignores audio captured while it is speaking. If no answer comes, open **Debug log**.
+Speaking runs in your browser after voice-model and phonemization files download from the internet. The first download can take several minutes. The ONNX runtime is served by the app. With **Whisper**, the app ignores audio captured while it is speaking. If no answer comes, open **Debug log**.
 
 ### Mute the spoken voice
 
@@ -267,7 +267,7 @@ When you ask a question or cards are analysed, the app looks for passages relate
 3. Select an item's checkbox to mark it done. Point at an item and select **Remove** to delete it.
 4. To save the list, select **Export action items** (clipboard icon). It downloads `action-items.txt` with open and completed items. Nothing happens if the list is empty.
 
-**Export before you leave the page.** The app does not show to-dos in History and does not reload them after you refresh the page or return later. They are not in the CSV export.
+For a recorded meeting, saved to-dos are available under **History → meeting → To-dos** after a reload. Select **Export to-dos** there to download them. The live panel starts fresh for another meeting. To-dos are not in the card CSV export. Items entered before a meeting starts have no saved meeting to belong to; export those while they are on screen.
 
 ### Export to a calendar file (.ics)
 
@@ -306,7 +306,7 @@ Recording again in the same meeting adds a new part; earlier parts are kept, and
 
 1. Select **History** (clock icon). Each meeting shows its title, start time, duration or **in progress**, word count and card count. The card count can include deleted cards.
 2. Select a meeting.
-3. Select **Cards** to see its saved cards, pinned ones first, or **Transcript** to read the saved transcript.
+3. Select **Cards** to see its saved cards, pinned ones first, **Transcript** to read the saved transcript, or **To-dos** to review saved tasks. Select **Export to-dos** there to download the list.
 4. If the meeting has a desktop recording, select **Recording** to play it.
 5. Use the back arrow to return to the list, or the close button to return to the live screen.
 
@@ -332,7 +332,7 @@ This removes the meeting, its transcript, cards, cached research and recording. 
 1. Select **Export CSV** (download icon). Your browser downloads `meetings.csv`.
 2. Open it. There is **one row for each saved card**, with the meeting ID, title, start and end times, word count, and the card's tag, title and text.
 
-The file does **not** contain transcripts, to-dos or recordings. Meetings with no cards are left out. **Cards you deleted from the live screen are still included**, so review the file before sharing it.
+The file does **not** contain transcripts, to-dos or recordings. Meetings with no cards are left out. Deleted cards are excluded. Review remaining content before sharing the file.
 
 ## Clear the live screen
 
@@ -401,7 +401,7 @@ Each consent record also stores the typed name of the person who confirmed, with
 
 With no AI key saved, the AI requests above are not made, and cards, answers, extraction and cleanup do not work. Whisper transcription still works.
 
-The app also contacts outside services without meeting content: market data (EIA, Yahoo Finance) and energy news feeds; downloads of the transcription, document-indexing and voice models (Hugging Face), the voice runtime (cdnjs) and camera models (Google); and the screen icons (jsDelivr). Without access to the icon host, some buttons can appear blank. Statements on screens or on the product's web page that everything runs locally do not apply to the features listed in the table.
+The app also contacts outside services without meeting content: market data (EIA, Yahoo Finance) and energy news feeds; downloads of the transcription, document-indexing and voice models (Hugging Face), voice phonemization files (jsDelivr) and camera models (Google); and the screen icons (jsDelivr). Without access to the icon host, some buttons can appear blank. There is no selectable local AI backend in this build. The saved database and API keys are not encrypted by the app, so protect the data directory and backups.
 
 ## Known limitations
 
@@ -409,14 +409,14 @@ The app also contacts outside services without meeting content: market data (EIA
 - **AI backends:** only OpenAI and Anthropic. LM Studio, Claude Code and Codex cannot be selected.
 - **Local use:** meeting text can leave your network, as listed above.
 - **Sources:** cards and spoken answers do not reliably name their sources.
-- **Spoken voice:** does not load, so answers and the consent announcement are not spoken.
+- **Spoken voice:** the first model download can take several minutes and needs access to the model and phonemization hosts. If playback fails, answers remain on cards and the host reads the consent announcement aloud.
 - **Asking:** voice only. No typed questions.
 - **Speakers:** no speaker identification. **Others only** does not keep your words out of cards.
 - **Materials:** the app makes cards and an action-item list. It does not create plans, documents, slides or code changes.
 - **Memory:** no memory carries over from one meeting to the next. Starting the next meeting after **End** clears the live transcript, cards and to-dos.
-- **To-dos:** not shown in History or reloaded after a page refresh.
+- **To-dos:** saved tasks are reviewed and exported in History; the live panel does not resume a past meeting after a refresh.
 - **Transcript cleanup:** changes the screen only, not the saved transcript.
-- **Exports:** CSV has card rows only and includes deleted cards.
+- **Exports:** CSV has saved card rows only, excluding deleted cards. Tasks use a separate text export.
 - **Data sources:** uploaded documents only.
 - **Meeting platforms:** no bot joins Zoom, Teams or Meet.
 - **Avatar:** only the presence orb. The spoken voice cannot be changed on screen.

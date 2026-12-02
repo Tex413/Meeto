@@ -12,16 +12,17 @@ const { createOrphanSweep } = require('./orphan-sweep');
 const { createLocalControlGuard, resolveLocalControlSettings } = require('./local-control');
 const consentGate = require('./consent-gate');
 const { createStockTicker, normalizeSymbol } = require('./stock-ticker');
+const { extractText, rankDocumentChunks } = require('./document-context');
 
 // ── Version / build ──────────────────────────────────────────
 // Bump BUILD on every deploy so you can confirm in the UI that fresh code
 // is actually being served (visible in the debug log and at /version).
 const VERSION = '2.1.0';
-const BUILD = 16;
+const BUILD = 17;
 const STARTED = new Date().toISOString();
 
 const PORT = parseInt(process.env.PORT || '7432');
-const PUBLIC_URL = (process.env.PUBLIC_URL || process.env.APP_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
+const PUBLIC_URL = (process.env.PUBLIC_URL || process.env.APP_URL || loadEnvVar('PUBLIC_URL') || loadEnvVar('APP_URL') || `http://localhost:${PORT}`).replace(/\/$/, '');
 const IS_HTTPS = PUBLIC_URL.startsWith('https://');
 // Desktop (Electron) mode: single local user, no login/registration. Set by main.js.
 // When off (hosted/web demo), all the multi-user/auth behavior is unchanged.
@@ -275,6 +276,9 @@ function makeToken(userId) {
   sessions.set(t, { userId, expiry: Date.now() + SESSION_MS });
   return t;
 }
+function revokeUserSessions(userId) {
+  for (const [token, session] of sessions) if (session.userId === userId) sessions.delete(token);
+}
 function checkToken(req) {
   if (DESKTOP_MODE) return LOCAL_USER_ID;  // single local user — no auth in the desktop app
   const m = (req.headers.cookie || '').match(/meetintel_sid=([a-f0-9]{64})/);
@@ -320,11 +324,17 @@ function markTrialExpired(userId) {
 
 // ── env helpers ────────────────────────────────────────────────
 function loadEnvVar(varName) {
-  try { const c = fs.readFileSync(ENV_FILE, 'utf8'); const m = c.match(new RegExp(varName + '\\s*=\\s*(.+)')); return m ? m[1].trim() : ''; } catch { return ''; }
+  // Also usable before DATA_DIR is initialized, for PUBLIC_URL at startup.
+  const file = path.join(process.env.DATA_DIR || path.join(__dirname, 'data'), '.env');
+  try {
+    const c = fs.readFileSync(file, 'utf8');
+    const m = c.match(new RegExp('^\\s*' + varName + '[ \\t]*=[ \\t]*(.*)$', 'm'));
+    return m ? m[1].trim().replace(/^(["'])(.*)\1$/, '$2') : '';
+  } catch { return ''; }
 }
 function writeEnvVar(varName, value) {
   let c = ''; try { c = fs.readFileSync(ENV_FILE, 'utf8'); } catch(e) {}
-  const re = new RegExp(varName + '\\s*=.*');
+  const re = new RegExp('^[ \\t]*' + varName + '[ \\t]*=.*$', 'm');
   c = re.test(c) ? c.replace(re, varName + '=' + value) : c.trimEnd() + '\n' + varName + '=' + value + '\n';
   fs.writeFileSync(ENV_FILE, c, 'utf8');
 }
@@ -658,19 +668,6 @@ function chunkText(text, size = 400, overlap = 50) {
   }
   return chunks;
 }
-async function extractText(buffer, ext) {
-  if (ext === 'txt' || ext === 'md') return buffer.toString('utf8');
-  if (ext === 'html' || ext === 'htm') {
-    return buffer.toString('utf8')
-      .replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ')
-      .replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&')
-      .replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&#?\w+;/g, ' ')
-      .replace(/\s{2,}/g, ' ').trim();
-  }
-  if (ext === 'pdf') { const p = require('pdf-parse'); return (await p(buffer)).text; }
-  if (ext === 'docx') { const m = require('mammoth'); return (await m.extractRawText({ buffer })).value; }
-  throw new Error('Unsupported type: ' + ext);
-}
 
 // ── Microsoft Graph helpers ────────────────────────────────────
 function msftFormPost(apiPath, params) {
@@ -958,6 +955,11 @@ const server = http.createServer(async (req, res) => {
     return serveVendorFile(decodeURIComponent(url.slice('/vendor/piper/'.length)),
       path.join(__dirname, 'node_modules', '@mintplex-labs', 'piper-tts-web', 'dist'));
   }
+  // Piper imports the ONNX module by name; index.html maps it to this locked local runtime.
+  if (req.method === 'GET' && url.startsWith('/vendor/onnx/')) {
+    return serveVendorFile(decodeURIComponent(url.slice('/vendor/onnx/'.length)),
+      path.join(__dirname, 'node_modules', 'onnxruntime-web', 'dist'));
+  }
 
   // Local MediaPipe vision runtime (presence/hand-raise detection — see
   // initRoomCamera() in index.html). The JS bundle and WASM binaries are both
@@ -1057,6 +1059,7 @@ const server = http.createServer(async (req, res) => {
       return json(res, 400, { error: 'Reset link is invalid or has expired' });
     }
     db.run(`UPDATE users SET pwd_hash='${hashPwd(password)}', reset_token=NULL, reset_expires=NULL WHERE id=${user.id}`);
+    revokeUserSessions(user.id);
     saveDb();
     return json(res, 200, { ok: true });
   }
@@ -1241,6 +1244,7 @@ const server = http.createServer(async (req, res) => {
     const { targetUserId, newPassword } = body;
     if (!newPassword || newPassword.length < 6) return json(res, 400, { error: 'Password must be at least 6 characters' });
     db.run(`UPDATE users SET pwd_hash='${hashPwd(newPassword)}' WHERE id = ${parseInt(targetUserId)}`);
+    revokeUserSessions(parseInt(targetUserId));
     saveDb();
     return json(res, 200, { ok: true });
   }
@@ -1439,8 +1443,8 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'POST' && url === '/meeting/update') {
     const body = JSON.parse(await readBody(req));
-    db.run(`UPDATE meetings SET transcript=?, word_count=?, total_cards=?, ended_at=? WHERE id=? AND user_id=${userId}`,
-      [body.transcript || '', body.wordCount || 0, body.totalCards || 0, new Date().toISOString(), body.id]);
+    db.run(`UPDATE meetings SET transcript=?, word_count=?, total_cards=? WHERE id=? AND user_id=${userId}`,
+      [body.transcript || '', body.wordCount || 0, body.totalCards || 0, body.id]);
     saveDb(); return json(res, 200, { ok: true });
   }
 
@@ -1529,6 +1533,9 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'POST' && url === '/card/save') {
     const body = JSON.parse(await readBody(req));
+    if (!dbGet('SELECT id FROM meetings WHERE id=? AND user_id=?', [Number(body.meetingId) || 0, userId])) {
+      return json(res, 404, { error: 'Meeting not found' });
+    }
     const ids = [];
     const stmt = db.prepare(`INSERT INTO cards (meeting_id, captured_at, tag, title, body, transcript_snapshot) VALUES (?,?,?,?,?,?)`);
     body.cards.forEach(c => {
@@ -1577,7 +1584,7 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'GET' && url === '/export/csv') {
     const m = db.exec(`SELECT id, title, started_at, ended_at, word_count, total_cards FROM meetings WHERE user_id=${userId} ORDER BY started_at DESC`);
-    const c = db.exec(`SELECT meeting_id, captured_at, tag, title, body FROM cards WHERE meeting_id IN (SELECT id FROM meetings WHERE user_id=${userId}) ORDER BY meeting_id, captured_at`);
+    const c = db.exec(`SELECT meeting_id, captured_at, tag, title, body FROM cards WHERE COALESCE(deleted,0)=0 AND meeting_id IN (SELECT id FROM meetings WHERE user_id=${userId}) ORDER BY meeting_id, captured_at`);
     let csv = 'meeting_id,meeting_title,started_at,ended_at,word_count,card_tag,card_title,card_body\n';
     const meetings = {};
     if (m.length) m[0].values.forEach(r => meetings[r[0]] = { title: r[1], started: r[2], ended: r[3], words: r[4] });
@@ -1737,8 +1744,8 @@ const server = http.createServer(async (req, res) => {
     const ext = (name || '').split('.').pop().toLowerCase();
     if (!['txt','md','pdf','docx','html','htm'].includes(ext)) return json(res, 400, { error: 'Unsupported file type' });
     const buf = Buffer.from(data, 'base64');
-    let text; try { text = await extractText(buf, ext); } catch(e) { return json(res, 500, { error: 'Extraction failed: ' + e.message }); }
-    if (!text || text.trim().length < 20) return json(res, 400, { error: 'No text content found' });
+    let text; try { text = await extractText(buf, ext); } catch(e) { return json(res, 400, { error: 'Could not read this document. Use a readable PDF, Word (.docx), or text file; scanned PDFs need a text layer.' }); }
+    if (!text || text.trim().length < 20) return json(res, 400, { error: 'No text content found. Supply at least 20 characters of readable text; scanned PDFs need a text layer.' });
     const chunks = chunkText(text);
     const ds = db.prepare('INSERT INTO documents (user_id, name, file_type, size, char_count, chunk_count, uploaded_at) VALUES (?,?,?,?,?,?,?)');
     ds.run([userId, name, ext, buf.length, text.length, chunks.length, new Date().toISOString()]);
@@ -1762,22 +1769,16 @@ const server = http.createServer(async (req, res) => {
     if (!query) return json(res, 200, { chunks: [] });
     const cr = db.exec(`SELECT COUNT(*) FROM document_chunks dc JOIN documents d ON d.id=dc.doc_id WHERE d.user_id=${userId}`);
     if (!cr.length || !cr[0].values[0][0]) return json(res, 200, { chunks: [] });
-    let qEmb; try { qEmb = (await runInWorker('embed', { text: query })).embedding; } catch(e) { return json(res, 200, { chunks: [] }); }
+    let qEmb; try { qEmb = (await runInWorker('embed', { text: query })).embedding; } catch(e) { qEmb = []; }
     const rows = db.exec(`SELECT dc.text, dc.embedding, d.name FROM document_chunks dc JOIN documents d ON d.id=dc.doc_id WHERE d.user_id=${userId}`);
     if (!rows.length) return json(res, 200, { chunks: [] });
-    const scored = [];
-    for (const r of rows[0].values) {
-      let sim = 0;
-      try { const emb = JSON.parse(r[1] || '[]'); if (emb.length) sim = cosineSim(qEmb, emb); } catch(e) {}
-      if (sim > 0.25) scored.push({ text: r[0], docName: r[2], sim });
-    }
-    scored.sort((a, b) => b.sim - a.sim);
-    return json(res, 200, { chunks: scored.slice(0, topK) });
+    return json(res, 200, { chunks: rankDocumentChunks(rows[0].values, query, qEmb, topK) });
   }
 
   if (req.method === 'DELETE' && url.startsWith('/documents/')) {
     const id = parseInt(url.split('/')[2]);
     if (!isNaN(id)) {
+      if (!dbGet('SELECT id FROM documents WHERE id=? AND user_id=?', [id, userId])) return json(res, 404, { error: 'Document not found' });
       db.run(`DELETE FROM document_chunks WHERE doc_id=${id}`);
       db.run(`DELETE FROM documents WHERE id=${id} AND user_id=${userId}`);
       saveDb(); return json(res, 200, { ok: true });

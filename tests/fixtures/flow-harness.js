@@ -1,0 +1,96 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const net = require('node:net');
+const { spawn } = require('node:child_process');
+const vm = require('node:vm');
+const ROOT = path.resolve(__dirname, '../..');
+
+async function server(t) {
+  const runtime = path.join(ROOT, 'data', 'flow-tests');
+  fs.mkdirSync(runtime, { recursive: true });
+  const dataDir = fs.mkdtempSync(path.join(runtime, 'run-'));
+  const port = await new Promise((resolve, reject) => {
+    const probe = net.createServer();
+    probe.on('error', reject);
+    probe.listen(0, '0.0.0.0', () => { const p = probe.address().port; probe.close(() => resolve(p)); });
+  });
+  const env = { ...process.env };
+  for (const key of ['NODE_OPTIONS', 'PUBLIC_URL', 'APP_URL', 'DESKTOP_MODE', 'DESKTOP_DEV', 'MEETEOR_ADMIN_EMAIL', 'MEETEOR_LICENSE_SIGNING_PEM', 'LOCAL_CONTROL_TOKEN', 'LOCAL_CONTROL_ALLOW_TOKENLESS']) delete env[key];
+  Object.assign(env, { PORT: String(port), DATA_DIR: dataDir });
+  const child = spawn(process.execPath, ['--require', path.join(__dirname, 'flow-provider-preload.js'), path.join(ROOT, 'server.js')], { env, windowsHide: true });
+  let output = '';
+  const exit = new Promise(resolve => child.once('exit', resolve));
+  t.after(async () => { child.kill(); await exit; fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Server startup timed out: ' + output)), 20000);
+    const read = chunk => { output += chunk; if (output.includes('running at http://')) { clearTimeout(timer); resolve(); } };
+    child.stdout.on('data', read);
+    child.stderr.on('data', read);
+    child.once('error', reject);
+    child.once('close', code => { clearTimeout(timer); reject(new Error('Server exited ' + code + ': ' + output)); });
+  });
+  async function request(method, url, body, cookie) {
+    const response = await fetch(`http://127.0.0.1:${port}${url}`, {
+      method, redirect: 'manual', signal: AbortSignal.timeout(10000),
+      headers: { 'Content-Type': 'application/json', ...(cookie ? { cookie } : {}) },
+      ...(body === undefined ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) }),
+    });
+    const raw = await response.text();
+    let parsed = raw;
+    try { parsed = JSON.parse(raw); } catch (_) {}
+    return { status: response.status, body: parsed, headers: response.headers };
+  }
+  async function register(email = 'flow@example.invalid') {
+    const response = await request('POST', '/auth/register', { email, password: 'flow-password' });
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+    return response.headers.get('set-cookie').split(';')[0];
+  }
+  return { request, register, dataDir, output: () => output,
+    fetch: cookie => (url, options = {}) => fetch(`http://127.0.0.1:${port}${url}`, {
+      ...options, signal: AbortSignal.timeout(10000), headers: { ...options.headers, cookie },
+    }),
+  };
+}
+
+// Execute the actual shipped functions with a tiny deterministic DOM. Native
+// capture/voice synthesis are verified separately; this checks their orchestration.
+function browserFunctions(names, globals = {}) {
+  const source = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const elements = new Map();
+  const downloads = [];
+  function element() {
+    return { value: '', innerHTML: '', textContent: '', disabled: false, style: {}, children: [],
+      classList: { add() {}, remove() {}, toggle() {} },
+      appendChild(el) { this.children.push(el); },
+      removeChild(el) { this.children = this.children.filter(child => child !== el); },
+      insertBefore(el) { this.children.unshift(el); },
+      querySelector() { return null; }, remove() {}, removeAttribute() {}, load() {}, pause() {},
+      click() { downloads.push(this); },
+    };
+  }
+  const document = {
+    body: element(),
+    getElementById(id) { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); },
+    querySelector(selector) { return this.getElementById(selector); },
+    createElement() { const el = element(); el.querySelector = () => element(); return el; },
+  };
+  const blobs = [];
+  const logs = [];
+  const context = vm.createContext({ console, Blob, Date, setTimeout, clearTimeout, setInterval, clearInterval,
+    document, URL: { createObjectURL(blob) { blobs.push(blob); return 'blob:test'; }, revokeObjectURL() {} },
+    alert: message => logs.push(message), dbg: message => logs.push(message), openSettings() {}, ...globals });
+  for (const name of names) {
+    const start = source.search(new RegExp('^(?:async )?function ' + name + '\\(', 'm'));
+    assert.notEqual(start, -1, 'Missing shipped function: ' + name);
+    const end = source.indexOf('\n}', start);
+    const singleEnd = source.indexOf('\n', start);
+    // Functions with their closing brace on the declaration line are also used.
+    const line = source.slice(start, singleEnd).trimEnd();
+    const code = line.endsWith('}') ? line : source.slice(start, end + 2);
+    vm.runInContext(code, context, { filename: 'index.html:' + name });
+  }
+  return { context, document, elements, downloads, blobs, logs, run: code => vm.runInContext(code, context) };
+}
+module.exports = { server, browserFunctions };

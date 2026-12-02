@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Meetintel</title>
+<title>Meeteor</title>
+<script type="importmap">{"imports":{"onnxruntime-web/wasm":"/vendor/onnx/ort.wasm.min.mjs"}}</script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
 <style>
 :root {
@@ -855,7 +856,7 @@ html, body {
     <!-- Brand -->
     <div class="tb-brand">
       <div class="brand-icon">☄️</div>
-      <span class="brand-name">Meetintel</span>
+      <span class="brand-name">Meeteor</span>
     </div>
     <div class="topbar-sep"></div>
     <!-- Session -->
@@ -910,9 +911,9 @@ html, body {
 
   <div class="controls-bar">
     <div class="ctrl-group">
-      <label title="Web Speech: fast, cloud-based (Google). Whisper: accurate, fully local."><i class="ti ti-device-audio-tape" aria-hidden="true"></i> STT</label>
+      <label title="Web Speech uses browser cloud recognition. Whisper transcribes on the server; AI insights still use your selected provider."><i class="ti ti-device-audio-tape" aria-hidden="true"></i> STT</label>
       <button class="mode-btn" id="btnWebSpeech" onclick="setSttMode('webspeech')" title="Web Speech API — requires Chrome browser with Google speech keys. Does NOT work in Electron.">Web Speech <span style="font-weight:400;opacity:0.7">Chrome only</span></button>
-      <button class="mode-btn active" id="btnWhisper" onclick="setSttMode('whisper')" title="Whisper local AI — accurate, fully private, works offline, ~2-4s delay per chunk">Whisper <span style="font-weight:400;opacity:0.7">accurate·local</span></button>
+      <button class="mode-btn active" id="btnWhisper" onclick="setSttMode('whisper')" title="Whisper transcribes on the server after a model download; insight cards and transcript cleanup use your cloud AI provider">Whisper <span style="font-weight:400;opacity:0.7">server STT</span></button>
     </div>
     <div class="ctrl-sep"></div>
     <div class="ctrl-group">
@@ -1070,10 +1071,12 @@ html, body {
       <div class="hist-tabs">
         <button class="hist-tab active" onclick="showTab('cards')" id="tabCards">Cards</button>
         <button class="hist-tab" onclick="showTab('transcript')" id="tabTranscript">Transcript</button>
+        <button class="hist-tab" onclick="showTab('todos')" id="tabTodos">To-dos</button>
         <button class="hist-tab" onclick="showTab('recording')" id="tabRecording" style="display:none;">Recording</button>
       </div>
       <div class="hist-tab-content" id="histCards"></div>
       <div class="hist-tab-content" id="histTranscript" style="display:none;white-space:pre-wrap;font-size:12px;color:var(--text2);"></div>
+      <div class="hist-tab-content" id="histTodos" style="display:none;"></div>
       <div class="hist-tab-content" id="histRecording" style="display:none;">
         <select id="histPart" class="mic-select" style="display:none;margin-bottom:8px;" onchange="showRecordingPart(this.value)" aria-label="Recording part"></select>
         <video id="histVideo" controls preload="metadata" style="width:100%;border-radius:8px;background:#000;"></video>
@@ -1191,6 +1194,7 @@ function updateTerse(val) {
 let currentMeetingId = null;
 let autoSaveTimer = null;
 let currentHistMeetingId = null;
+let historyTodos = [];
 let _meetingEnded = false;
 
 // ── meeting consent (rules: consent-client.js, server: consent-gate.js) ──
@@ -1205,7 +1209,7 @@ async function consentFetch(url, body) {
 
 // The announcement is the AI's voice too: the instant mute silences it, and the host then reads it aloud.
 const consentSpeaker = ConsentPrompt.createSpeaker({
-  synthesize: async text => (await getPiper()).predict({ text, voiceId: PIPER_VOICE }),
+  synthesize: text => synthesizeSpeech(text),
   setSpeaking: on => { _speaking = on; setPresenceState(on ? 'speaking' : listening ? 'listening' : 'idle'); },
   isMuted: () => spokenAudio.isMuted()
 });
@@ -1299,6 +1303,7 @@ function updateCaptureIndicator() {
 }
 
 async function startMeeting() {
+  if (currentMeetingId) return;
   // Text captured in an earlier meeting must not be saved or shared under this one's consent.
   if (_meetingEnded) { _meetingEnded = false; clearAll(); }
   const title = document.getElementById('meetingTitle').value.trim()
@@ -1311,6 +1316,7 @@ async function startMeeting() {
     });
     if (r.status === 402) { openPaywall(); return; }
     const d = await r.json();
+    if (!r.ok || !d.id) throw new Error(d.error || 'Could not start the meeting');
     currentMeetingId = d.id;
     document.getElementById('meetingBadge').textContent = '● ' + title;
     document.getElementById('meetingBadge').className = 'meeting-badge recording';
@@ -1318,7 +1324,7 @@ async function startMeeting() {
     document.getElementById('endMeetingBtn').style.display = '';
     document.getElementById('meetingTitle').value = title;
     autoSaveTimer = setInterval(autoSave, 15000);
-  } catch(e) { console.error('Start meeting failed:', e); }
+  } catch(e) { alert('Start meeting failed: ' + e.message); }
 }
 
 async function autoSave() {
@@ -1338,11 +1344,16 @@ async function autoSave() {
 
 async function endMeeting() {
   if (!currentMeetingId) return;
+  const endButton = document.getElementById('endMeetingBtn');
+  if (endButton.disabled) return;
+  endButton.disabled = true;
   clearInterval(autoSaveTimer);
+  await stopListen({ drain: true }); // finish already captured words while the meeting's consent is still valid
   consent.end();   // stops all capture (and uploads any A/V recording); consent ends with the meeting
   _meetingEnded = true;
   try {
-    await fetch('/meeting/end', {
+    await saveTodosToDb();
+    const response = await fetch('/meeting/end', {
       method: 'POST', headers: {'Content-Type':'application/json'},
       body: JSON.stringify({
         id: currentMeetingId,
@@ -1351,6 +1362,7 @@ async function endMeeting() {
         totalCards: cardCount
       })
     });
+    if (!response.ok) throw new Error('The server could not save the meeting. Try End again.');
     document.getElementById('meetingBadge').textContent = 'Saved';
     document.getElementById('meetingBadge').className = 'meeting-badge';
     document.getElementById('startMeetingBtn').style.display = '';
@@ -1358,7 +1370,8 @@ async function endMeeting() {
     document.getElementById('meetingTitle').value = '';
     currentMeetingId = null;
     updateCaptureIndicator();
-  } catch(e) { console.error('End meeting failed:', e); }
+  } catch(e) { alert('End meeting failed: ' + e.message); }
+  finally { endButton.disabled = false; }
 }
 
 // ── A/V recording (desktop only) ───────────────────────────────
@@ -1375,7 +1388,7 @@ function toggleRecord() { return _recording ? stopRecord() : startRecord(); }
 // clip: the announcement clip, passed in when consent was just given again.
 async function startRecord(clip = null) {
   if (!IS_DESKTOP) { alert('A/V recording is available in the desktop app.'); return; }
-  if (_recording || _recStarting) return;
+  if (_recording || _recStarting || _listenDrainPromise) return;
   _recStarting = true;
   try {
     if (!clip) {
@@ -1700,6 +1713,12 @@ async function loadMeetingDetail(id, title) {
 
     // transcript tab
     document.getElementById('histTranscript').textContent = d.meeting.transcript || '(no transcript saved)';
+    try { historyTodos = JSON.parse(d.meeting.todos || '[]'); } catch (_) { historyTodos = []; }
+    if (!Array.isArray(historyTodos)) historyTodos = [];
+    document.getElementById('histTodos').innerHTML = historyTodos.length
+      ? '<button class="btn small" onclick="exportHistoryTodos()">Export to-dos</button>'
+        + historyTodos.map(t => '<p>' + (t.done ? '☑ ' : '☐ ') + esc(t.text) + '</p>').join('')
+      : '<p>No action items saved. Use Extract from transcript during a meeting, or type a to-do.</p>';
 
     // recording tab — only shown when an A/V recording exists for this meeting
     const recTab = document.getElementById('tabRecording');
@@ -1733,6 +1752,8 @@ function showRecordingPart(consentId) {
 }
 
 function showTab(tab) {
+  document.getElementById('histTodos').style.display = tab === 'todos' ? '' : 'none';
+  document.getElementById('tabTodos').classList.toggle('active', tab === 'todos');
   document.getElementById('histCards').style.display = tab === 'cards' ? '' : 'none';
   document.getElementById('histTranscript').style.display = tab === 'transcript' ? '' : 'none';
   document.getElementById('histRecording').style.display = tab === 'recording' ? '' : 'none';
@@ -1775,7 +1796,7 @@ function addTodo(text) {
   const input = document.getElementById('todoInput');
   const t = (text || input.value).trim();
   if (!t) return;
-  todos.push({ id: Date.now(), text: t, done: false, time: new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) });
+  todos.push({ id: Math.max(Date.now(), ...todos.map(item => item.id + 1)), text: t, done: false, time: new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) });
   if (!text) input.value = '';
   renderTodos();
   saveTodosToDb();
@@ -1847,7 +1868,8 @@ async function aiExtractTodos() {
         }
       }
     }
-  } catch(e) { console.error('AI extract error:', e); }
+    else if (data.error) showApiError(data.error);
+  } catch(e) { showApiError(e.message); }
   btn.innerHTML = '<i class="ti ti-sparkles" aria-hidden="true"></i> Extract from transcript';
   btn.disabled = false;
 }
@@ -1863,11 +1885,13 @@ async function saveTodosToDb() {
   } catch(e) {}
 }
 
-function exportTodos() {
-  if (!todos.length) return;
+function exportHistoryTodos() { exportTodos(historyTodos); }
+
+function exportTodos(items = todos) {
+  if (!items.length) return;
   const lines = ['MEETING ACTION ITEMS', '===================', ''];
-  const open = todos.filter(t => !t.done);
-  const done = todos.filter(t => t.done);
+  const open = items.filter(t => !t.done);
+  const done = items.filter(t => t.done);
   if (open.length) {
     lines.push('OPEN:');
     open.forEach(t => lines.push('  [ ] ' + t.text + ' (' + t.time + ')'));
@@ -1882,6 +1906,7 @@ function exportTodos() {
   a.href = URL.createObjectURL(blob);
   a.download = 'action-items.txt';
   a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 // ── PTT keyboard listeners
@@ -1922,10 +1947,10 @@ async function init() {
   renderWakeBadge();
   prewarmPiper();
 
-  dbg('━━ Meetintel v' + APP_BUILD + ' ━━');
+  dbg('━━ Meeteor v' + APP_BUILD + ' ━━');
   const bb = document.getElementById('buildBadge');
   if (bb) bb.textContent = 'v' + APP_BUILD;
-  dbg('Meetintel ready — provider=' + (_userSettings.provider || 'openai') +
+  dbg('Meeteor ready — provider=' + (_userSettings.provider || 'openai') +
       ' model=' + (_userSettings.model || 'gpt-4o') +
       ' anthropicKey=' + (_userSettings.hasAnthropicKey ? '✓' : '✗') +
       ' tier=' + _userSettings.tier);
@@ -1973,7 +1998,7 @@ function setStatus(state, label) {
 }
 
 function toggleListen() {
-  listening ? stopListen() : startListen();
+  listening ? stopListen({ drain: true }) : startListen();
 }
 
 function setSttMode(mode) {
@@ -1999,7 +2024,7 @@ let _listenStarting = false;
 let _listenMode = null;   // the consent mode of the running listener
 
 async function startListen() {
-  if (listening || _listenStarting) return;
+  if (listening || _listenStarting || _listenDrainPromise) return;
   _listenStarting = true;
   try {
     const mode = sttMode === 'webspeech' ? 'webspeech' : 'microphone';
@@ -2121,7 +2146,7 @@ async function startWebSpeech(live) {
     for (let i = ev.resultIndex; i < ev.results.length; i++) {
       if (ev.results[i].isFinal) {
         const text = ev.results[i][0].transcript.trim();
-        dbg('Web Speech: ' + JSON.stringify(text));
+        dbg('Web Speech: received ' + text.length + ' characters');
         if (wordCount(text) >= 1) {
           transcript_final += text + ' ';
           pushTurn(text, iAmTalking);
@@ -2230,37 +2255,74 @@ async function startWhisper(live) {
 
 // MediaRecorder fallback — records CHUNK_SEC-second clips, decodes to PCM, sends to Whisper
 let mediaRecorder = null;
+let _mediaDecodePromise = Promise.resolve();
+let _listenDrainPromise = null;
+let _drainingListen = false;
 function startMediaRecorder() {
   if (!micStream) return;
   dbg('MediaRecorder started');
   const mimeType = ['audio/webm;codecs=opus','audio/webm','audio/ogg'].find(t => MediaRecorder.isTypeSupported(t)) || '';
   let chunks = [];
   mediaRecorder = new MediaRecorder(micStream, mimeType ? { mimeType } : {});
+  const recorder = mediaRecorder;
+  const recordingContext = audioCtx;
+  const live = consent.ticket('microphone', currentMeetingId);
   mediaRecorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
-  mediaRecorder.onstop = async () => {
-    if (!listening) return;
-    const blob = new Blob(chunks, { type: mediaRecorder.mimeType });
+  mediaRecorder.onstop = () => { _mediaDecodePromise = (async () => {
+    if ((!listening && !_drainingListen) || !live()) return;
+    const blob = new Blob(chunks, { type: recorder.mimeType });
     chunks = [];
     dbg('MediaRecorder chunk: ' + Math.round(blob.size/1024) + ' KB  decoding...');
     try {
       const ab = await blob.arrayBuffer();
-      const decoded = await audioCtx.decodeAudioData(ab);
+      const decoded = await recordingContext.decodeAudioData(ab);
       const pcm = decoded.getChannelData(0);
       dbg('Decoded: ' + pcm.length + ' samples @ ' + decoded.sampleRate + ' Hz');
-      queueChunk(pcm, iAmTalking, decoded.sampleRate);
+      if (live() && (listening || _drainingListen)) queueChunk(pcm, iAmTalking, decoded.sampleRate);
     } catch(e) { dbg('Decode error: ' + e.message); }
     // Restart
     if (listening && mediaRecorder) {
       mediaRecorder.start();
       setTimeout(() => { if (mediaRecorder?.state === 'recording') mediaRecorder.stop(); }, CHUNK_SEC * 1000);
     }
-  };
+  })(); };
   mediaRecorder.onerror = e => dbg('MediaRecorder error: ' + e.error);
   mediaRecorder.start();
   setTimeout(() => { if (mediaRecorder?.state === 'recording') mediaRecorder.stop(); }, CHUNK_SEC * 1000);
 }
 
-function stopListen() {
+// A normal Stop drains captured audio. Consent withdrawal still uses the immediate path below.
+function finishListening() {
+  if (_listenDrainPromise) return _listenDrainPromise;
+  _drainingListen = true;
+  const lastEvent = (target, name) => target ? new Promise(resolve => {
+    const timer = setTimeout(resolve, 3000);
+    target.addEventListener(name, () => { clearTimeout(timer); resolve(); }, { once: true });
+  }) : Promise.resolve();
+  const speechEnded = lastEvent(recognition, 'end');
+  const recorderEnded = mediaRecorder?.state === 'recording' ? lastEvent(mediaRecorder, 'stop') : Promise.resolve();
+  if (_sampleBuf.length && _hasSpeechInBuf) queueChunk(new Float32Array(_sampleBuf), iAmTalking, audioCtx?.sampleRate);
+  stopListen({ preserve: true });
+  const button = document.getElementById('listenBtn');
+  button.disabled = true;
+  setStatus('thinking', 'Finishing transcript…');
+  _listenDrainPromise = (async () => {
+    await Promise.all([speechEnded, recorderEnded]);
+    await _mediaDecodePromise;
+    while (_chunkProcessing) await new Promise(resolve => setTimeout(resolve, 25));
+    await autoSave();
+  })().finally(() => {
+    _drainingListen = false;
+    _listenDrainPromise = null;
+    button.disabled = false;
+    setStatus('', 'Stopped');
+  });
+  return _listenDrainPromise;
+}
+
+function stopListen({ drain = false, preserve = false } = {}) {
+  if (drain) return finishListening();
+  if (!preserve) _drainingListen = false;
   listening = false;
   if (recognition) { try { recognition.stop(); } catch(e) {} recognition = null; }
   if (mediaRecorder) { try { mediaRecorder.stop(); } catch(e) {} mediaRecorder = null; }
@@ -2270,7 +2332,8 @@ function stopListen() {
   audioCtx?.close(); audioCtx = null;
   micStream?.getTracks().forEach(t => t.stop()); micStream = null;
   analyserNode = null; _gainNode = null;
-  _chunkQueue = []; _sampleBuf = []; _silentSamplesRun = 0; _hasSpeechInBuf = false;
+  if (!preserve) _chunkQueue = [];
+  _sampleBuf = []; _silentSamplesRun = 0; _hasSpeechInBuf = false;
   clearInterval(tickInterval);
   setStatus('', 'Stopped');
   refineTurns(true);   // flush: refine any remaining turns, including the last
@@ -2290,7 +2353,7 @@ function initLocalControlChannel() {
   const source = new EventSource('/api/local/events');
   // Remote start never gives consent: without a record, startListen only opens the prompt.
   source.addEventListener('start-recording', () => { if (!listening) startListen(); });
-  source.addEventListener('stop-recording', () => { consent.cancelPrompt(); if (listening) stopListen(); });
+  source.addEventListener('stop-recording', () => { consent.cancelPrompt(); if (listening) stopListen({ drain: true }); });
   source.onerror = () => dbg('Local control channel disconnected - EventSource will auto-retry');
 }
 
@@ -2626,7 +2689,9 @@ function queueChunk(samples, isMe, nativeRate) {
   }
 
   dbg('Chunk: ' + samples.length + ' samples  rms=' + rms.toFixed(4) + '  active=' + (activeRatio*100).toFixed(0) + '%  → Whisper');
-  _chunkQueue.push({ samples, isMe, nativeRate: nativeRate || audioCtx?.sampleRate || CAPTURE_RATE });
+  const meetingId = currentMeetingId;
+  _chunkQueue.push({ samples, isMe, nativeRate: nativeRate || audioCtx?.sampleRate || CAPTURE_RATE,
+    meetingId, consentId: consent.current()?.consentId, live: consent.ticket('microphone', meetingId) });
   if (!_chunkProcessing) processChunkQueue();
 }
 
@@ -2676,17 +2741,16 @@ function isHallucinatedRepetition(text) {
 async function processChunkQueue() {
   _chunkProcessing = true;
   while (_chunkQueue.length) {
-    const { samples, isMe, nativeRate } = _chunkQueue.shift();
+    const { samples, isMe, nativeRate, meetingId, consentId, live } = _chunkQueue.shift();
     try {
       dbg('Transcribing ' + samples.length + ' samples @ ' + nativeRate + ' Hz → resampling to 16kHz');
       const resampled = await resampleTo16k(samples, nativeRate);
-      const live = consent.ticket('microphone', currentMeetingId);
       if (!live()) continue;   // consent ended: the audio is dropped, not sent
-      const consentId = consent.current().consentId;
       const resp = await fetch('/transcribe', {
+        signal: AbortSignal.timeout(45000),
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          meetingId: currentMeetingId, consentId,
+          meetingId, consentId,
           audio: encodeAudioBase64(resampled), sampleRate: CAPTURE_RATE, context: (document.getElementById('ctx')?.value || '')
         })
       });
@@ -2708,11 +2772,11 @@ async function processChunkQueue() {
       const { text } = await resp.json();
       await loadUserSettings(); // refresh trial counter
       if (!live()) continue;
-      dbg('Whisper result: ' + JSON.stringify(text));
+      dbg('Whisper: received ' + (text || '').length + ' characters');
       const clean = (text || '').replace(/\[.*?\]/g, '').replace(/\(.*?\)/g, '').trim();
       if (wordCount(clean) >= 1) {
         if (isHallucinatedRepetition(clean)) {
-          dbg('Discarded likely Whisper hallucination (repeated phrase): ' + JSON.stringify(clean.slice(0, 80)));
+          dbg('Discarded likely Whisper hallucination (repeated phrase)');
         } else {
           transcript_final += clean + ' ';
           pushTurn(clean, isMe);
@@ -2785,7 +2849,7 @@ function renderWakeBadge() {
   if (!el) return;
   const modeLabel = INJECTION_MODE === 'suggest-approve' ? 'Suggest & approve' : 'Ask-only';
   el.textContent = `🎙️ Say "${wakeWordName()}" · ${modeLabel}`;
-  el.title = `Say "${wakeWordName()}" to get an instant spoken answer (e.g. "${wakeWordName()}, what did we decide about the timeline?"). Mode: ${modeLabel}. Click to change.`;
+  el.title = `Say "${wakeWordName()}" to request a spoken answer (e.g. "${wakeWordName()}, what did we decide about the timeline?"). Mode: ${modeLabel}. Click to change.`;
 }
 // How proactive the board member is: 'ask-only' (default) only ever answers when
 // addressed; 'suggest-approve' also offers to speak up about competitor research
@@ -2840,7 +2904,7 @@ async function extractEntities(recentText) {
       researchedEntities.add(key.toLowerCase());
       researchEntity(key);
     }
-  } catch(e) { dbg('Entity extraction failed: ' + e.message); }
+  } catch(e) { dbg('Entity extraction failed'); }
 }
 
 async function researchEntity(entity) {
@@ -2869,14 +2933,14 @@ async function researchEntity(entity) {
     // the summary — confirmed empirically: a real call came back as 7 text
     // blocks, and the last one alone was only ", signaling a broader push...").
     const summary = (data?.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim();
-    if (!summary) { dbg('Entity research: no summary for ' + entity + ' — ' + JSON.stringify(data.error || data).slice(0, 150)); return; }
+    if (!summary) { dbg('Entity research returned no summary'); return; }
     await fetch('/api/meeting-cache', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ meetingId: currentMeetingId, category: 'competitor', key: entity, payload: { summary }, ttlMs: 30 * 60 * 1000 })
     });
-    dbg('Researched ' + entity + ': ' + summary.slice(0, 80));
+    dbg('Entity research completed');
     if (INJECTION_MODE === 'suggest-approve') showSuggestion(entity, summary);
-  } catch(e) { dbg('Entity research failed for ' + entity + ': ' + e.message); }
+  } catch(e) { dbg('Entity research failed'); }
 }
 
 // Folded into answerDirectQuestion()'s context — same "researched, handy for
@@ -2945,6 +3009,9 @@ async function answerDirectQuestion(question) {
 
 ${ctx ? 'CONTEXT:\n' + ctx : ''}${ragContext}${intelContext}${await meetingCompetitorContext()}
 
+RECENT MEETING TRANSCRIPT (discussion already heard; use this to answer questions about decisions):
+${transcript_final.slice(-4000)}
+
 Answer in 1-3 short sentences, conversationally — this will be read aloud, so no markdown, no bullet points, no code blocks. If you don't have enough information to answer confidently, say so briefly rather than guessing.`;
 
   let answer;
@@ -2959,13 +3026,13 @@ Answer in 1-3 short sentences, conversationally — this will be read aloud, so 
     });
     const data = await resp.json();
     answer = data?.content?.[0]?.text?.trim();
-    if (!answer) dbg('Addressed question: no answer returned — ' + JSON.stringify(data.error || data));
+    if (!answer) dbg('Addressed question returned no answer');
   } catch(e) {
     dbg('Addressed question fetch failed: ' + e.message);
   }
   if (!answer) { setPresenceState(listening ? 'listening' : 'idle'); return; }
 
-  dbg('Addressed question answered — speaking: ' + answer.slice(0, 80));
+  dbg('Addressed question answered — preparing speech');
   // Independent try/catches: speaking is the primary behavior here, so a
   // failure logging the card (e.g. no meeting started, so nothing to persist
   // to) must never be able to silently prevent the answer from being spoken.
@@ -2986,9 +3053,21 @@ Answer in 1-3 short sentences, conversationally — this will be read aloud, so 
 const PIPER_VOICE = 'en_US-ryan-high';
 let _speaking = false;
 let _piperModule = null;
+let _piperSession = null;
 async function getPiper() {
   if (!_piperModule) _piperModule = await import('/vendor/piper/piper-tts-web.js');
   return _piperModule;
+}
+async function synthesizeSpeech(text) {
+  const piper = await getPiper();
+  if (!_piperSession) {
+    _piperSession = piper.TtsSession.create({ voiceId: PIPER_VOICE, wasmPaths: {
+      onnxWasm: location.origin + '/vendor/onnx/',
+      piperWasm: piper.WASM_BASE + '.wasm',
+      piperData: piper.WASM_BASE + '.data'
+    }}).catch(error => { _piperSession = null; throw error; });
+  }
+  return (await _piperSession).predict(text);
 }
 // Pre-warm: downloads the voice model once (a few MB, cached by the library
 // in OPFS) so the first real question doesn't pay that cost. Fire-and-forget.
@@ -2998,7 +3077,7 @@ function prewarmPiper() {
   })).catch(e => dbg('Piper pre-warm failed: ' + e.message));
 }
 const spokenAudio = createSpokenAudio({
-  synthesize: async text => (await getPiper()).predict({ text, voiceId: PIPER_VOICE }),
+  synthesize: synthesizeSpeech,
   createAudio: url => new Audio(url),
   createUrl: wav => URL.createObjectURL(wav),
   revokeUrl: url => URL.revokeObjectURL(url),
@@ -3093,15 +3172,18 @@ async function testAI() {
     const data = await resp.json();
     if (data.content?.[0]?.text) {
       dbg('✓ AI test passed — response: ' + data.content[0].text.trim());
+      btn.textContent = 'AI connected';
     } else if (data.error) {
       const { title, body: b } = friendlyApiError(data.error);
       dbg('✗ AI test FAILED — ' + title + ': ' + b);
       showApiError(data.error);
     } else {
       dbg('✗ AI test unexpected response: ' + JSON.stringify(data).substring(0, 100));
+      showApiError('The AI service returned an empty response. Check the selected model and try again.');
     }
   } catch(e) {
     dbg('✗ AI test error: ' + e.message);
+    showApiError(e.message);
   }
   btn.disabled = false;
 }
@@ -3231,13 +3313,13 @@ If nothing noteworthy, return [].`;
           const items = JSON.parse(arrMatch[0]);
           if (Array.isArray(items) && items.length) addCards(items);
           else dbg('Analysis: no cards generated');
-        } catch(e) { dbg('Card parse error: ' + e.message); }
+        } catch(e) { dbg('AI card response could not be parsed'); }
       } else {
-        dbg('Analysis: model returned no JSON array — ' + raw.substring(0,80));
+        dbg('Analysis: model returned no JSON array');
       }
     } else if (data.error) {
       const msg = typeof data.error === 'string' ? data.error : (data.error.message || JSON.stringify(data.error));
-      dbg('API error: ' + msg);
+      dbg('AI request failed; see the error card');
       setStatus('error', 'AI error — check Settings');
       showApiError(msg);
     }
@@ -3452,7 +3534,7 @@ function friendlyApiError(raw) {
     return { title: 'API account out of credits', body: 'Your API account has no remaining credits. Top up at console.anthropic.com or platform.openai.com, then try again.', action: null };
   }
   if (s.includes('rate limit') || s.includes('rate_limit') || s.includes('too many requests')) {
-    return { title: 'Rate limited', body: 'Too many requests were sent. Analysis will retry automatically — no action needed.', action: null };
+    return { title: 'Rate limited', body: 'Too many requests were sent. Wait a moment and try again; automatic analysis resumes as new speech arrives.', action: null };
   }
   if (s.includes('model') && (s.includes('not found') || s.includes('does not exist') || s.includes('invalid model'))) {
     return { title: 'Model not available', body: 'The selected AI model is unavailable. Open Settings and choose a different model.', action: 'settings' };
@@ -3480,22 +3562,11 @@ function showSetupCard() {
   area.innerHTML = '';
   const el = document.createElement('div');
   el.className = 'card';
+  el.id = 'setupCard';
   el.style.cssText = 'border-color:rgba(99,102,241,0.4)';
-  el.innerHTML = `<span class="tag" style="background:rgba(99,102,241,0.15);color:#6366f1">setup needed</span><div class="card-title">Add an API key to get started</div><div class="card-body">Meetintel needs an Anthropic or OpenAI key to generate insight cards. Your key is stored on this server only — never shared.<br><button id="_setupBtn" style="margin-top:8px;font-size:11px;padding:4px 12px;border-radius:6px;border:1px solid rgba(99,102,241,0.4);background:rgba(99,102,241,0.1);color:#6366f1;cursor:pointer">Open Settings →</button></div>`;
+  el.innerHTML = `<span class="tag" style="background:rgba(99,102,241,0.15);color:#6366f1">setup needed</span><div class="card-title">Add an API key to get started</div><div class="card-body">Meeteor needs an Anthropic or OpenAI key to generate insight cards. Your key is stored in this server’s database and sent to the selected provider to authenticate requests. Meeting text and relevant document excerpts are sent for AI features.<br><button id="_setupBtn" style="margin-top:8px;font-size:11px;padding:4px 12px;border-radius:6px;border:1px solid rgba(99,102,241,0.4);background:rgba(99,102,241,0.1);color:#6366f1;cursor:pointer">Open Settings →</button></div>`;
   el.querySelector('#_setupBtn').onclick = openSettings;
   area.appendChild(el);
-}
-
-function showNoOpenAIKeyBanner() {
-  const area = document.getElementById('cards');
-  const el = document.createElement('div');
-  el.className = 'card';
-  el.style.cssText = 'border-color:rgba(234,179,8,0.4)';
-  el.innerHTML = `<span class="tag" style="background:rgba(234,179,8,0.15);color:#ca8a04">transcription</span><div class="card-title">Whisper needs an OpenAI key</div><div class="card-body">You're using an Anthropic key — Whisper transcription requires a separate OpenAI key. Either add an OpenAI key in Settings, or switch to <strong>Web Speech</strong> mode (free, no key needed).<br><button id="_wsBtnA" style="margin-top:8px;font-size:11px;padding:4px 12px;border-radius:6px;border:1px solid rgba(99,102,241,0.4);background:rgba(99,102,241,0.1);color:#6366f1;cursor:pointer;margin-right:6px">Switch to Web Speech</button><button id="_wsBtnB" style="margin-top:8px;font-size:11px;padding:4px 12px;border-radius:6px;border:1px solid rgba(234,179,8,0.4);background:rgba(234,179,8,0.1);color:#ca8a04;cursor:pointer">Open Settings</button></div>`;
-  el.querySelector('#_wsBtnA').onclick = () => { setSttMode('webspeech'); startListen(); };
-  el.querySelector('#_wsBtnB').onclick = openSettings;
-  area.querySelector('.ph-cards')?.remove();
-  area.insertBefore(el, area.firstChild);
 }
 
 function showThinking() {
@@ -3758,7 +3829,7 @@ function exportTodosIcs() {
   const open = todos.filter(t => !t.done);
   if (!open.length) { alert('No open to-do items.'); return; }
   const now = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-  const title = document.getElementById('meetingTitle')?.value.trim() || 'Meetintel Tasks';
+  const title = document.getElementById('meetingTitle')?.value.trim() || 'Meeteor Tasks';
   const vtodos = open.map((t, i) => [
     'BEGIN:VTODO',
     'UID:meeteor-' + (Date.now() + i) + '@meeteor',
@@ -3768,7 +3839,7 @@ function exportTodosIcs() {
     'PRIORITY:5',
     'END:VTODO'
   ].join('\r\n')).join('\r\n');
-  const ics = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Meetintel//Tasks//1.0//EN\r\nCALSCALE:GREGORIAN\r\n' + vtodos + '\r\nEND:VCALENDAR\r\n';
+  const ics = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Meeteor//Tasks//1.0//EN\r\nCALSCALE:GREGORIAN\r\n' + vtodos + '\r\nEND:VCALENDAR\r\n';
   const blob = new Blob([ics], { type: 'text/calendar' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -3834,6 +3905,9 @@ async function loadUserSettings() {
   try {
     const r = await fetch('/user/settings').then(r => r.json());
     _userSettings = r;
+    if (r.provider === 'anthropic' ? r.hasAnthropicKey : r.hasOpenaiKey) {
+      document.getElementById('setupCard')?.remove();
+    }
     updateTrialBadge();
   } catch(e) {}
 }
@@ -3889,7 +3963,7 @@ function updateModelOptions() {
   const modelSel = document.getElementById('settingsModel');
   const models = provider === 'anthropic' ? CLAUDE_MODELS : OPENAI_MODELS;
   modelSel.innerHTML = models.map(m => `<option value="${m.id}">${m.name}</option>`).join('');
-  if (_userSettings.model) modelSel.value = _userSettings.model;
+  if (models.some(m => m.id === _userSettings.model)) modelSel.value = _userSettings.model;
 }
 
 async function saveSettings() {
@@ -3915,10 +3989,9 @@ async function saveSettings() {
   renderWakeBadge();
   const store = async () => {
     const res = await fetch('/user/settings', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
-    if (res.status === 400) {
-      alert((await res.json()).error);
-      btn.disabled = false; btn.textContent = 'Save';
-      return;
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({}));
+      throw new Error(error.error || 'Settings could not be saved. Please try again.');
     }
     await loadUserSettings();
     loadStockBadge();
@@ -3927,8 +4000,14 @@ async function saveSettings() {
   };
   // A new provider or key can send meeting data somewhere new: stop before saving, then ask again.
   const newDestination = body.provider !== _userSettings.provider || !!ak || !!ok;
-  if (newDestination) await reaskConsent('destination_changed', store);
-  else await store();
+  try {
+    if (newDestination) await reaskConsent('destination_changed', store);
+    else await store();
+  } catch (e) {
+    alert('Settings were not saved: ' + e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = 'Save';
+  }
 }
 
 function openPaywall() {
@@ -3980,7 +4059,7 @@ init();
   <div class="overlay-card">
     <button class="overlay-close" onclick="closeSettings()">×</button>
     <h3>Settings</h3>
-    <p class="sub">Configure your AI provider and API keys. Keys are stored server-side only.</p>
+    <p class="sub">Configure your AI provider and API keys. Keys are saved in the server database and used to authenticate provider requests. AI features send meeting text and relevant document excerpts to the selected cloud provider.</p>
 
     <div class="settings-row">
       <label>AI Provider</label>
@@ -3994,7 +4073,7 @@ init();
       <select id="settingsModel"></select>
     </div>
     <div class="settings-row">
-      <label>Wake word <span style="font-weight:400;color:var(--text3)">(say this to get an instant spoken answer, e.g. "Craig, what did we decide about the timeline")</span></label>
+      <label>Wake word <span style="font-weight:400;color:var(--text3)">(say this to request a spoken answer, e.g. "Craig, what did we decide about the timeline")</span></label>
       <input type="text" id="settingsWakeWord" placeholder="Craig" autocomplete="off" />
     </div>
     <div class="settings-row">

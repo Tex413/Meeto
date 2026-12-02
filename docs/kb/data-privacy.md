@@ -17,3 +17,5 @@ Yes, it can. This build is not fully local: with an AI key saved, cards, spoken 
 5. With no AI key saved, these AI requests are not made, and cards, answers, extraction and cleanup do not work. The app still contacts market, news, model-download and icon services.
 6. Each [consent record](meeting-consent.md) stores the typed name of the person who confirmed, with the time and what was announced, alongside the meeting data. Tell that person before they type it.
 7. If meeting content must stay on your network, do not save an AI key, do not use **Web Speech** or **Send tasks**, and have your administrator review the installation. This has not been verified as a fully local setup.
+
+Saved API keys, transcript text, cards, to-dos and document excerpts are held in the server data directory. The app does not encrypt the database. Deleting a meeting does not change exports or backups; uploaded documents are account-wide and must be removed separately under Documents.

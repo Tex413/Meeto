@@ -1,26 +1,26 @@
 # Meeteor administrator guide
 
-Supported application runtime: **2.1.0** (`GET /version`). Meeteor's package and Windows installer carry the label `Meetintel` and version `2.0.0`; the Docker image and Compose service are named `meetintel`. Some screens, buttons and file names use the same label, and this guide quotes it only where you need to match it exactly. These labels do not mark a separate product or release.
+Supported application runtime: **2.1.0** (`GET /version`). Meeteor's package and Windows installer carry the label `Meetintel` and version `2.0.0`; the Docker image and Compose service are named `meetintel`. Some screens, buttons and file names use the same label, and this guide quotes it only where you need to match it exactly. `Meeto` is an earlier name retained in `MEETO_BASE_URL` and the launcher filename. These labels do not mark a separate product or release. Source web defaults to port **7432**; desktop defaults to **7433**.
 
 ## Read before you deploy
 
 - **Network exposure.** Outside desktop mode the server listens on all network interfaces. Anyone who can reach the web app can create an account. Compose publishes port 7432 on the host. Limit access with a firewall or private network.
 - **The desktop app has no login.** Its embedded server (default port 7433) listens only on `127.0.0.1`, so other computers cannot connect to it. Any program on the same computer that connects acts as the local user. Never put a proxy or tunnel in front of it.
 - **Not a local-only product.** Meeting text can be sent to OpenAI or Anthropic. See "What leaves your computer" in the [user manual](user-manual/README.md). LM Studio, Claude Code and Codex are not selectable. Do not advertise a fully local AI backend or zero outbound meeting data for this build.
-- **Consent step.** The app announces itself and captures nothing until the host records that everyone present agreed. The server rejects transcription and recording uploads without that record. The wording is a draft that no lawyer has approved, and the record is not proof of consent. Your organisation remains responsible for notice and consent.
+- **Consent step.** The app announces itself and waits for the host to record that everyone present agreed before normal meeting capture. For **Record A/V**, the host can first start a short microphone clip of the announcement and answers; the app discards it on decline. The server rejects transcription and recording uploads without a consent record. The wording is a draft that no lawyer has approved, and the record is not proof of consent. Your organisation remains responsible for notice and consent.
 - **Room camera.** It is turned off. For development only, `ROOM_CAMERA_DEV=1` enables it, but never with `NODE_ENV=production` or in a packaged desktop app. Do not enable it in a sold or demonstrated build.
 
 ## Install
 
 ### Requirements
 
-Docker with Compose, or Node.js with npm for a source installation (the container image uses Node.js 20; the repository declares no minimum version). The server needs outbound internet access for AI calls and for the first download of the transcription and document-indexing models, which are cached under `DATA_DIR/models`. Users' browsers need access to the icon, voice and camera-model hosts listed in the user manual.
+Use Node.js 24 with npm for a source installation, or Docker with Compose. The container image also uses Node.js 24. The server needs outbound internet access for AI calls and for the first download of the transcription and document-indexing models, which are cached under `DATA_DIR/models`. Users' browsers need access to the icon, voice and camera-model hosts listed in the user manual.
 
 ### Docker Compose
 
 1. Copy or clone the repository.
 2. Create `data/.env`. Compose requires the file to exist. Add only the settings you use, as described under [Configure](#configure). Restrict who can read it.
-3. Set `PUBLIC_URL` in the shell that runs Compose, or in a `.env` file **beside `docker-compose.yml`**. For a local-only installation use `http://localhost:7432`. If you set nothing, Compose uses the default written in `docker-compose.yml`, a public address that is not yours. Compose's `environment` entry overrides `data/.env` for the container, so putting `PUBLIC_URL` only in `data/.env` does not change external links.
+3. Set `PUBLIC_URL` in the shell that runs Compose, or in a `.env` file **beside `docker-compose.yml`**. For a local-only installation use `http://localhost:7432`. If you set nothing, Compose uses `http://localhost:7432`. Set your own HTTPS address if users connect from another computer. Compose's `environment` entry overrides `data/.env` for the container, so putting `PUBLIC_URL` only in `data/.env` does not change external links.
 4. Run `docker compose up -d --build`.
 5. Run `docker compose ps` and wait for the service to be healthy.
 6. Open `http://localhost:7432/version` and confirm version `2.1.0`. `http://localhost:7432/auth/status` is the address the health check uses.
@@ -30,14 +30,28 @@ Microphone and camera access in browsers generally requires HTTPS for any addres
 
 The service stores everything in the host's `./data` directory, mounted at `/app/data`.
 
-The optional `tunnel` profile starts `cloudflared` (`docker compose --profile tunnel up -d --build`). The Compose command reads its configuration from `data/cloudflared/config.yml`, so you must supply that file and whatever it references. The comments about `TUNNEL_TOKEN` in `docker-compose.yml` and `.env.example` do not match that command; this procedure has not been tested here.
+The optional `tunnel` profile starts `cloudflared` (`docker compose --profile tunnel up -d --build`). The Compose command reads its configuration from `data/cloudflared/config.yml`, so you must supply that file and whatever it references. This is a locally managed tunnel configuration, not a `TUNNEL_TOKEN` setup. This optional procedure has not been tested here.
 
 ### From source
 
 1. In the repository folder, run `npm ci --no-audit --no-fund`.
 2. Optionally create `data/.env` (see [Configure](#configure)).
 3. Run `npm start`.
-4. Open `http://localhost:7432`.
+4. Open `http://localhost:7432`. Check `/version` for runtime `2.1.0`.
+5. Follow [Run the first meeting](#run-the-first-meeting) below.
+
+### Run the first meeting
+
+1. In Chrome, create an account on **Create account**, or sign in. Open **Settings**, choose **OpenAI** or **Anthropic (Claude)** and a model, paste the matching provider key, and select **Save**. Provider charges are separate. Keys are held in the server database.
+2. Select **Debug log** and **Test AI**. Confirm **AI test passed**; if an error card appears, correct the key or provider access first.
+3. Enter a **Session title**, optionally add **Context** or **Documents**, and select **Record**. Next to **STT**, choose **Web Speech** for Chrome or **Whisper** for server-side transcription. Whisper needs a model download on first use.
+4. Select **Start listening**, complete **Consent before capture** with everyone present, and allow microphone access. Read the announcement aloud if playback is unavailable. Check that spoken words appear in **Live transcript**.
+5. Speak several sentences and wait an analysis interval (20 seconds by default). Ask a question by saying the displayed wake word (default **Craig**) and the question together. Pause at least 8 seconds before the next question. Keep **Mute voice** off for playback; also check the **board member** answer card.
+6. After at least 20 transcript words, select **Extract** under **To-dos**, review the results, and select **Export action items** to download the text list. Extract before End, while consent remains active.
+7. Select **Stop**, wait for the last words, then **End**. Open **History** and the meeting; review **Transcript**, **Cards** and **To-dos**. **Export to-dos** exports the saved list; toolbar **Export CSV** exports saved card rows, excluding deleted cards.
+8. Delete the sample using the trash button in History and confirm it disappears. Uploaded context documents are account-wide, so remove unwanted files separately under **Documents**. Exports and backups are separate copies. Sign out with the toolbar lock icon.
+
+The [user manual](user-manual/README.md) describes the controls, the trial limits, and each data flow.
 
 ### Desktop app
 
@@ -54,7 +68,7 @@ The optional `tunnel` profile starts `cloudflared` (`docker compose --profile tu
 | Setting | Read from | Purpose |
 | --- | --- | --- |
 | `PORT` | Process environment | Server port. Default 7432. |
-| `PUBLIC_URL`, else `APP_URL` | Process environment | Base address for password-reset and checkout links. Default `http://localhost:<PORT>`. |
+| `PUBLIC_URL`, else `APP_URL` | Process environment, then `DATA_DIR/.env` | Base address for password-reset and checkout links. Default `http://localhost:<PORT>`. |
 | `DATA_DIR` | Process environment | Data directory. Default `data` in the application folder. |
 | `MEETEOR_LICENSE_SIGNING_PEM` | Process environment | License signing key. Needed only on the server that issues keys. |
 | `MEETEOR_ADMIN_EMAIL` | Process environment or `DATA_DIR/.env` | The one account allowed to use `/admin`. |
@@ -63,9 +77,9 @@ The optional `tunnel` profile starts `cloudflared` (`docker compose --profile tu
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | `DATA_DIR/.env` | Checkout and webhook. Can also be saved from the admin console. |
 | `EIA_API_KEY` | `DATA_DIR/.env` | Server-wide market data key. A user's own key in Settings takes precedence for manual refresh. |
 
-For the local-control settings, `PUBLIC_URL` and `APP_URL` are also read from `DATA_DIR/.env`, with the process environment taking precedence.
+For settings that support both sources in the table, process environment settings take precedence over `DATA_DIR/.env`. Set `PUBLIC_URL` to the address that users can actually open so reset links point to the right installation.
 
-**Do not leave unused or example lines in `data/.env`, even commented out.** The server's reader for admin, SMTP, Stripe and EIA settings can match a name inside a comment. Do not copy `.env.example` unchanged: its placeholder SMTP and Stripe values would count as configured. `LICENSE_SECRET` in that file is not used by the current code.
+Use `.env.example` as a list of optional settings. Commented lines are ignored; uncomment and fill only the settings you intend to use. There is no `LICENSE_SECRET` shared-secret license system in this build.
 
 Handle every secret through your approved vault process. Never put a secret value in help material, tickets or chat.
 
@@ -115,8 +129,8 @@ The server exposes `POST /api/local/start-recording`, `POST /api/local/stop-reco
 - `tools/sign-license.js` is an offline signing utility that reads a private key file. Use it only under your approved secret-handling procedure.
 - Checkout needs `STRIPE_SECRET_KEY` and a ready signing key. The success page issues the key for a paid checkout created by this application, and shows the same key if reloaded. Treat that page's address as sensitive.
 - **The app does not email license keys.** The webhook route verifies the signature when both Stripe settings are present and logs the event type; it does not issue or deliver a key. A buyer who loses the success page needs your support process.
-- The success page's instruction **Settings → License** does not match the app. Users activate from the trial dialog or the desktop activation screen.
-- Prices are written in the application code and shown on the landing and admin pages. Review the landing page's claims before you expose it; some, including local-processing claims, do not match this build.
+- Users activate from the trial dialog or the desktop activation screen. The checkout confirmation page explains those paths.
+- Prices are written in the application code and shown on the landing and admin pages. AI-provider usage is separate. No automatic app-update service, refund processing, or renewal-key delivery is built in.
 - Replacing the signing key requires a new app release with the matching public key. Keys signed with the old key stop working in that release.
 
 ### Trial limits and automatic deletion

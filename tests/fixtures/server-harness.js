@@ -29,7 +29,7 @@ function freePort() {
 const stopsByDataDir = new Map();
 
 function tempDataDir(t) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'meeteor-test-'));
+  const dir = fs.mkdtempSync(path.join(testTempRoot(), 'meeteor-test-'));
   stopsByDataDir.set(dir, []);
   t.after(async () => {
     await Promise.all(stopsByDataDir.get(dir).map(stop => stop()));
@@ -89,3 +89,9 @@ async function startServer(t, { dataDir, env = {} }) {
 }
 
 module.exports = { ROOT, startServer, tempDataDir };
+
+function testTempRoot() {
+  const root = path.join(__dirname, '..', '..', 'data', 'test-tmp');
+  fs.mkdirSync(root, { recursive: true });
+  return root;
+}
