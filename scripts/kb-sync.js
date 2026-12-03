@@ -216,6 +216,11 @@ async function syncKnowledge({ client, set }) {
         admin: true,
         body: { tenantId: tenant.id, product, version, articles: [{ id, sourceUrl: '', ...item }] },
       });
+      // The lineup route stores every article unpublished, and only published ones are cited in answers.
+      await client.request('/api/admin/articles', {
+        admin: true,
+        body: { ...wanted, id, tenantId: tenant.id, sourceUrl: '' },
+      });
       result.created += 1;
     } else if (isUnchanged(current, wanted)) {
       result.unchanged += 1;
