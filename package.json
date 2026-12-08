@@ -64,6 +64,7 @@
       "!docker-compose.yml",
       "!.env*",
       "!ROADMAP.md",
+      "!docs/marketing/**",
       "!**/*.{md,map}",
       "!node_modules/onnxruntime-node/bin/napi-v3/darwin/**",
       "!node_modules/onnxruntime-node/bin/napi-v3/linux/**",
