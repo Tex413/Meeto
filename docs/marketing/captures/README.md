@@ -14,12 +14,22 @@ models).
 | `action-items-export.png` | The exported file, opened in the browser |
 | `action-items.txt` | The export itself |
 
-## Do not publish the recording yet
+## Voices and their licences
 
-The app's voice, `en_US-ryan-high`, was trained on the RyanSpeech dataset, licensed
-[CC BY-NC-SA 4.0](https://huggingface.co/rhasspy/piper-voices/raw/main/en/en_US/ryan/high/MODEL_CARD)
-(non-commercial). An advertisement is commercial use. The owner needs to decide on the voice first; after a change,
-run the script again. The stills have no sound and are not affected.
+Both voices are synthetic and allow commercial use, including advertising. Read on 2026-12-08; this is an engineering
+reading of the published terms, not legal advice.
+
+| Voice | Used for | Dataset and licence | Training |
+|---|---|---|---|
+| `en_US-norman-medium` | The app's own voice | LibriVox recordings, public domain ([model card](https://huggingface.co/rhasspy/piper-voices/raw/main/en/en_US/norman/medium/MODEL_CARD)) | From scratch |
+| `en_US-john-medium` | The person asking | LibriVox recordings, public domain ([model card](https://huggingface.co/rhasspy/piper-voices/raw/main/en/en_US/john/medium/MODEL_CARD)) | Finetuned from `kristin`, itself public domain and trained from scratch ([model card](https://huggingface.co/rhasspy/piper-voices/raw/main/en/en_US/kristin/medium/MODEL_CARD)) |
+
+The voice author lists both as public domain on [their own page](https://brycebeattie.com/files/tts/), and LibriVox
+says [anyone may use its recordings, even to sell them](https://librivox.org/pages/public-domain/). The app downloads
+its voice from the `diffusionstudio/piper-voices` mirror; its `norman` card and model file hash matched the original.
+
+`norman` replaces `en_US-ryan-high`, whose dataset is CC BY-NC-SA 4.0 (non-commercial). Do not go back to it. The
+owner has not yet confirmed the new voice, and publishing the recording is the owner's decision.
 
 ## What marketing can and cannot claim from these
 
@@ -35,8 +45,10 @@ run the script again. The stills have no sound and are not affected.
 
 ## How the recording was made
 
-- The person asking is a synthetic voice (`en_US-john-medium`, public-domain dataset), fed to the browser as its
-  microphone. Its pause after "Hey Craig" was shortened so the app hears one sentence.
+- The person asking is a synthetic voice, fed to the browser as its microphone. Its pause after "Hey Craig" was
+  shortened so the app hears one sentence.
+- Speech recognition varies from run to run. The script rejects a take that mishears the question; run it again.
+- The model standing in for the cloud provider on 2026-12-08 was `openai/gpt-oss-20b`, running on this machine.
 - The Context box holds a short invented meeting description naming Craig, which helps the app hear the wake word.
 - Screen frames, the microphone audio and the app's spoken answer were recorded during one run and then assembled
   into the video by the browser.
