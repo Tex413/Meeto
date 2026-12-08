@@ -23,7 +23,7 @@ run the script again. The stills have no sound and are not affected.
 ## What marketing can and cannot claim from these
 
 - **Not "local" or "offline" answers.** This version answers through OpenAI or Anthropic only. For the capture, a
-  model on this machine (`openai/gpt-oss-20b`) stood in for OpenAI. The consent dialog correctly says meeting text
+  model on this machine stood in for OpenAI. The consent dialog correctly says meeting text
   goes to OpenAI.
 - **Not "names its source".** The spoken answer does not name the document.
 - **Not "instant".** About 6 seconds pass between the question and the answer. The clip is real time with no cuts;

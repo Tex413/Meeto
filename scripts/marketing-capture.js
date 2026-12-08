@@ -4,7 +4,7 @@
 // Whisper, document search and Piper voice. All content is invented. The only stand-in is the model that writes
 // the answer (scripts/marketing-capture-preload.js). The first run downloads the speech and search models.
 //   node scripts/marketing-capture.js [output-dir]
-// The local model is SOFTBOSS_LOCAL_LLM_URL/_MODEL; without them, the first model LM Studio lists on this machine.
+// The local model is configured by SOFTBOSS_LOCAL_LLM_URL and SOFTBOSS_LOCAL_LLM_MODEL.
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -110,11 +110,8 @@ function freePort() {
 }
 
 async function localModel() {
-  if (process.env.SOFTBOSS_LOCAL_LLM_MODEL) return process.env.SOFTBOSS_LOCAL_LLM_MODEL;
-  const listed = await fetch(new URL('/v1/models', chatEndpoint(LLM_URL)), { signal: AbortSignal.timeout(10_000) });
-  const model = (await listed.json()).data?.[0]?.id;
-  assert.ok(model, 'the local model server lists no model');
-  return model;
+  assert.ok(process.env.SOFTBOSS_LOCAL_LLM_MODEL, 'SOFTBOSS_LOCAL_LLM_MODEL is required');
+  return process.env.SOFTBOSS_LOCAL_LLM_MODEL;
 }
 
 async function startApp(cleanups, model) {
