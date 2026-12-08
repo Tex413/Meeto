@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const { spawnSync } = require('node:child_process');
+const fs = require('node:fs');
 const path = require('node:path');
 
 const { chatEndpoint, createLocalModelRequest } = require('../scripts/marketing-capture-preload');
@@ -21,6 +22,18 @@ test('the capture requires the configured local model and URL before starting th
     });
     assert.equal(result.status, 1);
     assert.match(result.stderr, new RegExp(`${missing} is required`));
+  }
+});
+
+// Voices whose model card and training chain allow commercial use (docs/marketing/captures/README.md). Add one only
+// after reading its card and the card of any voice it was finetuned from.
+const COMMERCIAL_USE_VOICES = new Set(['en_US-norman-medium', 'en_US-john-medium']);
+
+test('both voices in the marketing recording are cleared for commercial use', () => {
+  for (const [file, constant] of [['index.html', 'PIPER_VOICE'], ['scripts/marketing-capture.js', 'QUESTION_VOICE']]) {
+    const source = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+    const voice = source.match(new RegExp(`^const ${constant} = '([^']+)';`, 'm'))?.[1];
+    assert.ok(COMMERCIAL_USE_VOICES.has(voice), `${file} speaks with ${voice}, which is not cleared`);
   }
 });
 
