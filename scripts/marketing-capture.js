@@ -443,6 +443,8 @@ async function main() {
       console.log('      heard: ' + transcript.trim());
       console.log('      answer card: ' + answer.replace(/\s+/g, ' '));
       assert.match(transcript, /craig/i, 'the wake word was not transcribed');
+      // The transcript and the card are on screen, so a misheard word spoils the take.
+      assert.match(transcript, /launch budget for the cargo bike/i, 'the question was misheard; run it again');
       assert.match(answer, ANSWER_PATTERN, 'the answer does not give the figure in the document');
       console.log('PASS  a spoken wake-word question is answered aloud from the uploaded document');
 
