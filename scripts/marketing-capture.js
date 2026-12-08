@@ -4,7 +4,7 @@
 // Whisper, document search and Piper voice. All content is invented. The only stand-in is the model that writes
 // the answer (scripts/marketing-capture-preload.js). The first run downloads the speech and search models.
 //   node scripts/marketing-capture.js [output-dir]
-// The local model is SOFTBOSS_LOCAL_LLM_URL/_MODEL; without them, the first model LM Studio lists on this machine.
+// The local model is configured by SOFTBOSS_LOCAL_LLM_URL and SOFTBOSS_LOCAL_LLM_MODEL.
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -20,7 +20,7 @@ const { chatEndpoint } = require('./marketing-capture-preload');
 
 const ROOT = path.join(__dirname, '..');
 const OUTPUT_DIR = path.resolve(process.argv[2] || path.join(ROOT, 'docs', 'marketing', 'captures'));
-const LLM_URL = process.env.SOFTBOSS_LOCAL_LLM_URL || 'http://localhost:1234/v1';
+const LLM_URL = process.env.SOFTBOSS_LOCAL_LLM_URL;
 // Kept between runs so the speech and search models download once.
 const MODEL_CACHE = path.join(os.tmpdir(), 'meeteor-capture-models');
 const WIDTH = 1920;
@@ -110,11 +110,10 @@ function freePort() {
 }
 
 async function localModel() {
-  if (process.env.SOFTBOSS_LOCAL_LLM_MODEL) return process.env.SOFTBOSS_LOCAL_LLM_MODEL;
-  const listed = await fetch(new URL('/v1/models', chatEndpoint(LLM_URL)), { signal: AbortSignal.timeout(10_000) });
-  const model = (await listed.json()).data?.[0]?.id;
-  assert.ok(model, 'the local model server lists no model');
-  return model;
+  assert.ok(LLM_URL, 'SOFTBOSS_LOCAL_LLM_URL is required');
+  assert.ok(process.env.SOFTBOSS_LOCAL_LLM_MODEL, 'SOFTBOSS_LOCAL_LLM_MODEL is required');
+  chatEndpoint(LLM_URL);
+  return process.env.SOFTBOSS_LOCAL_LLM_MODEL;
 }
 
 async function startApp(cleanups, model) {
