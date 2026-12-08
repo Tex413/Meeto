@@ -2984,7 +2984,8 @@ Answer in 1-3 short sentences, conversationally — this will be read aloud, so 
 // speechSynthesis, which sounded mechanical — Piper is meaningfully more
 // natural while staying local/free. Runs on CPU (the user chose this over a
 // GPU-accelerated path, which would've needed a Python/CUDA subprocess).
-const PIPER_VOICE = 'en_US-ryan-high';
+// The voice must allow commercial use; many Piper voices do not (see docs/marketing/captures/README.md).
+const PIPER_VOICE = 'en_US-norman-medium';
 let _speaking = false;
 let _piperModule = null;
 async function getPiper() {
