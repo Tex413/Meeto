@@ -1,0 +1,458 @@
+'use strict';
+
+// Captures marketing material from the running app: the real server.js and page in headless Edge, with local
+// Whisper, document search and Piper voice. All content is invented. The only stand-in is the model that writes
+// the answer (scripts/marketing-capture-preload.js). The first run downloads the speech and search models.
+//   node scripts/marketing-capture.js [output-dir]
+// The local model is SOFTBOSS_LOCAL_LLM_URL/_MODEL; without them, the first model LM Studio lists on this machine.
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const net = require('node:net');
+const os = require('node:os');
+const path = require('node:path');
+const { spawn } = require('node:child_process');
+const { setTimeout: sleep } = require('node:timers/promises');
+const { pathToFileURL } = require('node:url');
+
+const { until, startBrowser, createDriver } = require('./devtools');
+const { chatEndpoint } = require('./marketing-capture-preload');
+
+const ROOT = path.join(__dirname, '..');
+const OUTPUT_DIR = path.resolve(process.argv[2] || path.join(ROOT, 'docs', 'marketing', 'captures'));
+const LLM_URL = process.env.SOFTBOSS_LOCAL_LLM_URL || 'http://localhost:1234/v1';
+// Kept between runs so the speech and search models download once.
+const MODEL_CACHE = path.join(os.tmpdir(), 'meeteor-capture-models');
+const WIDTH = 1440;
+const HEIGHT = 900;
+const MIN_SECONDS = 20;
+const MAX_SECONDS = 30;
+
+// Invented sample content: the company, the people and the figures do not exist.
+const DOCUMENT_NAME = 'Harborline launch plan.md';
+const DOCUMENT = `# Harborline Bikes: cargo bike launch plan
+
+The launch budget for the Harborline cargo bike is 42,000 dollars.
+The launch date is Tuesday, May 18.
+The first production run is 120 bikes, assembled at the Pier Street workshop.
+Priya owns the dealer kit. Marcus owns the photo shoot. Lena owns the test-ride calendar.
+`;
+const QUESTION = 'Craig, what is our launch budget for the cargo bike?';
+const ANSWER_PATTERN = /42,?000|forty.two thousand/i;
+// A public-domain Piper voice, so the person asking does not sound like the app.
+const QUESTION_VOICE = 'en_US-ljspeech-high';
+const TODOS = [
+  'Priya: send the dealer kit to the first six shops',
+  'Marcus: book the harbor photo shoot',
+  'Lena: publish the test-ride calendar',
+  'Confirm the 120-bike production run with the workshop',
+];
+
+// Keeps what the page hears and says, with wall-clock times, so the recording can carry the same audio.
+const INSTRUMENT = `
+  window.__audio = [];
+  const toBase64 = blob => new Promise(resolve => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(',')[1]);
+    reader.readAsDataURL(blob);
+  });
+  const realGetUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+  navigator.mediaDevices.getUserMedia = async constraints => {
+    const stream = await realGetUserMedia(constraints);
+    if (constraints.audio) {
+      const recorder = new MediaRecorder(stream.clone());
+      const chunks = [];
+      const heard = { who: 'participant', at: 0 };
+      recorder.onstart = () => { heard.at = Date.now(); };
+      recorder.ondataavailable = event => chunks.push(event.data);
+      window.__stopHearing = () => new Promise(resolve => {
+        recorder.onstop = async () => {
+          heard.data = await toBase64(new Blob(chunks, { type: recorder.mimeType }));
+          window.__audio.push(heard);
+          resolve();
+        };
+        recorder.stop();
+      });
+      recorder.start();
+    }
+    return stream;
+  };
+  const realPlay = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function () {
+    if (this.src.startsWith('blob:')) {
+      const said = { who: 'app', at: 0 };
+      const data = fetch(this.src).then(r => r.blob()).then(toBase64);
+      this.addEventListener('playing', () => { said.at = Date.now(); }, { once: true });
+      this.addEventListener('ended', async () => {
+        said.endedAt = Date.now();
+        said.data = await data;
+        window.__audio.push(said);
+      }, { once: true });
+    }
+    return realPlay.call(this);
+  };
+`;
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const probe = net.createServer().once('error', reject);
+    probe.listen(0, '127.0.0.1', () => {
+      const { port } = probe.address();
+      probe.close(() => resolve(port));
+    });
+  });
+}
+
+async function localModel() {
+  if (process.env.SOFTBOSS_LOCAL_LLM_MODEL) return process.env.SOFTBOSS_LOCAL_LLM_MODEL;
+  const listed = await fetch(new URL('/v1/models', chatEndpoint(LLM_URL)), { signal: AbortSignal.timeout(10_000) });
+  const model = (await listed.json()).data?.[0]?.id;
+  assert.ok(model, 'the local model server lists no model');
+  return model;
+}
+
+async function startApp(cleanups, model) {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'meeteor-capture-data-'));
+  fs.mkdirSync(MODEL_CACHE, { recursive: true });
+  const link = path.join(dataDir, 'models');
+  fs.symlinkSync(MODEL_CACHE, link, 'junction');
+  cleanups.push(async () => {
+    fs.unlinkSync(link);   // the link only: the downloaded models stay
+    fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  });
+
+  const port = await freePort();
+  const env = {
+    ...process.env,
+    DATA_DIR: dataDir, PORT: String(port), DESKTOP_MODE: '1', DESKTOP_DEV: '1', ROOM_CAMERA_DEV: '0',
+    MEETEOR_CAPTURE_LLM_URL: LLM_URL, MEETEOR_CAPTURE_LLM_MODEL: model,
+  };
+  const child = spawn(process.execPath,
+    ['--require', path.join(__dirname, 'marketing-capture-preload.js'), path.join(ROOT, 'server.js')], { env });
+  let output = '';
+  child.stdout.on('data', chunk => { output += chunk; });
+  child.stderr.on('data', chunk => { output += chunk; });
+  const exited = new Promise(resolve => child.on('exit', resolve));
+  cleanups.push(async () => { child.kill(); await exited; });
+  await until(() => output.includes('running at http://'), 'the server', 30_000);
+  const url = `http://127.0.0.1:${port}`;
+  // A made-up key: the page needs one saved before it will ask a model anything.
+  const saved = await fetch(url + '/user/settings', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ provider: 'openai', openaiKey: 'sk-synthetic-capture' }),
+  });
+  assert.equal(saved.status, 200);
+  return { url, output: () => output };
+}
+
+// The microphone input: the question as 16-bit PCM, after a pause and at a normal microphone level
+// (the app boosts its input ten times).
+const synthesizeQuestion = `(async () => {
+  const wav = await (await getPiper()).predict({ text: ${JSON.stringify(QUESTION)}, voiceId: '${QUESTION_VOICE}' });
+  const context = new AudioContext();
+  const audio = await context.decodeAudioData(await wav.arrayBuffer());
+  await context.close();
+  const samples = audio.getChannelData(0);
+  const rate = audio.sampleRate;
+  const lead = Math.round(rate * 2.5);
+  const total = lead + samples.length + rate * 60;
+  const peak = samples.reduce((max, value) => Math.max(max, Math.abs(value)), 0);
+  const view = new DataView(new ArrayBuffer(44 + total * 2));
+  const text = (offset, value) => [...value].forEach((c, i) => view.setUint8(offset + i, c.charCodeAt(0)));
+  text(0, 'RIFF'); view.setUint32(4, 36 + total * 2, true); text(8, 'WAVE'); text(12, 'fmt ');
+  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true);
+  view.setUint16(32, 2, true); view.setUint16(34, 16, true); text(36, 'data'); view.setUint32(40, total * 2, true);
+  samples.forEach((value, i) => view.setInt16(44 + (lead + i) * 2, Math.round(value / peak * 0.1 * 32767), true));
+  const bytes = new Uint8Array(view.buffer);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 32768) binary += String.fromCharCode(...bytes.subarray(i, i + 32768));
+  return btoa(binary);
+})()`;
+
+async function screenshot(devtools, name) {
+  const { data } = await devtools.send('Page.captureScreenshot', { format: 'png' });
+  fs.writeFileSync(path.join(OUTPUT_DIR, name), Buffer.from(data, 'base64'));
+  console.log('      wrote ' + name);
+}
+
+const viewport = (devtools, scale) => devtools.send('Emulation.setDeviceMetricsOverride',
+  { width: WIDTH, height: HEIGHT, deviceScaleFactor: scale, mobile: false });
+
+async function uploadDocument(devtools, page, workDir) {
+  const file = path.join(workDir, DOCUMENT_NAME);
+  fs.writeFileSync(file, DOCUMENT);
+  const { root } = await devtools.send('DOM.getDocument');
+  const { nodeId } = await devtools.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#docFileInput' });
+  await devtools.send('DOM.setFileInputFiles', { nodeId, files: [file] });
+  await page.waitFor("document.getElementById('docsCount').textContent === '1 file'", 'the indexed document',
+    300_000);
+}
+
+// Starts listening, lets the app speak its announcement, and photographs the dialog.
+async function captureConsentDialog(devtools, page) {
+  const asked = Date.now();
+  await page.click('listenBtn');
+  await page.waitFor("document.getElementById('consentOverlay').style.display !== 'none'", 'the consent prompt');
+  await page.waitFor("_speaking || document.getElementById('consentReadRow').style.display !== 'none'",
+    'the spoken announcement', 240_000);
+  console.log(`      the announcement started after ${((Date.now() - asked) / 1000).toFixed(1)} s`);
+  await page.waitFor('!_speaking', 'the announcement to finish', 240_000);
+  assert.equal(await page.evaluate("document.getElementById('consentReadRow').style.display"), 'none',
+    'the voice did not speak the announcement');
+  await screenshot(devtools, 'consent-dialog.png');
+}
+
+async function agree(devtools, page) {
+  await page.click('consentEveryone');
+  await page.click('consentConfirmer');
+  await devtools.send('Input.insertText', { text: 'Dana Reyes' });
+  await page.click('consentAgreeBtn');
+}
+
+// Everything between "Start listening" being agreed to and the app finishing its spoken answer.
+async function recordAnswer(devtools, page) {
+  const frames = [];
+  devtools.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
+    frames.push({ data, at: metadata.timestamp * 1000 });
+    devtools.send('Page.screencastFrameAck', { sessionId }).catch(error => console.error(error.message));
+  });
+  await agree(devtools, page);
+  await devtools.send('Page.startScreencast',
+    { format: 'jpeg', quality: 85, maxWidth: WIDTH, maxHeight: HEIGHT, everyNthFrame: 2 });
+  await page.waitFor("window.__audio.length === 0 && transcript_final.length > 0", 'the transcribed question', 40_000);
+  await page.waitFor("window.__audio.some(a => a.who === 'app' && a.data)", 'the spoken answer', 60_000);
+  const start = await page.evaluate('window.__listenStartedAt');
+  const answered = await page.evaluate("window.__audio.find(a => a.who === 'app').endedAt");
+  const end = Math.max(answered + 2000, start + MIN_SECONDS * 1000 + 500);
+  await sleep(Math.max(0, end - Date.now()));
+  await devtools.send('Page.stopScreencast');
+  await page.evaluate('window.__stopHearing()');
+  const audio = await page.evaluate('window.__audio');
+  const seconds = (end - start) / 1000;
+  assert.ok(seconds <= MAX_SECONDS, `the take ran ${seconds.toFixed(1)} s; run it again`);
+  return { frames, audio, start, seconds };
+}
+
+// Plays the frames and both voices in real time into a canvas and an audio graph, and records the pair.
+// The browser does the encoding, so no video tool is needed.
+async function encodeVideo(devtools, page, { frames, audio, start, seconds }) {
+  await devtools.send('Page.navigate', { url: 'about:blank' });
+  await page.waitFor("document.readyState === 'complete'", 'a blank page');
+  await page.evaluate('window.__frames = []');
+  for (const frame of frames) {
+    await page.evaluate(`window.__frames.push({ at: ${(frame.at - start) / 1000}, data: '${frame.data}' })`);
+  }
+  const clips = audio.map(clip => ({ at: (clip.at - start) / 1000, data: clip.data }));
+  await page.evaluate(`(async () => {
+    const bytes = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
+    const images = await Promise.all(window.__frames.map(async f =>
+      ({ at: f.at, image: await createImageBitmap(new Blob([bytes(f.data)], { type: 'image/jpeg' })) })));
+    const canvas = Object.assign(document.createElement('canvas'), { width: ${WIDTH}, height: ${HEIGHT} });
+    const draw = time => {
+      const frame = images.findLast(f => f.at <= time) || images[0];
+      canvas.getContext('2d').drawImage(frame.image, 0, 0, canvas.width, canvas.height);
+    };
+    const context = new AudioContext();
+    const out = context.createMediaStreamDestination();
+    const sources = await Promise.all(${JSON.stringify(clips)}.map(async clip => {
+      const source = context.createBufferSource();
+      source.buffer = await context.decodeAudioData(bytes(clip.data).buffer);
+      source.connect(out);
+      return { source, at: clip.at };
+    }));
+    // A silent source keeps the audio track continuous between the two voices.
+    const silence = context.createConstantSource();
+    silence.offset.value = 0;
+    silence.connect(out);
+    const stream = new MediaStream([...canvas.captureStream(30).getTracks(), ...out.stream.getTracks()]);
+    const type = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/webm;codecs=vp9,opus']
+      .find(t => MediaRecorder.isTypeSupported(t));
+    const recorder = new MediaRecorder(stream,
+      { mimeType: type, videoBitsPerSecond: 1500000, audioBitsPerSecond: 96000 });
+    const chunks = [];
+    recorder.ondataavailable = event => chunks.push(event.data);
+    recorder.onstop = async () => {
+      const reader = new FileReader();
+      reader.onload = () => { window.__video = { type, data: reader.result.split(',')[1] }; };
+      reader.readAsDataURL(new Blob(chunks, { type }));
+    };
+    draw(0);
+    await context.resume();
+    const zero = context.currentTime + 0.1;
+    silence.start(zero);
+    sources.forEach(({ source, at }) => source.start(zero + Math.max(0, at), Math.max(0, -at)));
+    recorder.start(1000);
+    const timer = setInterval(() => {
+      const time = context.currentTime - zero;
+      draw(time);
+      if (time >= ${seconds}) { clearInterval(timer); recorder.stop(); }
+    }, 33);
+  })()`);
+  await page.waitFor('Boolean(window.__video)', 'the encoded video', (seconds + 30) * 1000);
+  const { type, data } = await page.evaluate('window.__video');
+  const name = 'wake-word-answer.' + (type.startsWith('video/mp4') ? 'mp4' : 'webm');
+  fs.writeFileSync(path.join(OUTPUT_DIR, name), Buffer.from(data, 'base64'));
+  console.log(`      wrote ${name} (${seconds.toFixed(1)} s, ${frames.length} frames)`);
+  return name;
+}
+
+// Reads the written file back as a player would: length, picture size, and where there is sound.
+async function checkVideo(devtools, page, name, { audio, start }) {
+  const data = fs.readFileSync(path.join(OUTPUT_DIR, name)).toString('base64');
+  const result = await page.evaluate(`(async () => {
+    const bytes = Uint8Array.from(atob('${data}'), c => c.charCodeAt(0));
+    const video = document.createElement('video');
+    video.src = URL.createObjectURL(new Blob([bytes]));
+    await new Promise((resolve, reject) => { video.onloadeddata = resolve; video.onerror = reject; });
+    const context = new AudioContext();
+    const decoded = await context.decodeAudioData(bytes.slice().buffer);
+    const samples = decoded.getChannelData(0);
+    const loudness = [];
+    for (let s = 0; s < decoded.duration; s += 1) {
+      const part = samples.subarray(s * decoded.sampleRate, (s + 1) * decoded.sampleRate);
+      loudness.push(Math.sqrt(part.reduce((sum, v) => sum + v * v, 0) / part.length));
+    }
+    return { seconds: decoded.duration, width: video.videoWidth, height: video.videoHeight, loudness };
+  })()`);
+  console.log(`      ${name}: ${result.width}x${result.height}, ${result.seconds.toFixed(1)} s of audio`);
+  console.log('      loudness by second:', result.loudness.map(v => v.toFixed(3)).join(' '));
+  assert.ok(result.seconds >= MIN_SECONDS && result.seconds <= MAX_SECONDS + 1, 'the video length is out of range');
+  const said = audio.find(clip => clip.who === 'app');
+  const middle = Math.floor((said.at + said.endedAt) / 2 / 1000 - start / 1000);
+  assert.ok(result.loudness[middle] > 0.01, 'the spoken answer is not audible in the video');
+  assert.ok(Math.max(...result.loudness.slice(0, middle - 2)) > 0.005, 'the question is not audible in the video');
+}
+
+async function captureStills(devtools, page, downloadDir) {
+  for (const todo of TODOS) {
+    await page.click('todoInput');
+    await devtools.send('Input.insertText', { text: todo });
+    await page.clickSelector('.todo-add-btn');
+  }
+  await page.waitFor(`document.querySelectorAll('.todo-item').length === ${TODOS.length}`, 'the to-dos');
+  await page.evaluate('document.activeElement.blur(); window.scrollTo(0, 0)');
+  await screenshot(devtools, 'live-screen-todos.png');
+  const bar = await page.evaluate(`(() => {
+    const box = document.getElementById('captureBar').getBoundingClientRect();
+    return { x: box.x, y: box.y, width: box.width, height: box.height, text: document.getElementById('captureText').textContent };
+  })()`);
+  assert.match(bar.text, /^Capturing: microphone/);
+  const { data } = await devtools.send('Page.captureScreenshot',
+    { format: 'png', clip: { x: bar.x, y: bar.y, width: bar.width, height: bar.height, scale: 1 } });
+  fs.writeFileSync(path.join(OUTPUT_DIR, 'capture-bar.png'), Buffer.from(data, 'base64'));
+  console.log(`      wrote capture-bar.png ("${bar.text}")`);
+
+  await devtools.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloadDir });
+  await page.clickSelector('button[title="Export action items"]');
+  const exported = path.join(downloadDir, 'action-items.txt');
+  await until(() => fs.existsSync(exported) && fs.statSync(exported).size > 0, 'the export');
+  const text = fs.readFileSync(exported, 'utf8');
+  TODOS.forEach(todo => assert.ok(text.includes(todo), 'missing from the export: ' + todo));
+  fs.copyFileSync(exported, path.join(OUTPUT_DIR, 'action-items.txt'));
+  // The still is the exported file itself, opened by the browser.
+  await devtools.send('Page.navigate', { url: pathToFileURL(exported).href });
+  await page.waitFor("document.body && document.body.innerText.includes('MEETING ACTION ITEMS')", 'the open export');
+  await page.evaluate("document.body.style.cssText = 'font-size:20px;padding:32px;background:#fff;color:#111'");
+  await screenshot(devtools, 'action-items-export.png');
+}
+
+async function reportScreen(devtools, page) {
+  console.error(await page.evaluate(
+    "[...(document.getElementById('dbgLog')?.children || [])].slice(0, 20).map(l => l.textContent).join('\\n')"));
+  const { data } = await devtools.send('Page.captureScreenshot', { format: 'png' });
+  const failure = path.join(os.tmpdir(), 'meeteor-capture-failure.png');
+  fs.writeFileSync(failure, Buffer.from(data, 'base64'));
+  console.error('screen at failure: ' + failure);
+}
+
+async function main() {
+  const model = await localModel();
+  console.log('      local model standing in for the cloud provider: ' + model);
+  const cleanups = [];
+  try {
+    fs.mkdirSync(OUTPUT_DIR, { recursive: true });
+    const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'meeteor-capture-work-'));
+    cleanups.push(async () => fs.rmSync(workDir, { recursive: true, force: true }));
+    const app = await startApp(cleanups, model);
+    const microphone = path.join(workDir, 'question.wav');
+    // Only this machine and the hosts the page itself loads its icons, voices and voice runtime from.
+    const devtools = await startBrowser(cleanups, [
+      `--use-file-for-fake-audio-capture=${microphone}%noloop`, `--window-size=${WIDTH},${HEIGHT}`,
+      '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE huggingface.co, EXCLUDE *.huggingface.co, '
+        + 'EXCLUDE *.hf.co, EXCLUDE cdn.jsdelivr.net, EXCLUDE cdnjs.cloudflare.com',
+    ], { replyTimeoutMs: 240_000 });   // the app's voice synthesis holds the page's main thread
+    cleanups.push(async () => devtools.close());
+    const page = createDriver(devtools);
+    const dialogs = [];
+    devtools.on('Page.javascriptDialogOpening', ({ message }) => {
+      dialogs.push(message);
+      devtools.send('Page.handleJavaScriptDialog', { accept: true }).catch(error => console.error(error.message));
+    });
+    await devtools.send('Page.enable');
+    await devtools.send('DOM.enable');
+    await devtools.send('Page.addScriptToEvaluateOnNewDocument', { source: INSTRUMENT });
+    await viewport(devtools, 1);
+    await devtools.send('Page.navigate', { url: app.url });
+    await page.waitFor("document.readyState === 'complete' && typeof consent !== 'undefined'", 'the page');
+    await page.waitFor('_userSettings.hasOpenaiKey === true', 'settings');
+
+    try {
+      await uploadDocument(devtools, page, workDir);
+      console.log('PASS  the sample document is uploaded and indexed');
+      fs.writeFileSync(microphone, Buffer.from(await page.evaluate(synthesizeQuestion), 'base64'));
+      // The announcement and the answer use the app's own voice; wait until it is downloaded.
+      await page.evaluate('(async () => (await getPiper()).download(PIPER_VOICE))()');
+
+      await viewport(devtools, 2);
+      await captureConsentDialog(devtools, page);
+      await viewport(devtools, 1);
+      // Only audio from here on belongs in the recording; the clock starts when the microphone opens.
+      await page.evaluate(`window.__audio = [];
+        const open = navigator.mediaDevices.getUserMedia;
+        navigator.mediaDevices.getUserMedia = async c => {
+          const stream = await open(c);
+          window.__listenStartedAt = Date.now();
+          return stream;
+        };`);
+      const take = await recordAnswer(devtools, page);
+      const transcript = await page.evaluate('transcript_final');
+      const answer = await page.evaluate("document.querySelector('#cards .card')?.innerText || ''");
+      console.log('      heard: ' + transcript.trim());
+      console.log('      answer card: ' + answer.replace(/\s+/g, ' '));
+      assert.match(transcript, /craig/i, 'the wake word was not transcribed');
+      assert.match(answer, ANSWER_PATTERN, 'the answer does not give the figure in the document');
+      console.log('PASS  a spoken wake-word question is answered aloud from the uploaded document');
+
+      await viewport(devtools, 2);
+      await captureStills(devtools, page, workDir);
+      console.log('PASS  stills of the to-dos, consent dialog, capture bar and export');
+
+      const name = await encodeVideo(devtools, page, take);
+      await checkVideo(devtools, page, name, take);
+      console.log('PASS  the recording has both voices and is 20 to 30 seconds long');
+      assert.deepEqual(dialogs, [], 'the page raised an alert');
+    } catch (error) {
+      console.error('FAILED: ' + error.message + '  alerts: ' + JSON.stringify(dialogs));
+      console.error(app.output().split('\n').slice(-12).join('\n'));
+      // The page may be what failed, so reading it must not hide the first error.
+      await reportScreen(devtools, page).catch(reason => console.error('no screen state: ' + reason.message));
+      throw error;
+    }
+  } finally {
+    // Newest first: the browser closes, then the server, then their folders.
+    for (const cleanup of cleanups.reverse()) {
+      try {
+        await cleanup();
+      } catch (error) {
+        console.error('cleanup failed: ' + error.message);
+        process.exitCode = 1;
+      }
+    }
+  }
+}
+
+main().catch(error => {
+  console.error('FAIL  ' + error.stack);
+  process.exitCode = 1;
+});
