@@ -38,10 +38,15 @@ The launch date is Tuesday, May 18.
 The first production run is 120 bikes, assembled at the Pier Street workshop.
 Priya owns the dealer kit. Marcus owns the photo shoot. Lena owns the test-ride calendar.
 `;
-const QUESTION = 'Craig, what is our launch budget for the cargo bike?';
+// Typed into the app's Context box. The app corrects what it hears toward these words, so it hears the wake word.
+// The figure asked for is left out: it can only come from the uploaded document.
+const CONTEXT = 'Harborline Bikes weekly meeting about the cargo bike launch. Craig is the AI board member in the room. '
+  + 'Priya, Marcus and Lena are attending.';
+const QUESTION = 'Hey Craig, what is our launch budget for the cargo bike?';
 const ANSWER_PATTERN = /42,?000|forty.two thousand/i;
-// A public-domain Piper voice, so the person asking does not sound like the app.
-const QUESTION_VOICE = 'en_US-ljspeech-high';
+// A public-domain Piper voice, so the person asking does not sound like the app. The app's Whisper model hears its
+// "Hey Craig" correctly; several other voices, and "Craig" without "Hey", come out as "Cray" or "Craid".
+const QUESTION_VOICE = 'en_US-john-medium';
 const TODOS = [
   'Priya: send the dealer kit to the first six shops',
   'Marcus: book the harbor photo shoot',
@@ -153,12 +158,19 @@ const synthesizeQuestion = `(async () => {
   const context = new AudioContext();
   const audio = await context.decodeAudioData(await wav.arrayBuffer());
   await context.close();
-  const samples = audio.getChannelData(0);
   const rate = audio.sampleRate;
+  const voice = audio.getChannelData(0);
+  const peak = voice.reduce((max, value) => Math.max(max, Math.abs(value)), 0);
+  // The app ends a chunk after 0.6 s of quiet. This voice pauses longer at the comma, and the app would then
+  // answer "Hey Craig" before the question arrived, so no pause here is longer than 0.25 s.
+  let quiet = 0;
+  const samples = voice.filter(value => {
+    quiet = Math.abs(value) < peak * 0.03 ? quiet + 1 : 0;
+    return quiet <= rate * 0.25;
+  });
   // Just past the app's first 4 s audio chunk, so the question is not cut in two.
   const lead = Math.round(rate * 4.1);
   const total = lead + samples.length + rate * 60;
-  const peak = samples.reduce((max, value) => Math.max(max, Math.abs(value)), 0);
   const view = new DataView(new ArrayBuffer(44 + total * 2));
   const text = (offset, value) => [...value].forEach((c, i) => view.setUint8(offset + i, c.charCodeAt(0)));
   text(0, 'RIFF'); view.setUint32(4, 36 + total * 2, true); text(8, 'WAVE'); text(12, 'fmt ');
@@ -363,6 +375,7 @@ async function captureStills(devtools, page, downloadDir) {
 }
 
 async function reportScreen(devtools, page) {
+  console.error('heard: ' + await page.evaluate('transcript_final'));
   console.error(await page.evaluate(
     "[...(document.getElementById('dbgLog')?.children || [])].slice(0, 20).map(l => l.textContent).join('\\n')"));
   const { data } = await devtools.send('Page.captureScreenshot', { format: 'png' });
@@ -403,6 +416,8 @@ async function main() {
     await page.waitFor('_userSettings.hasOpenaiKey === true', 'settings');
 
     try {
+      await page.click('ctx');
+      await devtools.send('Input.insertText', { text: CONTEXT });
       await uploadDocument(devtools, page, workDir);
       console.log('PASS  the sample document is uploaded and indexed');
       fs.writeFileSync(microphone, Buffer.from(await page.evaluate(synthesizeQuestion), 'base64'));
