@@ -38,7 +38,8 @@ The launch date is Tuesday, May 18.
 The first production run is 120 bikes, assembled at the Pier Street workshop.
 Priya owns the dealer kit. Marcus owns the photo shoot. Lena owns the test-ride calendar.
 `;
-const QUESTION = 'Craig, what is our launch budget for the cargo bike?';
+// "Hey" first: without it the app's Whisper model hears this voice's "Craig" as "Cray" and rightly stays silent.
+const QUESTION = 'Hey Craig, what is our launch budget for the cargo bike?';
 const ANSWER_PATTERN = /42,?000|forty.two thousand/i;
 // A public-domain Piper voice, so the person asking does not sound like the app.
 const QUESTION_VOICE = 'en_US-ljspeech-high';
@@ -363,6 +364,7 @@ async function captureStills(devtools, page, downloadDir) {
 }
 
 async function reportScreen(devtools, page) {
+  console.error('heard: ' + await page.evaluate('transcript_final'));
   console.error(await page.evaluate(
     "[...(document.getElementById('dbgLog')?.children || [])].slice(0, 20).map(l => l.textContent).join('\\n')"));
   const { data } = await devtools.send('Page.captureScreenshot', { format: 'png' });
