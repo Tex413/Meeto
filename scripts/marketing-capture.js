@@ -363,6 +363,7 @@ async function captureStills(devtools, page, downloadDir) {
 }
 
 async function reportScreen(devtools, page) {
+  console.error('heard: ' + await page.evaluate('transcript_final'));
   console.error(await page.evaluate(
     "[...(document.getElementById('dbgLog')?.children || [])].slice(0, 20).map(l => l.textContent).join('\\n')"));
   const { data } = await devtools.send('Page.captureScreenshot', { format: 'png' });
