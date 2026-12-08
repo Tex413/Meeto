@@ -3,8 +3,26 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
+const { spawnSync } = require('node:child_process');
+const path = require('node:path');
 
 const { chatEndpoint, createLocalModelRequest } = require('../scripts/marketing-capture-preload');
+
+test('the capture requires the configured local model and URL before starting the app', () => {
+  const script = path.join(__dirname, '..', 'scripts', 'marketing-capture.js');
+  for (const [missing, env] of [
+    ['SOFTBOSS_LOCAL_LLM_URL', { SOFTBOSS_LOCAL_LLM_MODEL: 'local-model' }],
+    ['SOFTBOSS_LOCAL_LLM_MODEL', { SOFTBOSS_LOCAL_LLM_URL: 'http://127.0.0.1:1234/v1' }],
+  ]) {
+    const result = spawnSync(process.execPath, [script], {
+      env: { ...process.env, SOFTBOSS_LOCAL_LLM_URL: '', SOFTBOSS_LOCAL_LLM_MODEL: '', ...env },
+      encoding: 'utf8',
+      timeout: 10_000,
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, new RegExp(`${missing} is required`));
+  }
+});
 
 // Stands in for http.request and records what would have been sent.
 function fakeHttp() {
