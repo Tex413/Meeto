@@ -80,8 +80,8 @@ async function startBrowser(cleanups, args, { replyTimeoutMs = 30_000 } = {}) {
   const portFile = path.join(profile, 'DevToolsActivePort');
   const port = await until(() => fs.existsSync(portFile) && fs.readFileSync(portFile, 'utf8').split('\n')[0],
     'the browser to start');
-  const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-  return connect(targets.find(target => target.type === 'page').webSocketDebuggerUrl, replyTimeoutMs);
+  const target = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();
+  return connect(target.webSocketDebuggerUrl, replyTimeoutMs);
 }
 
 // Evaluates in the page and clicks the way a person does.

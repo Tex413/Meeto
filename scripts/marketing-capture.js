@@ -129,9 +129,18 @@ async function startApp(cleanups, model) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'meeteor-capture-data-'));
   fs.mkdirSync(MODEL_CACHE, { recursive: true });
   const link = path.join(dataDir, 'models');
-  fs.symlinkSync(MODEL_CACHE, link, 'junction');
+  let copiedModels = false;
+  try {
+    fs.symlinkSync(MODEL_CACHE, link, 'junction');
+  } catch (error) {
+    if (error.code !== 'EPERM') throw error;
+    // Sandboxed Windows sessions cannot create junctions; keep the downloaded models across takes.
+    fs.cpSync(MODEL_CACHE, link, { recursive: true });
+    copiedModels = true;
+  }
   cleanups.push(async () => {
-    fs.unlinkSync(link);   // the link only: the downloaded models stay
+    if (copiedModels) fs.cpSync(link, MODEL_CACHE, { recursive: true, force: true });
+    else fs.unlinkSync(link);   // the link only: the downloaded models stay
     fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
 
