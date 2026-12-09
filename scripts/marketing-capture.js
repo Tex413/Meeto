@@ -44,6 +44,7 @@ const CONTEXT = 'Harborline Bikes weekly meeting about the cargo bike launch. Cr
   + 'Priya, Marcus and Lena are attending.';
 const QUESTION = 'Hey Craig, what is our launch budget for the cargo bike?';
 const ANSWER_PATTERN = /42,?000|forty.two thousand/i;
+const SOURCE_PATTERN = /Harborline launch plan/i;
 // A public-domain Piper voice, so the person asking does not sound like the app. The app's Whisper model hears its
 // "Hey Craig" correctly; several other voices, and "Craig" without "Hey", come out as "Cray" or "Craid".
 const QUESTION_VOICE = 'en_US-john-medium';
@@ -374,10 +375,7 @@ async function captureStills(devtools, page, downloadDir) {
   await screenshot(devtools, 'action-items-export.png');
 }
 
-async function reportScreen(devtools, page) {
-  console.error('heard: ' + await page.evaluate("typeof transcript_final === 'string' ? transcript_final : ''"));
-  console.error(await page.evaluate(
-    "[...(document.getElementById('dbgLog')?.children || [])].slice(0, 20).map(l => l.textContent).join('\\n')"));
+async function reportScreen(devtools) {
   const { data } = await devtools.send('Page.captureScreenshot', { format: 'png' });
   const failure = path.join(os.tmpdir(), 'meeteor-capture-failure.png');
   fs.writeFileSync(failure, Buffer.from(data, 'base64'));
@@ -440,12 +438,11 @@ async function main() {
       const take = await recordAnswer(devtools, page);
       const transcript = await page.evaluate('transcript_final');
       const answer = await page.evaluate("document.querySelector('#cards .card')?.innerText || ''");
-      console.log('      heard: ' + transcript.trim());
-      console.log('      answer card: ' + answer.replace(/\s+/g, ' '));
       assert.match(transcript, /craig/i, 'the wake word was not transcribed');
       // The transcript and the card are on screen, so a misheard word spoils the take.
       assert.match(transcript, /launch budget for the cargo bike/i, 'the question was misheard; run it again');
       assert.match(answer, ANSWER_PATTERN, 'the answer does not give the figure in the document');
+      assert.match(answer, SOURCE_PATTERN, 'the spoken answer does not name its document source');
       console.log('PASS  a spoken wake-word question is answered aloud from the uploaded document');
 
       await viewport(devtools, 2);
@@ -458,9 +455,8 @@ async function main() {
       assert.deepEqual(dialogs, [], 'the page raised an alert');
     } catch (error) {
       console.error('FAILED: ' + error.message + '  alerts: ' + JSON.stringify(dialogs));
-      console.error(app.output().split('\n').slice(-12).join('\n'));
       // The page may be what failed, so reading it must not hide the first error.
-      await reportScreen(devtools, page).catch(reason => console.error('no screen state: ' + reason.message));
+      await reportScreen(devtools).catch(reason => console.error('no screen state: ' + reason.message));
       throw error;
     }
   } finally {
@@ -476,7 +472,11 @@ async function main() {
   }
 }
 
-main().catch(error => {
-  console.error('FAIL  ' + error.stack);
-  process.exitCode = 1;
-});
+if (require.main === module) {
+  main().catch(error => {
+    console.error('FAIL  ' + error.stack);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { reportScreen };

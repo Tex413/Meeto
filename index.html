@@ -2946,7 +2946,7 @@ async function answerDirectQuestion(question) {
 
 ${ctx ? 'CONTEXT:\n' + ctx : ''}${ragContext}${intelContext}${await meetingCompetitorContext()}
 
-Answer in 1-3 short sentences, conversationally — this will be read aloud, so no markdown, no bullet points, no code blocks. If you don't have enough information to answer confidently, say so briefly rather than guessing.`;
+Answer in 1-3 short sentences, conversationally — this will be read aloud, so no markdown, no bullet points, no code blocks. When using a document for a fact, name that document in the answer. If you don't have enough information to answer confidently, say so briefly rather than guessing.`;
 
   let answer;
   if (!mayShareMeetingText()) { setPresenceState(listening ? 'listening' : 'idle'); return; }
