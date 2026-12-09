@@ -412,6 +412,8 @@ async function main() {
     // Only this machine and the hosts the page itself loads its icons, voices and voice runtime from.
     const devtools = await startBrowser(cleanups, [
       `--use-file-for-fake-audio-capture=${microphone}%noloop`, `--window-size=${WIDTH},${HEIGHT}`,
+      // Edge's renderer sandbox stalls page DevTools commands in the isolated capture runner.
+      '--no-sandbox',
       '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE huggingface.co, EXCLUDE *.huggingface.co, '
         + 'EXCLUDE *.hf.co, EXCLUDE cdn.jsdelivr.net, EXCLUDE cdnjs.cloudflare.com',
     ], { replyTimeoutMs: 240_000 });   // the app's voice synthesis holds the page's main thread
