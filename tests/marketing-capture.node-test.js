@@ -8,6 +8,30 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { chatEndpoint, createLocalModelRequest } = require('../scripts/marketing-capture-preload');
+const { checkAnswer, reportScreen } = require('../scripts/marketing-capture');
+
+test('capture failure diagnostics do not read or print meeting text', async () => {
+  const originalError = console.error;
+  const messages = [];
+  const screenshot = path.join(require('node:os').tmpdir(), 'meeteor-capture-failure.png');
+  console.error = message => messages.push(message);
+  try {
+    await reportScreen({ send: async () => ({ data: Buffer.from('screenshot').toString('base64') }) });
+    assert.equal(fs.readFileSync(screenshot, 'utf8'), 'screenshot');
+    assert.deepEqual(messages, ['screen at failure: ' + screenshot]);
+  } finally {
+    console.error = originalError;
+    fs.rmSync(screenshot, { force: true });
+  }
+});
+
+test('direct answers require the spoken source name', () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.match(app, /When using a document for a fact, name that document in the answer/);
+  const heard = 'Hey Craig, what is our launch budget for the cargo bike?';
+  assert.throws(() => checkAnswer(heard, 'The budget is $42,000.'), /document source/);
+  assert.doesNotThrow(() => checkAnswer(heard, 'The Harborline launch plan says the budget is $42,000.'));
+});
 
 test('the capture requires the configured local model and URL before starting the app', () => {
   const script = path.join(__dirname, '..', 'scripts', 'marketing-capture.js');

@@ -36,7 +36,8 @@ owner has not yet confirmed the new voice, and publishing the recording is the o
 - **Not "local" or "offline" answers.** This version answers through OpenAI or Anthropic only. For the capture, a
   model on this machine stood in for OpenAI. The consent dialog correctly says meeting text
   goes to OpenAI.
-- **Not "names its source".** The spoken answer does not name the document.
+- **Not "names its source" in the current recording.** The spoken answer does not name the document. The app and
+  capture check now require the source name; recapture the video before using it as evidence of a sourced answer.
 - **Not "instant".** About 6 seconds pass between the question and the answer. The clip is real time with no cuts;
   only silence before the question was left out. Cloud timing may differ.
 - **To-dos were typed**, not extracted by the AI.
