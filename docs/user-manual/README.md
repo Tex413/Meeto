@@ -192,7 +192,7 @@ The amount shown as **$… est.** in the controls bar is a rough figure from car
 
 Answers appear as **board member** cards and are spoken through Piper in your browser. The first voice-model download can take several minutes. If it cannot finish, read the answer card and check **Debug log**; read the consent announcement aloud when prompted.
 
-You ask by voice. There is no box for typing questions.
+You can also type a question when speaking is not possible: see **Type a question** below.
 
 1. In **Settings**, set the **Wake word** (default **Craig**) and select **Save**. The badge beside the orb shows **Say "…"** and the injection mode. Select the badge to open Settings. An ordinary first name tends to be recognised better than a made-up word.
 2. Select **Start listening** and complete the consent step.
@@ -211,6 +211,15 @@ Speaking runs in your browser after voice-model and phonemization files download
 Muting affects only the app's spoken voice. It does not stop the microphone, transcription, cards or AI requests: answers still appear as **board member** cards. **Stop** stops the microphone, not the spoken voice. Your browser remembers the mute setting after you reload the page.
 
 The wake word is matched as text anywhere in the speech, so saying it in ordinary conversation can trigger an answer to the words that follow.
+
+## Type a question
+
+If you cannot speak, type the question in the box under the insight cards and press **Enter** (or select **Ask**).
+
+1. Select **Start listening** and complete the consent step. Until consent is recorded, a typed question is refused: nothing is sent, your text stays in the box, and a line above it says why.
+2. Type the question and press **Enter**.
+3. The answer appears as a **board member** card, using the live transcript, your Context and matching document excerpts, exactly like a spoken question. It is spoken unless **Mute voice** is on.
+4. If the AI cannot answer, the line above the box says what to fix, such as saving your key in **Settings**.
 
 ## Company research and suggestions
 
@@ -304,9 +313,11 @@ Recording again in the same meeting adds a new part; earlier parts are kept, and
 
 ## Review past meetings
 
-1. Select **History** (clock icon). Each meeting shows its title, start time, duration or **in progress**, word count and card count. The card count can include deleted cards.
+1. Select **History** (clock icon). To find something said in any meeting, type in the search box at the top: the list shows only meetings whose title, transcript, cards or to-dos contain your words, with a snippet of the match. A search with no match says **No meetings match**. Clear the box (the **x** or **Esc**) to see every meeting again. Each meeting shows its title, start time, duration or **in progress**, word count and card count. The card count can include deleted cards.
 2. Select a meeting.
 3. Select **Cards** to see its saved cards, pinned ones first, **Transcript** to read the saved transcript, or **To-dos** to review saved tasks. Select **Export to-dos** there to download the list.
+   - Select **Summarize** for a recap with **Summary**, **Decisions** and **Open questions**, written from the transcript by your AI provider with your own key. It is saved with the meeting and shown again when you reopen it. It needs a transcript of at least 20 words and a saved key; if it fails, the message says what to fix and nothing is saved. AI can get things wrong, so check the recap against the transcript. Select **Summarize again** to replace it.
+   - Select **Download transcript** to save a text file named after the meeting, with its title, date, the recap if there is one, and the full transcript.
 4. If the meeting has a desktop recording, select **Recording** to play it.
 5. Use the back arrow to return to the list, or the close button to return to the live screen.
 
@@ -389,9 +400,10 @@ This build is **not** fully local. Choosing **Whisper** keeps speech-to-text on 
 | When | What is sent | To |
 | --- | --- | --- |
 | Card analysis while listening | Recent transcript (about 200 words), Context, matching document excerpts, titles of cards on screen, market figures | OpenAI or Anthropic |
-| A spoken question | The question, Context, matching document excerpts, market figures, company research gathered in the meeting | OpenAI or Anthropic |
+| A spoken or typed question | The question, Context, matching document excerpts, market figures, company research gathered in the meeting | OpenAI or Anthropic |
 | **AI transcript cleanup** (on by default) | Transcript text and up to the first 4,000 characters of Context | OpenAI or Anthropic |
 | **Extract** | Recent transcript (about 400 words) | OpenAI or Anthropic |
+| **Summarize** (History) | The meeting's saved transcript and title | OpenAI or Anthropic |
 | Company research (Anthropic only, during a meeting) | Recent transcript to find names, then web searches about them | Anthropic |
 | **Test AI** | A short test message | OpenAI or Anthropic |
 | **Web Speech** mode | Microphone audio | The browser vendor's speech service |
@@ -410,7 +422,7 @@ The app also contacts outside services without meeting content: market data (EIA
 - **Local use:** meeting text can leave your network, as listed above.
 - **Sources:** cards and spoken answers do not reliably name their sources.
 - **Spoken voice:** the first model download can take several minutes and needs access to the model and phonemization hosts. If playback fails, answers remain on cards and the host reads the consent announcement aloud.
-- **Asking:** voice only. No typed questions.
+- **Asking:** by voice with the wake word, or typed in the question box once consent is recorded. Typed questions are refused before consent.
 - **Speakers:** no speaker identification. **Others only** does not keep your words out of cards.
 - **Materials:** the app makes cards and an action-item list. It does not create plans, documents, slides or code changes.
 - **Memory:** no memory carries over from one meeting to the next. Starting the next meeting after **End** clears the live transcript, cards and to-dos.

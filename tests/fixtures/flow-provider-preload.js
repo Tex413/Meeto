@@ -22,14 +22,26 @@ https.request = (options, onResponse) => {
       const key = anthropic ? options.headers['x-api-key'] : options.headers.Authorization?.replace('Bearer ', '');
       const expected = anthropic ? 'sk-ant-flow-valid' : 'sk-flow-valid';
       const response = new EventEmitter();
-      response.statusCode = key === expected ? 200 : 401;
+      // '-flow-down' keys model a provider outage; '-flow-garbage' keys a provider that answers with something unusable.
+      const down = /-flow-down$/.test(key || '');
+      const garbage = /-flow-garbage$/.test(key || '');
+      const accepted = key === expected || down || garbage;
+      response.statusCode = down ? 500 : accepted ? 200 : 401;
       onResponse(response);
-      if (key !== expected) {
+      if (down) {
+        response.emit('data', JSON.stringify({ error: { type: 'api_error', message: 'The provider is overloaded' } }));
+      } else if (!accepted) {
         response.emit('data', JSON.stringify({ error: { type: 'authentication_error', message: 'Invalid API key' } }));
       } else {
         const body = JSON.parse(payload);
         const system = body.system || body.messages?.find(m => m.role === 'system')?.content || '';
-        const text = system.includes('Extract action items')
+        const text = system.includes('honest recap')
+          ? (garbage ? 'Here is your recap, but not as JSON.' : JSON.stringify({
+            summary: 'The team reviewed the release plan and assigned follow-ups.',
+            decisions: ['Alex will send the release notes by Friday.'],
+            open_questions: ['When will the customer review take place?'],
+          }))
+          : system.includes('Extract action items')
           ? '["Send the release notes by Friday","Schedule the customer review"]'
           : system.includes('surfacing insight cards')
             ? '[{"tag":"action","title":"Release notes","body":"Send the release notes by Friday."}]'

@@ -15,7 +15,7 @@ test('meeting UI starts, autosaves, extracts tasks, ends and reviews durable tra
   const ui = browserFunctions([
     'esc', 'startMeeting', 'autoSave', 'endMeeting', 'addTodo', 'renderTodos',
     'saveTodosToDb', 'aiExtractTodos', 'exportTodos', 'exportTodosIcs', 'icsEscape', 'icsFold',
-    'loadHistoryList', 'loadMeetingDetail', 'showTab', 'setGenProgress', 'exportHistoryTodos',
+    'loadHistoryList', 'loadMeetingDetail', 'renderRecap', 'showTab', 'setGenProgress', 'exportHistoryTodos',
   ], {
     fetch(url, options) { const result = doFetch(url, options); if (url === '/meeting/todos') writes.push(result); return result; },
     setInterval: () => 1, clearInterval() {},

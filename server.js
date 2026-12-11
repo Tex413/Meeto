@@ -13,6 +13,7 @@ const { createLocalControlGuard, resolveLocalControlSettings } = require('./loca
 const consentGate = require('./consent-gate');
 const { createStockTicker, normalizeSymbol } = require('./stock-ticker');
 const { extractText, rankDocumentChunks } = require('./document-context');
+const meetingTools = require('./meeting-tools');
 
 // ── Version / build ──────────────────────────────────────────
 // Bump BUILD on every deploy so you can confirm in the UI that fresh code
@@ -177,6 +178,8 @@ async function initDb() {
   migrate('ALTER TABLE users ADD COLUMN reset_expires TEXT');
   // Desktop A/V recording: local file under DATA_DIR/recordings, referenced by name.
   migrate('ALTER TABLE meetings ADD COLUMN recording_path TEXT');
+  // The saved recap (JSON: summary, decisions, open_questions, created_at). NULL until the user asks for one.
+  migrate('ALTER TABLE meetings ADD COLUMN summary TEXT');
   // BYOK key for EIA.gov Open Data API (market prices) — same shape as the openai/anthropic keys.
   migrate('ALTER TABLE user_settings ADD COLUMN eia_api_key TEXT');
   // The stock badge's symbol. No default: NULL means no badge, no quote requests and no stock in prompts.
@@ -531,6 +534,50 @@ async function llmComplete(userId, { system, messages, max_tokens = 512 }) {
       return JSON.parse(r.body)?.content?.[0]?.text || null;
     }
   } catch { return null; }
+}
+
+
+// One completion with the user's own key and chosen model, with a reason when it fails.
+// Returns { ok: true, text } or { ok: false, status, error, message }.
+async function completeWithUserKey(userId, { system, messages, max_tokens }) {
+  ensureUserSettings(userId);
+  const s = dbGet(`SELECT ai_provider, ai_model, anthropic_key, openai_key FROM user_settings WHERE user_id = ${userId}`);
+  const provider = s?.ai_provider || 'openai';
+  const rawModel = s?.ai_model || '';
+  const isClaudeModel = rawModel.startsWith('claude');
+  const isOpenAIModel = rawModel.startsWith('gpt') || rawModel.startsWith('o1') || rawModel.startsWith('o3');
+  const key = provider === 'anthropic' ? s?.anthropic_key : s?.openai_key;
+  if (!key) {
+    const name = provider === 'anthropic' ? 'Anthropic' : 'OpenAI';
+    return { ok: false, status: 400, error: 'no_ai_key', message: `No ${name} API key is saved. Open Settings, add your ${name} key, then try again.` };
+  }
+  const body = JSON.stringify({ system, messages, max_tokens });
+  let result;
+  try {
+    if (provider === 'anthropic' || key.startsWith('sk-ant-')) {
+      const model = isClaudeModel ? rawModel : 'claude-sonnet-4-6';
+      result = await proxyAnthropic(JSON.stringify({ ...JSON.parse(body), model }), key);
+    } else {
+      result = await proxyOpenAI(body, key, isOpenAIModel ? rawModel : 'gpt-4o');
+    }
+  } catch (e) {
+    log('AI provider request failed:', e.code || 'network');
+    return { ok: false, status: 502, error: 'provider_error', message: 'Could not reach the AI provider. Check your internet connection and try again.' };
+  }
+  let data = null;
+  try { data = JSON.parse(result.body); } catch (_) { /* not JSON */ }
+  if (result.status !== 200) {
+    const detail = typeof data?.error === 'string' ? data.error : (data?.error?.message || '');
+    if (result.status === 401 || result.status === 403 || /api[ _-]?key|authentication|unauthori[sz]ed/i.test(detail)) {
+      return { ok: false, status: 400, error: 'invalid_ai_key', message: 'The AI provider rejected your API key. Open Settings, paste a valid key, then try again.' };
+    }
+    log('AI provider returned status', result.status);
+    return { ok: false, status: 502, error: 'provider_error', message: 'The AI provider could not complete the request'
+      + (detail ? ': ' + String(detail).slice(0, 200) : '') + '. Try again in a minute, or check your provider account and quota.' };
+  }
+  const text = (data?.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim();
+  if (!text) return { ok: false, status: 502, error: 'provider_error', message: 'The AI provider returned an empty answer. Try again.' };
+  return { ok: true, text };
 }
 
 // ── Local AI models (Transformers.js, fully offline after first download) ──
@@ -1452,7 +1499,7 @@ const server = http.createServer(async (req, res) => {
   // does NOT touch total_cards/ended_at so it won't clobber existing meeting data).
   if (req.method === 'POST' && url === '/meeting/transcript') {
     const body = JSON.parse(await readBody(req));
-    db.run(`UPDATE meetings SET transcript=?, word_count=? WHERE id=? AND user_id=${userId}`,
+    db.run(`UPDATE meetings SET transcript=?, word_count=?, summary=NULL WHERE id=? AND user_id=${userId}`,
       [body.transcript || '', body.wordCount || 0, body.id]);
     saveDb(); return json(res, 200, { ok: true });
   }
@@ -1558,6 +1605,54 @@ const server = http.createServer(async (req, res) => {
     if (cardBody !== undefined) { sets.push(`body = ?`); params.push(String(cardBody)); }
     if (sets.length) { db.run(`UPDATE cards SET ${sets.join(', ')} WHERE id = ${cid}`, params); saveDb(); }
     return json(res, 200, { ok: true });
+  }
+
+  // ── search, recap and download for saved meetings ─────────────
+  if (req.method === 'GET' && url === '/meetings/search') {
+    const q = (new URLSearchParams(req.url.split('?')[1] || '').get('q') || '').trim();
+    if (!q) return json(res, 400, { error: 'query_required', message: 'Type a word or phrase to search for.' });
+    const m = db.exec(`SELECT id, title, started_at, ended_at, word_count, transcript, todos FROM meetings WHERE user_id=${userId} ORDER BY started_at DESC`);
+    const c = db.exec(`SELECT meeting_id, title, body FROM cards WHERE COALESCE(deleted,0)=0 AND meeting_id IN (SELECT id FROM meetings WHERE user_id=${userId})`);
+    const cardsByMeeting = {};
+    if (c.length) c[0].values.forEach(r => { (cardsByMeeting[r[0]] = cardsByMeeting[r[0]] || []).push({ title: r[1], body: r[2] }); });
+    const meetings = m.length ? m[0].values.map(r => ({
+      id: r[0], title: r[1], started_at: r[2], ended_at: r[3], word_count: r[4], transcript: r[5], todos: r[6],
+      cards: cardsByMeeting[r[0]] || [],
+    })) : [];
+    return json(res, 200, { query: q, results: meetingTools.searchMeetings(meetings, q) });
+  }
+
+  const meetingAction = req.url.split('?')[0].match(/^\/meeting\/(\d+)\/(summarize|transcript\.txt)$/);
+  if (meetingAction) {
+    const meetingId = parseInt(meetingAction[1]);
+    const meeting = dbGet('SELECT id, title, started_at, transcript, summary FROM meetings WHERE id=? AND user_id=?', [meetingId, userId]);
+    if (!meeting) return json(res, 404, { error: 'Not found' });
+
+    if (req.method === 'GET' && meetingAction[2] === 'transcript.txt') {
+      const fileName = meetingTools.fileNameFor(meeting.title);
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Content-Disposition': meetingTools.contentDisposition(fileName) });
+      return res.end(meetingTools.transcriptExport(meeting));
+    }
+
+    if (req.method === 'POST' && meetingAction[2] === 'summarize') {
+      if (DESKTOP_MODE && !isLicensed()) return json(res, 402, { error: 'license_required' });
+      const problem = meetingTools.transcriptProblem(meeting.transcript);
+      if (problem) return json(res, 400, problem);
+      const { text: transcript, truncated } = meetingTools.summaryTranscript(meeting.transcript);
+      const answer = await completeWithUserKey(userId, {
+        system: meetingTools.SUMMARY_SYSTEM, max_tokens: 1200,
+        messages: [{ role: 'user', content: 'Meeting title: ' + (meeting.title || 'Untitled') + '\n\nTranscript:\n\n' + transcript }],
+      });
+      if (!answer.ok) return json(res, answer.status, { error: answer.error, message: answer.message });
+      const recap = meetingTools.parseSummary(answer.text);
+      if (!recap) {
+        return json(res, 502, { error: 'summary_unreadable', message: 'The AI answered, but not in a form that can be shown as a recap. Nothing was saved. Try again.' });
+      }
+      const saved = { ...recap, truncated, created_at: new Date().toISOString() };
+      db.run('UPDATE meetings SET summary=? WHERE id=? AND user_id=?', [JSON.stringify(saved), meetingId, userId]);
+      saveDb();
+      return json(res, 200, { summary: saved });
+    }
   }
 
   if (req.method === 'GET' && url === '/meetings') {
