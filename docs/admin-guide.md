@@ -141,7 +141,7 @@ Web accounts get 20 minutes of Whisper-transcribed audio and 2 document uploads.
 
 The server writes `DATA_DIR/meetintel.log` and standard output. It does not write transcript text there. Earlier builds did, so at each start the server replaces transcript text in that file with `[redacted]`. If it cannot, it logs a warning and starts anyway; fix the file's permissions and restart, or delete the file. This does not reach copies elsewhere, such as container logs, captured console output or backups. Delete any that cover builds that logged transcripts; recreating the Compose container discards its container log. The log can still contain account email addresses and, without SMTP, password-reset links.
 
-**Deleting a meeting** removes its record, cards, cached research, consent records and recording files. If the recording file cannot be deleted, the app reports an error and keeps the meeting. Backups, logs and downloaded exports are not changed.
+**Deleting a meeting** removes its record, its saved recap, cards, cached research, consent records and recording files. If the recording file cannot be deleted, the app reports an error and keeps the meeting. Backups, logs and downloaded exports are not changed.
 
 ## Use the admin console
 
@@ -178,7 +178,7 @@ The data directory (`DATA_DIR`) contains:
 
 | Item | Contents |
 | --- | --- |
-| `meetintel.sqlite` | Accounts, settings including saved API keys and Microsoft sign-in tokens, meetings, transcripts, cards, to-dos, document text |
+| `meetintel.sqlite` | Accounts, settings including saved API keys and Microsoft sign-in tokens, meetings, transcripts, saved recaps, cards, to-dos, document text |
 | `documents/` | Folder the app creates; uploaded document text is held in the database |
 | `recordings/` | Desktop A/V recordings |
 | `models/` | Downloaded transcription and indexing models; can be downloaded again |
