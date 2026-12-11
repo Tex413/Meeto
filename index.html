@@ -52,7 +52,7 @@ html, body {
 }
 
 /* ── App grid ── */
-.app { display: grid; grid-template-columns: 1fr; grid-template-rows: auto auto auto auto 1fr; height: 100vh; }
+.app { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto 1fr; height: 100vh; }
 .main-area { display: flex; overflow: hidden; height: 100%; }
 
 /* ── Topbar ── */
@@ -636,7 +636,7 @@ html, body {
 .hist-recap .recap-note { font-size: 10px; color: var(--text3); margin-top: 8px; }
 .hist-recap.error { color: var(--danger-text); background: var(--danger-bg); }
 .hist-recap.busy { color: var(--text3); }
-.ask-row { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--border); flex-shrink: 0; background: rgba(10,13,20,0.35); }
+.ask-row { display: flex; align-items: center; gap: 8px; padding: 8px 178px 8px 12px; border-top: 1px solid var(--border); flex-shrink: 0; background: rgba(10,13,20,0.35); }
 .ask-row .card-search { min-height: 34px; }
 .ask-row .card-search input { font-size: 13px; }
 .ask-notice { font-size: 11px; color: var(--warn-text); padding: 0 12px 6px; display: none; }
@@ -1098,7 +1098,7 @@ html, body {
     <div class="hist-searchbar" id="histSearchBar">
       <div class="card-search">
         <i class="ti ti-search" aria-hidden="true"></i>
-        <input type="search" id="histSearchInput" placeholder="Search all meetings: titles, transcripts, cards, to-dos" aria-label="Search all saved meetings" oninput="histSearchInput()" onkeydown="if(event.key==='Escape')clearHistSearch()" autocomplete="off" />
+        <input type="text" id="histSearchInput" placeholder="Search all meetings: titles, transcripts, cards, to-dos" aria-label="Search all saved meetings" oninput="histSearchInput()" onkeydown="if(event.key==='Escape')clearHistSearch()" autocomplete="off" />
         <button class="card-search-clear" id="histSearchClear" onclick="clearHistSearch()" style="display:none;" title="Clear search and show all meetings" aria-label="Clear search"><i class="ti ti-x" aria-hidden="true"></i></button>
       </div>
     </div>
