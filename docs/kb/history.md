@@ -7,12 +7,12 @@ applies_to: Meeting history panel
 ---
 
 ## Short answer
-Open **History** and choose a meeting to read its cards, transcript and to-dos, or play a desktop recording.
+Open **History**. Search all meetings from the box at the top, or choose a meeting to read its cards, transcript and to-dos, summarize it, download its transcript, or play a desktop recording.
 
 ## Steps
 1. Select **History** (clock icon).
-2. Select a meeting. The list shows start time, duration or **in progress**, words and cards; the card count can include deleted cards.
-3. Select **Cards**, **Transcript** or **To-dos**. Use **Export to-dos** to download the saved task list.
+2. To find something said in any meeting, type a word or phrase in the search box at the top (see [search](search-meetings.md)). Select a meeting. The list shows start time, duration or **in progress**, words and cards; the card count can include deleted cards.
+3. Select **Cards**, **Transcript** or **To-dos**. Use **Export to-dos** to download the saved task list. Select **Summarize** for a [recap](summarize-meeting.md) and **Download transcript** for a [text file](download-transcript.md).
 4. If a **Recording** tab is shown in the desktop app, open it to play the recording. If the meeting has several parts, choose one there.
 5. Use the back arrow for the list, or the close button for the live screen.
 6. History keeps saved meeting items for review. Nothing from a past meeting carries into the next one.

@@ -61,7 +61,8 @@ function browserFunctions(names, globals = {}) {
   const elements = new Map();
   const downloads = [];
   function element() {
-    return { value: '', innerHTML: '', textContent: '', disabled: false, style: {}, children: [],
+    let html = '';
+    return { value: '', get innerHTML() { return html; }, set innerHTML(v) { html = v; this.children = []; }, textContent: '', disabled: false, style: {}, children: [],
       classList: { add() {}, remove() {}, toggle() {} },
       appendChild(el) { this.children.push(el); },
       removeChild(el) { this.children = this.children.filter(child => child !== el); },

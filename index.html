@@ -52,7 +52,7 @@ html, body {
 }
 
 /* ── App grid ── */
-.app { display: grid; grid-template-columns: 1fr; grid-template-rows: auto auto auto auto 1fr; height: 100vh; }
+.app { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto 1fr; height: 100vh; }
 .main-area { display: flex; overflow: hidden; height: 100%; }
 
 /* ── Topbar ── */
@@ -125,6 +125,9 @@ html, body {
 .btn.danger { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger-text); }
 .btn.danger:hover { background: rgba(239,68,68,0.16); }
 .btn.small { font-size: 11px; padding: 4px 9px; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.btn.primary:hover { filter: brightness(1.1); background: var(--accent); }
+.btn:disabled { opacity: 0.55; cursor: default; }
 
 #listenBtn {
   font-size: 12px; padding: 6px 13px;
@@ -615,6 +618,29 @@ html, body {
   background: rgba(10,13,20,0.5);
 }
 .hist-hdr h2 { font-size: 14px; font-weight: 700; flex: 1; letter-spacing: -0.02em; }
+.hist-searchbar { padding: 8px 10px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+.hist-searchbar .card-search { min-height: 34px; }
+.hist-searchbar .card-search input { font-size: 13px; }
+.hist-snippet { font-size: 11px; color: var(--text2); line-height: 1.5; margin-top: 5px; }
+.hist-snippet mark { background: rgba(250,204,21,0.25); color: var(--text); border-radius: 3px; padding: 0 2px; }
+.hist-snippet-field { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); margin-right: 5px; }
+.hist-empty { padding: 28px 16px; text-align: center; color: var(--text3); font-size: 12px; line-height: 1.6; }
+.hist-empty i { display: block; font-size: 30px; margin-bottom: 8px; color: var(--text3); opacity: 0.7; }
+.hist-actions { display: flex; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+.hist-recap { padding: 10px 14px; border-bottom: 1px solid var(--border); max-height: 38vh; overflow-y: auto; font-size: 12px; line-height: 1.6; background: var(--accent-bg); flex-shrink: 0; }
+.hist-recap h4 { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent); margin: 8px 0 3px; }
+.hist-recap h4:first-child { margin-top: 0; }
+.hist-recap ul { margin: 0; padding-left: 18px; color: var(--text2); }
+.hist-recap p { margin: 0; color: var(--text2); }
+.hist-recap .recap-none { color: var(--text3); font-style: italic; }
+.hist-recap .recap-note { font-size: 10px; color: var(--text3); margin-top: 8px; }
+.hist-recap.error { color: var(--danger-text); background: var(--danger-bg); }
+.hist-recap.busy { color: var(--text3); }
+.ask-row { display: flex; align-items: center; gap: 8px; padding: 8px 178px 8px 12px; border-top: 1px solid var(--border); flex-shrink: 0; background: rgba(10,13,20,0.35); }
+.ask-row .card-search { min-height: 34px; }
+.ask-row .card-search input { font-size: 13px; }
+.ask-notice { font-size: 11px; color: var(--warn-text); padding: 0 12px 6px; display: none; }
+.ask-notice.show { display: block; }
 .hist-list { flex: 1; overflow-y: auto; padding: 8px; scrollbar-width: thin; }
 .hist-item {
   padding: 10px 12px; border-radius: var(--radius);
@@ -1051,6 +1077,14 @@ html, body {
       <div class="cards" id="cards">
         <div class="ph-cards"><i class="ti ti-brain" aria-hidden="true"></i>Add your context, start listening, and insight cards will surface here as topics are detected.</div>
       </div>
+      <div class="ask-notice" id="askNotice" role="status"></div>
+      <div class="ask-row">
+        <div class="card-search">
+          <i class="ti ti-message-question" aria-hidden="true"></i>
+          <input type="text" id="askInput" placeholder="Can't speak? Type a question for the board member and press Enter" aria-label="Type a question for the board member" onkeydown="askKeydown(event)" autocomplete="off" />
+        </div>
+        <button class="btn small primary" id="askBtn" onclick="submitTypedQuestion()" title="Ask the board member (Enter)"><i class="ti ti-send" aria-hidden="true"></i> Ask</button>
+      </div>
     </div>
     </div>
   </div>
@@ -1061,13 +1095,25 @@ html, body {
       <h2><i class="ti ti-history" aria-hidden="true"></i> Meeting history</h2>
       <button class="btn small" onclick="closeHistory()"><i class="ti ti-x" aria-hidden="true"></i></button>
     </div>
+    <div class="hist-searchbar" id="histSearchBar">
+      <div class="card-search">
+        <i class="ti ti-search" aria-hidden="true"></i>
+        <input type="text" id="histSearchInput" placeholder="Search all meetings: titles, transcripts, cards, to-dos" aria-label="Search all saved meetings" oninput="histSearchInput()" onkeydown="if(event.key==='Escape')clearHistSearch()" autocomplete="off" />
+        <button class="card-search-clear" id="histSearchClear" onclick="clearHistSearch()" style="display:none;" title="Clear search and show all meetings" aria-label="Clear search"><i class="ti ti-x" aria-hidden="true"></i></button>
+      </div>
+    </div>
     <div id="histList" class="hist-list"></div>
     <div id="histDetail" class="hist-detail">
       <div class="hist-detail-hdr">
-        <button class="btn small" onclick="backToList()"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>
+        <button class="btn small" onclick="backToList()" title="Back to all meetings" aria-label="Back to all meetings"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>
         <h3 id="histDetailTitle"></h3>
-        <button class="btn small danger" onclick="deleteMeeting()"><i class="ti ti-trash" aria-hidden="true"></i></button>
+        <button class="btn small danger" onclick="deleteMeeting()" title="Delete this meeting" aria-label="Delete this meeting"><i class="ti ti-trash" aria-hidden="true"></i></button>
       </div>
+      <div class="hist-actions">
+        <button class="btn small primary" id="histSummarizeBtn" onclick="summarizeMeeting()" title="Write a recap with decisions and open questions, using your own AI key"><i class="ti ti-sparkles" aria-hidden="true"></i> <span id="histSummarizeLabel">Summarize</span></button>
+        <button class="btn small" id="histDownloadBtn" onclick="downloadTranscript()" title="Download the full transcript (and recap, if any) as a text file"><i class="ti ti-download" aria-hidden="true"></i> Download transcript</button>
+      </div>
+      <div class="hist-recap" id="histRecap" style="display:none;" aria-live="polite"></div>
       <div class="hist-tabs">
         <button class="hist-tab active" onclick="showTab('cards')" id="tabCards">Cards</button>
         <button class="hist-tab" onclick="showTab('transcript')" id="tabTranscript">Transcript</button>
@@ -1630,6 +1676,7 @@ async function openHistory() {
   document.getElementById('historyPanel').classList.add('open');
   document.getElementById('histDetail').classList.remove('open');
   document.getElementById('histList').style.display = '';
+  document.getElementById('histSearchBar').style.display = '';
   await loadHistoryList();
 }
 
@@ -1642,16 +1689,38 @@ function backToList() {
   if (vid) { vid.pause(); vid.removeAttribute('src'); vid.load(); }   // stop playback + release the stream
   document.getElementById('histDetail').classList.remove('open');
   document.getElementById('histList').style.display = '';
+  document.getElementById('histSearchBar').style.display = '';
+}
+
+// Typing in the search box re-runs the list a moment after the last key; clearing it restores every meeting.
+let _histSearchTimer = null;
+function histSearchInput() {
+  document.getElementById('histSearchClear').style.display = document.getElementById('histSearchInput').value ? '' : 'none';
+  clearTimeout(_histSearchTimer);
+  _histSearchTimer = setTimeout(() => loadHistoryList(), 250);
+}
+function clearHistSearch() {
+  clearTimeout(_histSearchTimer);
+  document.getElementById('histSearchInput').value = '';
+  document.getElementById('histSearchClear').style.display = 'none';
+  loadHistoryList();
 }
 
 async function loadHistoryList() {
   const list = document.getElementById('histList');
-  list.innerHTML = '<p style="padding:12px;font-size:12px;color:var(--text3);">Loading...</p>';
+  const query = (document.getElementById('histSearchInput').value || '').trim();
+  const seq = list._seq = (list._seq || 0) + 1;   // only the latest request may draw
+  list.innerHTML = '<p style="padding:12px;font-size:12px;color:var(--text3);">' + (query ? 'Searching...' : 'Loading...') + '</p>';
   try {
-    const r = await fetch('/meetings');
-    const meetings = await r.json();
+    const r = await fetch(query ? '/meetings/search?q=' + encodeURIComponent(query) : '/meetings');
+    const data = await r.json();
+    if (seq !== list._seq) return;
+    if (!r.ok) throw new Error(data.message || 'failed');
+    const meetings = query ? data.results : data;
     if (!meetings.length) {
-      list.innerHTML = '<p style="padding:16px;font-size:12px;color:var(--text3);text-align:center;">No saved meetings yet.<br>Start a session and click End &amp; save.</p>';
+      list.innerHTML = query
+        ? '<div class="hist-empty"><i class="ti ti-search-off" aria-hidden="true"></i>No meetings match &ldquo;' + esc(query) + '&rdquo;.<br>Try a different word, or clear the search to see all meetings.</div>'
+        : '<div class="hist-empty"><i class="ti ti-history" aria-hidden="true"></i>No saved meetings yet.<br>Start a session and click End &amp; save.</div>';
       return;
     }
     list.innerHTML = '';
@@ -1669,7 +1738,8 @@ async function loadHistoryList() {
           <span><i class="ti ti-clock" aria-hidden="true"></i> ${duration}</span>
           <span><i class="ti ti-file-text" aria-hidden="true"></i> ${m.word_count || 0} words</span>
           <span><i class="ti ti-cards" aria-hidden="true"></i> ${m.card_count || 0} cards</span>
-        </div>`;
+        </div>
+        ${m.snippet ? '<div class="hist-snippet"><span class="hist-snippet-field">' + esc(m.snippet.field) + '</span>' + esc(m.snippet.before) + '<mark>' + esc(m.snippet.match) + '</mark>' + esc(m.snippet.after) + '</div>' : ''}`;
       el.onclick = () => loadMeetingDetail(m.id, m.title);
       list.appendChild(el);
     });
@@ -1681,8 +1751,11 @@ async function loadHistoryList() {
 async function loadMeetingDetail(id, title) {
   currentHistMeetingId = id;
   document.getElementById('histList').style.display = 'none';
+  document.getElementById('histSearchBar').style.display = 'none';
   document.getElementById('histDetail').classList.add('open');
   document.getElementById('histDetailTitle').textContent = title || 'Meeting';
+  document.getElementById('histRecap').style.display = 'none';
+  document.getElementById('histSummarizeBtn').disabled = false;
   document.getElementById('histCards').innerHTML = '<p style="font-size:12px;color:var(--text3);">Loading...</p>';
   document.getElementById('histTranscript').textContent = 'Loading...';
   showTab('cards');   // reset to the default tab for each meeting
@@ -1710,6 +1783,19 @@ async function loadMeetingDetail(id, title) {
         cardsEl.appendChild(el);
       });
     }
+
+    // recap: shown from what was saved, with no AI call
+    let recap = null;
+    try { recap = d.meeting.summary ? JSON.parse(d.meeting.summary) : null; } catch (_) { recap = null; }
+    const recapBox = document.getElementById('histRecap');
+    if (recap && recap.summary) {
+      recapBox.className = 'hist-recap';
+      recapBox.innerHTML = renderRecap(recap);
+      recapBox.style.display = '';
+    } else {
+      recapBox.style.display = 'none';
+    }
+    document.getElementById('histSummarizeLabel').textContent = recap && recap.summary ? 'Summarize again' : 'Summarize';
 
     // transcript tab
     document.getElementById('histTranscript').textContent = d.meeting.transcript || '(no transcript saved)';
@@ -1745,6 +1831,60 @@ async function loadMeetingDetail(id, title) {
   } catch(e) {
     document.getElementById('histCards').innerHTML = '<p style="color:var(--danger-text);font-size:12px;">Error loading.</p>';
   }
+}
+
+function renderRecap(recap) {
+  const list = items => items && items.length
+    ? '<ul>' + items.map(item => '<li>' + esc(item) + '</li>').join('') + '</ul>'
+    : '<p class="recap-none">None recorded in this transcript.</p>';
+  const made = recap.created_at ? new Date(recap.created_at).toLocaleString() : '';
+  return '<h4>Summary</h4><p>' + esc(recap.summary || '') + '</p>'
+    + '<h4>Decisions</h4>' + list(recap.decisions)
+    + '<h4>Open questions</h4>' + list(recap.open_questions)
+    + '<div class="recap-note">Written by AI from the saved transcript' + (made ? ' on ' + esc(made) : '') + '. Check it against the transcript before relying on it.'
+    + (recap.truncated ? ' The transcript was very long, so only its first part was used.' : '') + '</div>';
+}
+
+async function summarizeMeeting() {
+  const id = currentHistMeetingId;
+  if (!id) return;
+  const btn = document.getElementById('histSummarizeBtn');
+  const box = document.getElementById('histRecap');
+  btn.disabled = true;
+  box.style.display = '';
+  box.className = 'hist-recap busy';
+  box.textContent = 'Writing the recap from the transcript with your AI key… this can take up to a minute.';
+  try {
+    const r = await fetch('/meeting/' + id + '/summarize', { method: 'POST' });
+    const d = await r.json().catch(() => ({}));
+    if (id !== currentHistMeetingId) return;   // the user opened another meeting meanwhile
+    if (!r.ok) {
+      box.className = 'hist-recap error';
+      box.textContent = d.message || (d.error === 'trial_expired' || d.error === 'license_required'
+        ? 'Your trial or license does not currently allow AI recaps. Open Settings to upgrade or activate.'
+        : 'The recap could not be created. Try again.');
+      return;
+    }
+    box.className = 'hist-recap';
+    box.innerHTML = renderRecap(d.summary);
+    document.getElementById('histSummarizeLabel').textContent = 'Summarize again';
+  } catch (e) {
+    if (id !== currentHistMeetingId) return;
+    box.className = 'hist-recap error';
+    box.textContent = 'Meeteor did not respond, so no recap was made. Check that the app is still running, then try again.';
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function downloadTranscript() {
+  if (!currentHistMeetingId) return;
+  const link = document.createElement('a');
+  link.href = '/meeting/' + currentHistMeetingId + '/transcript.txt';
+  link.download = '';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
 }
 
 function showRecordingPart(consentId) {
@@ -2981,7 +3121,12 @@ function dismissSuggestion() {
 // Answers a question addressed directly to "Meeteor" — same RAG + live-ticker
 // context maybeAnalyze() builds, but a short conversational answer (meant to
 // be spoken) instead of a JSON insight-card array.
-async function answerDirectQuestion(question) {
+async function answerDirectQuestion(question, options = {}) {
+  // Nothing about the meeting leaves the browser before consent is recorded, not even the question.
+  if (!mayShareMeetingText()) {
+    if (options.typed) showAskNotice(ASK_CONSENT_NOTICE);
+    return;
+  }
   setPresenceState('thinking');
   const ctx = document.getElementById('ctx').value.trim();
 
@@ -3026,9 +3171,13 @@ Answer in 1-3 short sentences, conversationally — this will be read aloud, so 
     });
     const data = await resp.json();
     answer = data?.content?.[0]?.text?.trim();
-    if (!answer) dbg('Addressed question returned no answer');
+    if (!answer) {
+      dbg('Addressed question returned no answer');
+      if (options.typed) showAskNotice((typeof data?.error === 'string' && data.error) || data?.error?.message || 'The AI did not return an answer. Check your key in Settings and try again.');
+    }
   } catch(e) {
     dbg('Addressed question fetch failed: ' + e.message);
+    if (options.typed) showAskNotice('Meeteor did not respond, so the question was not answered. Try again.');
   }
   if (!answer) { setPresenceState(listening ? 'listening' : 'idle'); return; }
 
@@ -3042,6 +3191,28 @@ Answer in 1-3 short sentences, conversationally — this will be read aloud, so 
   try {
     await speakAnswer(answer);
   } catch(e) { dbg('Addressed question: speakAnswer threw: ' + e.message); setPresenceState(listening ? 'listening' : 'idle'); }
+}
+
+// Typing a question is the same as saying "<wake word>, ...": same consent gate, same context, same card.
+// The spoken reply still honours Mute voice (speakAnswer -> spokenAudio).
+const ASK_CONSENT_NOTICE = 'Typed questions go to your AI provider, so they work only after the consent announcement is recorded. Press Start listening, finish the announcement, then ask again.';
+function showAskNotice(message) {
+  const el = document.getElementById('askNotice');
+  if (!el) return;
+  el.textContent = message || '';
+  el.classList.toggle('show', !!message);
+}
+function askKeydown(e) {
+  if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); submitTypedQuestion(); }
+}
+async function submitTypedQuestion() {
+  const input = document.getElementById('askInput');
+  const question = (input.value || '').trim();
+  if (!question) return;
+  if (!mayShareMeetingText()) { showAskNotice(ASK_CONSENT_NOTICE); return; }   // the text stays in the box
+  showAskNotice('');
+  input.value = '';
+  await answerDirectQuestion(question, { typed: true });
 }
 
 // Speaks the answer via local Piper TTS (WASM, runs on-device — no cloud API,

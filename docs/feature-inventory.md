@@ -23,6 +23,7 @@ This inventory maps the source to customer help. A route used only by a screen i
 | `index.html:3293-3423, 3464-3468`; `server.js:648-708, 1750-1826` | Microsoft To Do; `/msft/*`, `/open-url` | UM: Send action items to Microsoft To Do; `microsoft-to-do` |
 | `index.html:845, 1182-1280`, `main.js`; `server.js:1447-1500` | Record A/V; `/recording/*` | UM: Record screen and audio; `record-av` |
 | `index.html:1025-1056, 1282-1367, 1382-1497`; `server.js:1433-1438, 1528-1543` | History, playback, Generate transcript; `/meetings`, `/meeting/<id>`, `/meeting/transcript` | UM: Review past meetings; `history`, `generate-transcript` |
+| `index.html` (`histSearchInput`, `summarizeMeeting`, `downloadTranscript`, `submitTypedQuestion`); `meeting-tools.js`; `server.js` (`/meetings/search`, `/meeting/<id>/summarize`, `/meeting/<id>/transcript.txt`) | Search saved meetings, recap, transcript download, typed questions | UM: Review past meetings, Type a question; `search-meetings`, `summarize-meeting`, `download-transcript`, `ask-a-question` |
 | `index.html:1499-1512`; `meeting-delete.js`; `server.js:1545-1548` | Delete meeting | UM: Delete a meeting; `delete-meeting` |
 | `trial-cleanup.js`, `orphan-sweep.js`; `server.js` (hourly timer) | Expired-trial cleanup of meetings, cached research, recordings and documents; hourly sweep of leftover research rows and recording files | Admin: Trial limits and automatic deletion, Logs and meeting data; `free-trial` |
 | `index.html:851`; `server.js:1550-1563` | Export CSV; `/export/csv` | UM: Export cards to CSV; `export-csv` |
