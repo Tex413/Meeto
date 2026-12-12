@@ -69,6 +69,8 @@ html, body {
   flex-shrink: 0;
 }
 
+/* On a narrower window the toolbar wraps onto a second row instead of pushing History, Settings and the rest off screen. */
+@media (max-width: 1700px) { .topbar { flex-wrap: wrap; height: auto; min-height: 48px; padding-top: 6px; padding-bottom: 6px; row-gap: 6px; } }
 .tb-brand { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .brand-icon {
   width: 26px; height: 26px;
@@ -664,7 +666,7 @@ html, body {
 .badge-interrupted { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; padding: 1px 7px; border-radius: 99px; color: var(--warn-text); background: var(--warn-bg); border: 1px solid var(--warn-border); }
 .badge-project { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 600; padding: 1px 7px; border-radius: 99px; color: var(--blue); background: var(--blue-bg); border: 1px solid var(--accent-border); max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hist-item-title .badge-interrupted, .hist-item-title .badge-project { margin-left: 6px; vertical-align: 1px; }
-.interrupted-banner { position: fixed; top: 58px; left: 50%; transform: translateX(-50%); z-index: 1600; width: min(560px, calc(100vw - 24px)); display: none; gap: 10px; align-items: flex-start; padding: 12px 14px; font-size: 13px; line-height: 1.5; color: var(--text); background: var(--surface2); border: 1px solid var(--warn-border); border-radius: var(--radius-lg); box-shadow: 0 8px 30px rgba(0,0,0,0.45); }
+.interrupted-banner { position: fixed; top: 110px; left: 50%; transform: translateX(-50%); z-index: 1600; width: min(560px, calc(100vw - 24px)); display: none; gap: 10px; align-items: flex-start; padding: 12px 14px; font-size: 13px; line-height: 1.5; color: var(--text); background: var(--surface2); border: 1px solid var(--warn-border); border-radius: var(--radius-lg); box-shadow: 0 8px 30px rgba(0,0,0,0.45); }
 .interrupted-banner.show { display: flex; }
 .interrupted-banner > i { color: var(--warn-text); font-size: 20px; margin-top: 1px; }
 .interrupted-banner .ib-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
