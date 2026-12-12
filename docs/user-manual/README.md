@@ -22,6 +22,9 @@ Contents:
 - [Send action items to Microsoft To Do](#send-action-items-to-microsoft-to-do)
 - [Record screen and audio (desktop app)](#record-screen-and-audio-desktop-app)
 - [Review past meetings](#review-past-meetings)
+- [Rename a meeting](#rename-a-meeting)
+- [Group meetings into projects](#group-meetings-into-projects)
+- [Interrupted meetings](#interrupted-meetings)
 - [Delete a meeting](#delete-a-meeting)
 - [Export cards to CSV](#export-cards-to-csv)
 - [Clear the live screen](#clear-the-live-screen)
@@ -313,8 +316,8 @@ Recording again in the same meeting adds a new part; earlier parts are kept, and
 
 ## Review past meetings
 
-1. Select **History** (clock icon). To find something said in any meeting, type in the search box at the top: the list shows only meetings whose title, transcript, cards or to-dos contain your words, with a snippet of the match. A search with no match says **No meetings match**. Clear the box (the **x** or **Esc**) to see every meeting again. Each meeting shows its title, start time, duration or **in progress**, word count and card count. The card count can include deleted cards.
-2. Select a meeting.
+1. Select **History** (the button with the clock icon and the word History). To find something said in any meeting, type in the search box at the top: the list shows only meetings whose title, transcript, cards or to-dos contain your words, with a snippet of the match. A search with no match says **No meetings match**. Clear the box (the **x** or **Esc**) to see every meeting again. Each meeting shows its title, its project if it has one, start time, duration (**not ended** with an **Interrupted** mark if it was cut short, see [Interrupted meetings](#interrupted-meetings)), word count and card count. The card count can include deleted cards.
+2. Select a meeting. Use **Rename** to change its title (see [Rename a meeting](#rename-a-meeting)) and the **Project** box to put it in a project (see [Group meetings into projects](#group-meetings-into-projects)).
 3. Select **Cards** to see its saved cards, pinned ones first, **Transcript** to read the saved transcript, or **To-dos** to review saved tasks. Select **Export to-dos** there to download the list.
    - Select **Summarize** for a recap with **Summary**, **Decisions** and **Open questions**, written from the transcript by your AI provider with your own key. It is saved with the meeting and shown again when you reopen it. It needs a transcript of at least 20 words and a saved key; if it fails, the message says what to fix and nothing is saved. AI can get things wrong, so check the recap against the transcript. Select **Summarize again** to replace it.
    - Select **Download transcript** to save a text file named after the meeting, with its title, date, the recap if there is one, and the full transcript.
@@ -325,7 +328,7 @@ Recording again in the same meeting adds a new part; earlier parts are kept, and
 
 ### See all your open to-dos
 
-1. Select **History**, then **Open to-dos**, the button with the checklist icon under the search box.
+1. Select **History**, then **Open to-dos**, the button with the checklist icon under the search box. To see one project only, choose it in the **Project** box first (see [Group meetings into projects](#group-meetings-into-projects)).
 2. The list shows every unfinished action item from all your saved meetings, newest meeting first. Under each item, **From** names the meeting and its date; select the name to open that meeting, then the back arrow to return.
 3. Tick the box to mark an item done. It disappears from the list and shows as done in its meeting's **To-dos** tab and in the exports.
 4. Tick **Show completed** to list finished items too, and untick one to reopen it.
@@ -337,7 +340,8 @@ Recording again in the same meeting adds a new part; earlier parts are kept, and
 2. Select **Ask** (or press Enter) and wait; it can take up to a minute. You need an AI key saved in **Settings**.
 3. The **Answer** appears with **From these meetings**: the titles and dates of the meetings it used. Select a title to open that meeting and check the answer against its transcript; the back arrow returns to the list.
 4. If no saved meeting contains your words, you see **None of your saved meetings mention that** and nothing is sent. With no key, or a rejected one, the message tells you to fix it in **Settings**. The app never makes up an answer.
-5. **What is sent:** your question and, for up to five matching meetings, the title, date and short excerpts of transcript, cards, action items and recap go to OpenAI or Anthropic, with your own key. While a live meeting is running, this works only after its consent announcement is recorded, as for typed questions; otherwise nothing is sent and the box says why. Other accounts' meetings are never used. The answer is AI-written: check it.
+5. To ask about one project only, choose it in the **Project** box above before you select **Ask**; only that project's meetings are searched and sent.
+6. **What is sent:** your question and, for up to five matching meetings, the title, date and short excerpts of transcript, cards, action items and recap go to OpenAI or Anthropic, with your own key. While a live meeting is running, this works only after its consent announcement is recorded, as for typed questions; otherwise nothing is sent and the box says why. Other accounts' meetings are never used. The answer is AI-written: check it.
 
 ### Generate a transcript from a recording (desktop app)
 
@@ -346,7 +350,41 @@ Recording again in the same meeting adds a new part; earlier parts are kept, and
 
 **This replaces the meeting's saved transcript.** If parts fail to transcribe, the result can be incomplete or empty, so copy any transcript you want to keep first. It uses the text currently in **Context** to correct names. Opening a different meeting stops it.
 
-History does not carry anything into your next meeting: there is no project memory across meetings.
+### Rename a meeting
+
+A meeting called *Meeting Dec 3, 9:30 AM* is hard to find later. To give it a clear name:
+
+1. Select **History** and open the meeting.
+2. Select **Rename** (pencil icon) at the top, next to the delete button. A box with the current title appears.
+3. Type the new title and select **Save title** (or press Enter). **Cancel** or Esc keeps the old one.
+4. A title cannot be empty and can have at most 120 characters; a red message under the box says what to change. On success the box closes and the title changes in the list at once.
+
+The new title is what you see in the list and in search results, in the file names of **Download transcript** and **Download recap (.md)**, and as the source name under an answer to **Ask your past meetings**. It is kept when you restart. Only you can rename your meetings. Nothing is sent to an AI provider.
+
+### Group meetings into projects
+
+A project is a named group of your saved meetings, for example *Pricing review*. It lets you search, ask questions and list open to-dos for that group alone.
+
+1. Select **History**. Under the search box, find the **Project** line: a box that says **All meetings**, and a **New project** button. If you have no project yet, a blue hint explains these steps.
+2. Select **New project**, type a name (up to 60 characters, different from your other projects, capitals ignored) and select **Create project**. The new project is chosen in the **Project** box straight away and shows **No meetings in this project yet**.
+3. Set **Project** back to **All meetings**, select a meeting, and in its **Project** box choose the project. The meeting now shows the project's name in the list. To move it, choose another project; to take it out, choose **No project**. **New project** next to that box makes a project and files this meeting in it.
+4. To work on one project, choose it in the **Project** box at the top of History. The line under it says what is limited. The list, the search box, **Open to-dos** and **Ask** then use only that project's meetings. **No project** shows the meetings that are in none. **All meetings** goes back to everything.
+5. With a project chosen, **Download project to-dos** saves one text file named after the project with every open to-do, grouped by meeting. **Rename project** changes its name. **Delete project** asks you to confirm; the project goes away, its meetings are kept and show **No project**.
+6. **What is sent:** creating, filing, filtering and downloading send nothing to an AI provider. When you select **Ask** with a project chosen, only that project's meetings can be searched, so only their excerpts (and your question) go to OpenAI or Anthropic. Other accounts' projects and meetings are never used.
+
+The recap file from **Download recap (.md)** shows the project name under the title.
+
+Projects only organise saved meetings. History does not carry anything into your next live meeting: there is no project memory across meetings.
+
+### Interrupted meetings
+
+If Meeteor or the browser closes or crashes while a meeting is running, the meeting never gets an end time. Meeteor saves the live text about every 15 seconds, so most of it survives.
+
+1. The next time you open Meeteor, a notice at the top says that a meeting was cut short and names it. It appears once. Select **Open in History** to go to the meeting, or **Dismiss**.
+2. In **History** the meeting has an orange **Interrupted** mark and its duration says **not ended**. Open it: a message explains that the text is what was saved at the last autosave and the end may be missing.
+3. Select **Finish this meeting**. The meeting gets an end time (the last autosave) and the message disappears. From then on it is like any ended meeting: **Summarize**, **Download transcript**, **Download recap (.md)** and **Ask** all work.
+4. A meeting that is still running in another open window of Meeteor is not shown as interrupted, and **Finish this meeting** refuses it until it has stopped saving for a few minutes.
+5. Nothing is sent to an AI provider by this feature.
 
 ## Delete a meeting
 
@@ -422,7 +460,7 @@ This build is **not** fully local. Choosing **Whisper** keeps speech-to-text on 
 | **AI transcript cleanup** (on by default) | Transcript text and up to the first 4,000 characters of Context | OpenAI or Anthropic |
 | **Extract** | Recent transcript (about 400 words) | OpenAI or Anthropic |
 | **Summarize** (History) | The meeting's saved transcript and title | OpenAI or Anthropic |
-| **Ask** next to Ask your past meetings (History) | Your question and short excerpts, title and date of up to five matching saved meetings | OpenAI or Anthropic |
+| **Ask** next to Ask your past meetings (History), whole history or one project | Your question and short excerpts, title and date of up to five matching saved meetings (only those in the chosen project, if one is chosen) | OpenAI or Anthropic |
 | Company research (Anthropic only, during a meeting) | Recent transcript to find names, then web searches about them | Anthropic |
 | **Test AI** | A short test message | OpenAI or Anthropic |
 | **Web Speech** mode | Microphone audio | The browser vendor's speech service |

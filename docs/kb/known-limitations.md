@@ -15,6 +15,7 @@ The first voice-model download can take several minutes; if it fails, read answe
 3. Verify answers and cards; they do not reliably name sources. A recap is written by AI from the transcript, so check it against the transcript. Typed questions work only after consent is recorded.
 4. Do not expect **Others only** to keep your words out of cards, or any speaker identification.
 5. Use the app for cards and action items. It does not create plans, documents, slides or code changes, and only uploaded documents serve as organisational data. No bot joins Zoom, Teams or Meet.
-6. No project memory carries over. After **End**, starting the next meeting on the same page clears the live transcript, cards and to-dos.
+6. Projects only group saved meetings so you can filter, ask and list to-dos for them. No project memory carries over into a live meeting. After **End**, starting the next meeting on the same page clears the live transcript, cards and to-dos.
 7. Review saved to-dos in History and use its separate text export. CSV contains saved cards only, excluding deleted cards. AI transcript cleanup does not change the saved transcript.
-8. **Record A/V** and **Generate transcript** need the desktop app; **Web Speech** needs Chrome. The orb is not an avatar.
+8. An interrupted meeting keeps only what was saved at the last autosave (every 15 seconds); words after that are lost. It needs **Finish this meeting** in History before it counts as ended. A meeting open in another window is not called interrupted for about three minutes after its last save.
+9. **Record A/V** and **Generate transcript** need the desktop app; **Web Speech** needs Chrome. The orb is not an avatar.

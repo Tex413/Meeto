@@ -17,4 +17,5 @@ Select **History**, type a plain question in the **Ask your past meetings** box,
 5. **None of your saved meetings mention that** means no meeting contains your words. Nothing was sent to the AI. Try other words from the meeting.
 6. A missing or rejected key shows a message that sends you to **Settings**. No answer is made up.
 7. While a live meeting is running, a question can be sent only after its consent announcement is recorded, the same rule as [typed questions](ask-a-question.md). Press **Start listening** and finish the announcement, or end the meeting, then ask again.
-8. What is sent: your question and, for up to five matching meetings, the title, date and short excerpts of the transcript, cards, action items and recap. Meetings from other accounts are never used. The answer is written by AI and can be wrong; check it.
+8. To ask about one [project](projects.md) only, choose it in the **Project** box at the top of History first. Only that project's meetings are searched and only they can be sent; with nothing matching, nothing is sent.
+9. What is sent: your question and, for up to five matching meetings, the title, date and short excerpts of the transcript, cards, action items and recap. Meetings from other accounts are never used. The answer is written by AI and can be wrong; check it.
