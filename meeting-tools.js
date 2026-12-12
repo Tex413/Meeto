@@ -113,9 +113,14 @@ function parseSummary(reply) {
 
 // ── Transcript download ─────────────────────────────────────────────────────
 
-function fileNameFor(title) {
-  const base = String(title || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
-  return (base || 'meeting') + '.txt';
+const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/i;
+
+// A file name that is safe on Windows: no reserved characters, no reserved device names, no trailing dots or spaces.
+function fileNameFor(title, extension = '.txt', suffix = '') {
+  let base = String(title || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+  base = base.replace(/[. ]+$/, '');
+  if (!base || WINDOWS_RESERVED.test(base.split('.')[0])) base = base ? '_' + base : 'meeting';
+  return base + suffix + extension;
 }
 
 function contentDisposition(fileName) {
@@ -147,7 +152,186 @@ function transcriptExport(meeting) {
   return lines.join('\r\n');
 }
 
+// ── Action items across meetings ────────────────────────────────────────────
+
+function parseTodos(todosJson) {
+  try {
+    const items = JSON.parse(todosJson || '[]');
+    if (!Array.isArray(items)) return [];
+    return items.map(item => (typeof item === 'string' ? { text: item, done: false } : item))
+      .filter(item => item && typeof item.text === 'string' && item.text.trim());
+  } catch (_) { return []; }
+}
+
+// meetings: [{ id, title, started_at, todos }] already limited to the signed-in account's live meetings.
+// Newest meeting first; within a meeting the saved order. Items carry their position so one can be ticked.
+function collectTodos(meetings, { includeDone = false } = {}) {
+  const sorted = [...meetings].sort((a, b) => String(b.started_at || '').localeCompare(String(a.started_at || '')));
+  const items = [];
+  for (const meeting of sorted) {
+    let raw = [];
+    try { raw = JSON.parse(meeting.todos || '[]'); } catch (_) { raw = []; }
+    if (!Array.isArray(raw)) raw = [];
+    raw.forEach((entry, index) => {
+      const todo = typeof entry === 'string' ? { text: entry, done: false } : entry;
+      if (!todo || typeof todo.text !== 'string' || !todo.text.trim()) return;
+      if (todo.done && !includeDone) return;
+      items.push({ meetingId: meeting.id, meetingTitle: meeting.title || 'Untitled meeting', meetingStartedAt: meeting.started_at,
+        index, id: todo.id === undefined ? null : todo.id, text: todo.text, done: !!todo.done });
+    });
+  }
+  return items;
+}
+
+// Returns the new todos JSON, or null when no such item exists. The item is found by id when it has one,
+// otherwise by position; the text must still match so a stale screen cannot tick the wrong item.
+function setTodoDone(todosJson, { id, index, text }, done) {
+  let items;
+  try { items = JSON.parse(todosJson || '[]'); } catch (_) { return null; }
+  if (!Array.isArray(items)) return null;
+  let at = -1;
+  if (id !== undefined && id !== null) at = items.findIndex(item => item && typeof item === 'object' && item.id === id);
+  else if (Number.isInteger(index)) at = index;
+  if (at < 0 || at >= items.length) return null;
+  const current = typeof items[at] === 'string' ? { text: items[at], done: false } : items[at];
+  if (!current || typeof current.text !== 'string') return null;
+  if (typeof text === 'string' && text !== current.text) return null;
+  items[at] = { ...current, done: !!done };
+  return JSON.stringify(items);
+}
+
+function icsEscape(value) {
+  return String(value).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+}
+
+function icsFold(line) {
+  const out = [];
+  let rest = line;
+  while (rest.length > 73) { out.push(rest.slice(0, 73)); rest = ' ' + rest.slice(73); }
+  out.push(rest);
+  return out.join('\r\n');
+}
+
+// Every action item of one meeting; done ones are marked COMPLETED.
+function todosIcs(meeting) {
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+  const body = parseTodos(meeting.todos).map((todo, i) => [
+    'BEGIN:VTODO', `UID:meeteor-${meeting.id}-${i}@meeteor`, 'DTSTAMP:' + stamp,
+    icsFold('SUMMARY:' + icsEscape(todo.text)),
+    todo.done ? 'STATUS:COMPLETED' : 'STATUS:NEEDS-ACTION', 'PRIORITY:5', 'END:VTODO',
+  ].join('\r\n'));
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Meeteor//Tasks//1.0//EN', 'CALSCALE:GREGORIAN', ...body, 'END:VCALENDAR', ''].join('\r\n');
+}
+
+// The same items as plain text, done ones under COMPLETED.
+function todosText(meeting) {
+  const todos = parseTodos(meeting.todos);
+  const lines = ['MEETING ACTION ITEMS', '===================', ''];
+  const open = todos.filter(todo => !todo.done), done = todos.filter(todo => todo.done);
+  if (open.length) lines.push('OPEN:', ...open.map(todo => '  [ ] ' + todo.text), '');
+  if (done.length) lines.push('COMPLETED:', ...done.map(todo => '  [x] ' + todo.text), '');
+  return lines.join('\r\n');
+}
+
+// ── Recap as Markdown ───────────────────────────────────────────────────────
+
+function mdLine(text) { return String(text || '').replace(/\s+/g, ' ').trim(); }
+
+function recapMarkdown(meeting, cards) {
+  const date = meeting.started_at ? new Date(meeting.started_at) : null;
+  const lines = ['# ' + (mdLine(meeting.title) || 'Untitled meeting'), '',
+    '**Date:** ' + (date && !isNaN(date) ? date.toISOString().replace('T', ' ').slice(0, 16) + ' UTC' : 'unknown'), ''];
+  const recap = parseStoredSummary(meeting.summary);
+  const none = '_None recorded in the transcript._';
+  lines.push('## Summary', '', recap ? mdLine(recap.summary)
+    : '_No recap has been written for this meeting yet. Open it in Meeteor, press Summarize, then download again._', '');
+  if (recap) {
+    lines.push('## Decisions', '', ...(recap.decisions && recap.decisions.length ? recap.decisions.map(item => '- ' + mdLine(item)) : [none]), '');
+    lines.push('## Open questions', '', ...(recap.open_questions && recap.open_questions.length ? recap.open_questions.map(item => '- ' + mdLine(item)) : [none]), '');
+  }
+  lines.push('## Key cards', '');
+  if (cards.length) cards.forEach(card => lines.push('- **' + mdLine(card.title || card.tag || 'Card') + '**: ' + mdLine(card.body)));
+  else lines.push('_No cards were saved for this meeting._');
+  lines.push('', '## Action items', '');
+  const todos = parseTodos(meeting.todos);
+  if (todos.length) todos.forEach(todo => lines.push((todo.done ? '- [x] ' : '- [ ] ') + mdLine(todo.text)));
+  else lines.push('_No action items were saved for this meeting._');
+  lines.push('', '---', recap
+    ? '_Recap written by AI from the saved transcript' + (recap.created_at ? ' on ' + String(recap.created_at).slice(0, 10) : '') + '. Check it against the transcript before relying on it._'
+    : '_Exported from Meeteor._', '');
+  return lines.join('\n');
+}
+
+// ── Asking about past meetings ──────────────────────────────────────────────
+
+const STOPWORDS = new Set(('a an and are as at be but by can did do does for from had has have how i if in into is it its me my of on or our '
+  + 'so than that the their them then there these they this to us was we were what when where which who why will with would you your '
+  + 'about said say tell decide decided decision meeting meetings last past ever any all').split(' '));
+const MAX_SOURCES = 5;
+const EXCERPT_CHARS = 2500;
+
+function questionTerms(question) {
+  const words = String(question || '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+  return [...new Set(words.filter(word => word.length > 2 && !STOPWORDS.has(word)))];
+}
+
+// Excerpts of one meeting around where the question's words occur, or null when none occur.
+// meeting: { title, started_at, transcript, todos, summary, cards: [{ title, body }] }
+function meetingExcerpt(meeting, terms) {
+  const recap = parseStoredSummary(meeting.summary);
+  const parts = [];
+  if (recap) parts.push('Recap: ' + recap.summary + ' Decisions: ' + (recap.decisions || []).join('; '));
+  (meeting.cards || []).forEach(card => parts.push(`Card "${card.title || ''}": ${card.body || ''}`));
+  todoTexts(meeting.todos).forEach(text => parts.push('Action item: ' + text));
+  const transcript = String(meeting.transcript || '').replace(/\s+/g, ' ');
+  const haystack = ((meeting.title || '') + ' ' + parts.join(' ') + ' ' + transcript).toLowerCase();
+  const matched = terms.filter(term => haystack.includes(term));
+  if (!matched.length) return null;
+  const windows = [];
+  const lower = transcript.toLowerCase();
+  let budget = EXCERPT_CHARS;
+  for (const term of matched) {
+    const at = lower.indexOf(term);
+    if (at === -1 || budget <= 0) continue;
+    const from = Math.max(0, at - 400), to = Math.min(transcript.length, at + 600);
+    if (windows.some(([f, t]) => from < t && to > f)) continue;
+    windows.push([from, to]);
+    budget -= to - from;
+  }
+  windows.sort((a, b) => a[0] - b[0]);
+  const spoken = windows.length
+    ? '\nTranscript: ' + windows.map(([f, t]) => (f > 0 ? '…' : '') + transcript.slice(f, t) + (t < transcript.length ? '…' : '')).join(' … ')
+    : '';
+  return { score: matched.length, text: (parts.join('\n').slice(0, 1500) + spoken).trim() };
+}
+
+// The saved meetings that mention the question's words, best first (ties: newest first).
+function pickSources(meetings, question) {
+  const terms = questionTerms(question);
+  if (!terms.length) return [];
+  return meetings.map(meeting => ({ meeting, excerpt: meetingExcerpt(meeting, terms) })).filter(entry => entry.excerpt)
+    .sort((a, b) => b.excerpt.score - a.excerpt.score || String(b.meeting.started_at || '').localeCompare(String(a.meeting.started_at || '')))
+    .slice(0, MAX_SOURCES);
+}
+
+const ASK_SYSTEM = 'You answer a question about the user\'s past meetings using ONLY the numbered meeting excerpts provided. '
+  + 'Never add facts that are not in them. Answer in 1-6 plain sentences and cite the meetings you used like [1] or [2]. '
+  + 'If the excerpts do not answer the question, say so plainly instead of guessing.';
+
+function askPrompt(question, sources) {
+  return sources.map((entry, i) => `[${i + 1}] Meeting "${entry.meeting.title || 'Untitled'}" on ${String(entry.meeting.started_at || '').slice(0, 10)}\n${entry.excerpt.text}`).join('\n\n')
+    + '\n\nQuestion: ' + question;
+}
+
+// The sources the answer cites; when it cites none, every meeting that was shown to the AI.
+function citedSources(answer, sources) {
+  const cited = new Set((String(answer).match(/\[(\d+)\]/g) || []).map(tag => Number(tag.slice(1, -1))));
+  const used = sources.filter((_, i) => cited.has(i + 1));
+  return used.length ? used : sources;
+}
+
 module.exports = {
+  collectTodos, setTodoDone, todosIcs, todosText, recapMarkdown, pickSources, ASK_SYSTEM, askPrompt, citedSources, questionTerms,
   MIN_SUMMARY_WORDS, SUMMARY_SYSTEM, searchMeetings, summaryTranscript, transcriptProblem, parseSummary,
   parseStoredSummary, fileNameFor, contentDisposition, transcriptExport,
 };
