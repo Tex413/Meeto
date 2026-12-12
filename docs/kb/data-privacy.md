@@ -10,7 +10,7 @@ applies_to: Settings, live meeting screen
 Yes, it can. This build is not fully local: with an AI key saved, cards, spoken and typed answers, extraction, recaps and transcript cleanup send meeting text to OpenAI or Anthropic, even when you use Whisper.
 
 ## Steps
-1. Know what is sent to the AI provider: recent transcript, **Context**, matching document excerpts, questions (spoken or typed) and related on-screen card titles. **Summarize** in History sends that meeting's whole saved transcript. Searching History and downloading a transcript send nothing to a provider. **AI transcript cleanup** is on by default; clearing it stops only the cleanup requests, not cards or answers.
+1. Know what is sent to the AI provider: recent transcript, **Context**, matching document excerpts, questions (spoken or typed) and related on-screen card titles. **Summarize** in History sends that meeting's whole saved transcript. **Ask your past meetings** in History sends your question and short excerpts (title, date, transcript, cards, action items, recap) of up to five matching saved meetings. Searching History, **Open to-dos** and downloading a transcript or recap send nothing to a provider. **AI transcript cleanup** is on by default; clearing it stops only the cleanup requests, not cards or answers.
 2. With Anthropic, company names heard in a meeting are also web-searched.
 3. **Web Speech** sends audio to the browser vendor's speech service. Use **Whisper** to transcribe on the app's own server instead. In the web app, that server is the hosting server, which also stores your data.
 4. **Send tasks** sends open action items to Microsoft.

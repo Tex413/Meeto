@@ -318,8 +318,26 @@ Recording again in the same meeting adds a new part; earlier parts are kept, and
 3. Select **Cards** to see its saved cards, pinned ones first, **Transcript** to read the saved transcript, or **To-dos** to review saved tasks. Select **Export to-dos** there to download the list.
    - Select **Summarize** for a recap with **Summary**, **Decisions** and **Open questions**, written from the transcript by your AI provider with your own key. It is saved with the meeting and shown again when you reopen it. It needs a transcript of at least 20 words and a saved key; if it fails, the message says what to fix and nothing is saved. AI can get things wrong, so check the recap against the transcript. Select **Summarize again** to replace it.
    - Select **Download transcript** to save a text file named after the meeting, with its title, date, the recap if there is one, and the full transcript.
+   - Select **Download recap (.md)** to save a Markdown file named like `Release review - recap.md` with the title, date, summary, decisions, open questions, key cards and action items (`- [x]` done, `- [ ]` open). If you have not used **Summarize**, the summary section says so. This button sends nothing to an AI provider.
+   - In the **To-dos** tab, tick a box to mark an item done, or untick it to reopen it; it is saved at once. **Export to-dos** (text) and **Export .ics** (Outlook) both show done items as done.
 4. If the meeting has a desktop recording, select **Recording** to play it.
 5. Use the back arrow to return to the list, or the close button to return to the live screen.
+
+### See all your open to-dos
+
+1. Select **History**, then **Open to-dos**, the button with the checklist icon under the search box.
+2. The list shows every unfinished action item from all your saved meetings, newest meeting first. Under each item, **From** names the meeting and its date; select the name to open that meeting, then the back arrow to return.
+3. Tick the box to mark an item done. It disappears from the list and shows as done in its meeting's **To-dos** tab and in the exports.
+4. Tick **Show completed** to list finished items too, and untick one to reopen it.
+5. If the list is empty it says **Nothing left to do** and explains how items get saved. Only your own meetings are shown. Nothing here is sent to an AI provider.
+
+### Ask your past meetings
+
+1. Select **History**. Under the search box, type a plain question in **Ask your past meetings**, for example `what did we decide about pricing?`.
+2. Select **Ask** (or press Enter) and wait; it can take up to a minute. You need an AI key saved in **Settings**.
+3. The **Answer** appears with **From these meetings**: the titles and dates of the meetings it used. Select a title to open that meeting and check the answer against its transcript; the back arrow returns to the list.
+4. If no saved meeting contains your words, you see **None of your saved meetings mention that** and nothing is sent. With no key, or a rejected one, the message tells you to fix it in **Settings**. The app never makes up an answer.
+5. **What is sent:** your question and, for up to five matching meetings, the title, date and short excerpts of transcript, cards, action items and recap go to OpenAI or Anthropic, with your own key. While a live meeting is running, this works only after its consent announcement is recorded, as for typed questions; otherwise nothing is sent and the box says why. Other accounts' meetings are never used. The answer is AI-written: check it.
 
 ### Generate a transcript from a recording (desktop app)
 
@@ -404,6 +422,7 @@ This build is **not** fully local. Choosing **Whisper** keeps speech-to-text on 
 | **AI transcript cleanup** (on by default) | Transcript text and up to the first 4,000 characters of Context | OpenAI or Anthropic |
 | **Extract** | Recent transcript (about 400 words) | OpenAI or Anthropic |
 | **Summarize** (History) | The meeting's saved transcript and title | OpenAI or Anthropic |
+| **Ask** next to Ask your past meetings (History) | Your question and short excerpts, title and date of up to five matching saved meetings | OpenAI or Anthropic |
 | Company research (Anthropic only, during a meeting) | Recent transcript to find names, then web searches about them | Anthropic |
 | **Test AI** | A short test message | OpenAI or Anthropic |
 | **Web Speech** mode | Microphone audio | The browser vendor's speech service |

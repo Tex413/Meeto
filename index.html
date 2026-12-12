@@ -613,8 +613,10 @@ html, body {
 }
 .history-panel.open { display: flex; }
 @media (max-width: 520px) { .history-panel { width: 100vw; } }
-.hist-tools { display: flex; gap: 8px; margin-top: 8px; align-items: center; flex-wrap: wrap; }
-.hist-tools .hist-ask { flex: 1 1 220px; min-width: 0; }
+.hist-tools { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; align-items: stretch; }
+.hist-tools > .btn { align-self: flex-start; }
+.hist-askrow { display: flex; gap: 8px; align-items: center; }
+.hist-tools .hist-ask { flex: 1 1 auto; min-width: 0; }
 .hist-tools .hist-ask input { font-size: 13px; }
 .hist-answer { padding: 10px 14px; border-bottom: 1px solid var(--border); font-size: 12px; line-height: 1.6; background: var(--accent-bg); max-height: 40vh; overflow-y: auto; flex-shrink: 0; }
 .hist-answer h4 { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent); margin: 8px 0 3px; }
@@ -1126,11 +1128,13 @@ html, body {
       </div>
       <div class="hist-tools">
         <button class="btn small" id="histOpenTodosBtn" onclick="openAllTodos()" title="See every unfinished action item from all your saved meetings and tick them off"><i class="ti ti-checklist" aria-hidden="true"></i> Open to-dos</button>
-        <div class="card-search hist-ask">
-          <i class="ti ti-message-question" aria-hidden="true"></i>
-          <input type="text" id="histAskInput" placeholder="Ask your past meetings, e.g. what did we decide about pricing?" aria-label="Ask a question about your past meetings" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();askPastMeetings();}" autocomplete="off" />
+        <div class="hist-askrow">
+          <div class="card-search hist-ask">
+            <i class="ti ti-message-question" aria-hidden="true"></i>
+            <input type="text" id="histAskInput" placeholder="Ask your past meetings: what did we decide about pricing?" aria-label="Ask a question about your past meetings" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();askPastMeetings();}" autocomplete="off" />
+          </div>
+          <button class="btn small primary" id="histAskBtn" onclick="askPastMeetings()" title="Answer from your saved meetings using your own AI key. The question and short excerpts of matching meetings are sent to your AI provider."><i class="ti ti-send" aria-hidden="true"></i> Ask</button>
         </div>
-        <button class="btn small primary" id="histAskBtn" onclick="askPastMeetings()" title="Answer from your saved meetings using your own AI key. The question and short excerpts of matching meetings are sent to your AI provider."><i class="ti ti-send" aria-hidden="true"></i> Ask your meetings</button>
       </div>
     </div>
     <div class="hist-answer" id="histAnswer" style="display:none;" aria-live="polite"></div>

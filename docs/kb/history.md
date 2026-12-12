@@ -12,7 +12,7 @@ Open **History**. Search all meetings from the box at the top, or choose a meeti
 ## Steps
 1. Select **History** (clock icon).
 2. To find something said in any meeting, type a word or phrase in the search box at the top (see [search](search-meetings.md)). Select a meeting. The list shows start time, duration or **in progress**, words and cards; the card count can include deleted cards.
-3. Select **Cards**, **Transcript** or **To-dos**. Use **Export to-dos** to download the saved task list. Select **Summarize** for a [recap](summarize-meeting.md) and **Download transcript** for a [text file](download-transcript.md).
+3. Select **Cards**, **Transcript** or **To-dos**. Tick items done, and use **Export to-dos** or **Export .ics** to download the saved task list. See every unfinished item from all meetings with [Open to-dos](open-todos.md), and ask a question across meetings with [Ask your past meetings](ask-past-meetings.md). **Download recap (.md)** saves a [Markdown recap](download-recap.md). Select **Summarize** for a [recap](summarize-meeting.md) and **Download transcript** for a [text file](download-transcript.md).
 4. If a **Recording** tab is shown in the desktop app, open it to play the recording. If the meeting has several parts, choose one there.
 5. Use the back arrow for the list, or the close button for the live screen.
 6. History keeps saved meeting items for review. Nothing from a past meeting carries into the next one.
