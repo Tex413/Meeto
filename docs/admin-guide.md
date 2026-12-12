@@ -141,6 +141,8 @@ Web accounts get 20 minutes of Whisper-transcribed audio and 2 document uploads.
 
 The server writes `DATA_DIR/meetintel.log` and standard output. It does not write transcript text there. Earlier builds did, so at each start the server replaces transcript text in that file with `[redacted]`. If it cannot, it logs a warning and starts anyway; fix the file's permissions and restart, or delete the file. This does not reach copies elsewhere, such as container logs, captured console output or backups. Delete any that cover builds that logged transcripts; recreating the Compose container discards its container log. The log can still contain account email addresses and, without SMTP, password-reset links.
 
+**Interrupted meetings.** A meeting that is never ended (the app or browser closed or crashed) keeps the text from its last autosave, made every 15 seconds. History shows it as **Interrupted** once it has gone 180 seconds without a save, and the customer ends it with **Finish this meeting**. `MEETEOR_LIVE_WINDOW_SECONDS` in the process environment changes those 180 seconds; it is meant for testing.
+
 **Deleting a meeting** removes its record, its saved recap, cards, cached research, consent records and recording files. If the recording file cannot be deleted, the app reports an error and keeps the meeting. Backups, logs and downloaded exports are not changed.
 
 ## Use the admin console
