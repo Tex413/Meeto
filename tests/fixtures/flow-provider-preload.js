@@ -35,7 +35,10 @@ https.request = (options, onResponse) => {
       } else {
         const body = JSON.parse(payload);
         const system = body.system || body.messages?.find(m => m.role === 'system')?.content || '';
-        const text = system.includes('honest recap')
+        const asked = system.includes('past meetings') ? body.messages[body.messages.length - 1].content : '';
+        const text = asked
+          ? 'Per the saved meetings: ' + (asked.match(/\[1\] Meeting "([^"]*)"/) || [])[1] + ' covers it [1].'
+          : system.includes('honest recap')
           ? (garbage ? 'Here is your recap, but not as JSON.' : JSON.stringify({
             summary: 'The team reviewed the release plan and assigned follow-ups.',
             decisions: ['Alex will send the release notes by Friday.'],

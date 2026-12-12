@@ -612,6 +612,31 @@ html, body {
   box-shadow: -8px 0 48px rgba(0,0,0,0.5);
 }
 .history-panel.open { display: flex; }
+@media (max-width: 520px) { .history-panel { width: 100vw; } }
+.hist-tools { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; align-items: stretch; }
+.hist-tools > .btn { align-self: flex-start; }
+.hist-askrow { display: flex; gap: 8px; align-items: center; }
+.hist-tools .hist-ask { flex: 1 1 auto; min-width: 0; }
+.hist-tools .hist-ask input { font-size: 13px; }
+.hist-answer { padding: 10px 14px; border-bottom: 1px solid var(--border); font-size: 12px; line-height: 1.6; background: var(--accent-bg); max-height: 40vh; overflow-y: auto; flex-shrink: 0; }
+.hist-answer h4 { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent); margin: 8px 0 3px; }
+.hist-answer h4:first-child { margin-top: 0; }
+.hist-answer p { margin: 0; color: var(--text); }
+.hist-answer.busy { color: var(--text3); }
+.hist-answer.notice { background: var(--warn-bg); color: var(--warn-text); }
+.hist-answer.error { background: var(--danger-bg); color: var(--danger-text); }
+.hist-answer ul { margin: 0; padding: 0; list-style: none; }
+.hist-answer .src-link, .todo-from .src-link { background: none; border: none; color: var(--blue); cursor: pointer; font: inherit; padding: 2px 0; text-align: left; text-decoration: underline; }
+.hist-answer .src-date { color: var(--text3); margin-left: 6px; }
+.hist-answer .answer-note { font-size: 10px; color: var(--text3); margin-top: 8px; }
+.todo-view-hdr { display: flex; align-items: center; gap: 10px; padding: 4px 4px 8px; font-size: 12px; color: var(--text2); flex-wrap: wrap; }
+.todo-view-hdr h3 { font-size: 13px; color: var(--text); flex: 1 1 auto; }
+.todo-view-hdr label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+.todo-row { display: flex; gap: 10px; align-items: flex-start; padding: 9px 10px; border: 1px solid var(--border); background: var(--surface2); border-radius: var(--radius); margin-bottom: 6px; }
+.todo-row input[type=checkbox] { margin-top: 3px; width: 15px; height: 15px; accent-color: var(--green); cursor: pointer; flex-shrink: 0; }
+.todo-row.done .todo-text { text-decoration: line-through; color: var(--text3); }
+.todo-text { font-size: 13px; color: var(--text); overflow-wrap: anywhere; }
+.todo-from { font-size: 11px; color: var(--text3); margin-top: 3px; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
 .hist-hdr {
   display: flex; align-items: center; padding: 13px 16px;
   border-bottom: 1px solid var(--border); gap: 10px;
@@ -626,7 +651,7 @@ html, body {
 .hist-snippet-field { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); margin-right: 5px; }
 .hist-empty { padding: 28px 16px; text-align: center; color: var(--text3); font-size: 12px; line-height: 1.6; }
 .hist-empty i { display: block; font-size: 30px; margin-bottom: 8px; color: var(--text3); opacity: 0.7; }
-.hist-actions { display: flex; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+.hist-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
 .hist-recap { padding: 10px 14px; border-bottom: 1px solid var(--border); max-height: 38vh; overflow-y: auto; font-size: 12px; line-height: 1.6; background: var(--accent-bg); flex-shrink: 0; }
 .hist-recap h4 { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent); margin: 8px 0 3px; }
 .hist-recap h4:first-child { margin-top: 0; }
@@ -1101,7 +1126,19 @@ html, body {
         <input type="text" id="histSearchInput" placeholder="Search all meetings: titles, transcripts, cards, to-dos" aria-label="Search all saved meetings" oninput="histSearchInput()" onkeydown="if(event.key==='Escape')clearHistSearch()" autocomplete="off" />
         <button class="card-search-clear" id="histSearchClear" onclick="clearHistSearch()" style="display:none;" title="Clear search and show all meetings" aria-label="Clear search"><i class="ti ti-x" aria-hidden="true"></i></button>
       </div>
+      <div class="hist-tools">
+        <button class="btn small" id="histOpenTodosBtn" onclick="openAllTodos()" title="See every unfinished action item from all your saved meetings and tick them off"><i class="ti ti-checklist" aria-hidden="true"></i> Open to-dos</button>
+        <div class="hist-askrow">
+          <div class="card-search hist-ask">
+            <i class="ti ti-message-question" aria-hidden="true"></i>
+            <input type="text" id="histAskInput" placeholder="Ask your past meetings: what did we decide about pricing?" aria-label="Ask a question about your past meetings" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();askPastMeetings();}" autocomplete="off" />
+          </div>
+          <button class="btn small primary" id="histAskBtn" onclick="askPastMeetings()" title="Answer from your saved meetings using your own AI key. The question and short excerpts of matching meetings are sent to your AI provider."><i class="ti ti-send" aria-hidden="true"></i> Ask</button>
+        </div>
+      </div>
     </div>
+    <div class="hist-answer" id="histAnswer" style="display:none;" aria-live="polite"></div>
+    <div id="histTodoView" class="hist-list" style="display:none;"></div>
     <div id="histList" class="hist-list"></div>
     <div id="histDetail" class="hist-detail">
       <div class="hist-detail-hdr">
@@ -1112,6 +1149,7 @@ html, body {
       <div class="hist-actions">
         <button class="btn small primary" id="histSummarizeBtn" onclick="summarizeMeeting()" title="Write a recap with decisions and open questions, using your own AI key"><i class="ti ti-sparkles" aria-hidden="true"></i> <span id="histSummarizeLabel">Summarize</span></button>
         <button class="btn small" id="histDownloadBtn" onclick="downloadTranscript()" title="Download the full transcript (and recap, if any) as a text file"><i class="ti ti-download" aria-hidden="true"></i> Download transcript</button>
+        <button class="btn small" id="histRecapDownloadBtn" onclick="downloadRecap()" title="Download a Markdown file with the title, date, recap, key cards and action items"><i class="ti ti-file-description" aria-hidden="true"></i> Download recap (.md)</button>
       </div>
       <div class="hist-recap" id="histRecap" style="display:none;" aria-live="polite"></div>
       <div class="hist-tabs">
@@ -1673,6 +1711,7 @@ async function saveCardsToDb(cards, transcriptSnapshot) {
 
 // ── history panel ─────────────────────────────────────────────
 async function openHistory() {
+  closeTodoView();
   document.getElementById('historyPanel').classList.add('open');
   document.getElementById('histDetail').classList.remove('open');
   document.getElementById('histList').style.display = '';
@@ -1685,6 +1724,15 @@ function closeHistory() {
 }
 
 function backToList() {
+  if (_todoViewOpen) {   // came here from the Open to-dos view or an answer's source link: return to that view
+    document.getElementById('histDetail').classList.remove('open');
+    document.getElementById('histSearchBar').style.display = 'none';
+    document.getElementById('histTodoView').style.display = '';
+    document.getElementById('histList').style.display = 'none';
+    loadAllTodos();   // show ticks made while the meeting was open
+    return;
+  }
+  if (_answerHeld) { document.getElementById('histAnswer').style.display = ''; _answerHeld = false; }
   const vid = document.getElementById('histVideo');
   if (vid) { vid.pause(); vid.removeAttribute('src'); vid.load(); }   // stop playback + release the stream
   document.getElementById('histDetail').classList.remove('open');
@@ -1802,8 +1850,10 @@ async function loadMeetingDetail(id, title) {
     try { historyTodos = JSON.parse(d.meeting.todos || '[]'); } catch (_) { historyTodos = []; }
     if (!Array.isArray(historyTodos)) historyTodos = [];
     document.getElementById('histTodos').innerHTML = historyTodos.length
-      ? '<button class="btn small" onclick="exportHistoryTodos()">Export to-dos</button>'
-        + historyTodos.map(t => '<p>' + (t.done ? '☑ ' : '☐ ') + esc(t.text) + '</p>').join('')
+      ? '<div class="hist-actions" style="padding:0 0 8px;border:none;"><button class="btn small" onclick="exportHistoryTodos()" title="Download the to-dos as a text file, done items under COMPLETED"><i class="ti ti-file-text" aria-hidden="true"></i> Export to-dos</button>'
+        + '<button class="btn small" onclick="downloadMeetingTodosIcs()" title="Download the to-dos as an .ics file for Outlook, done items marked completed"><i class="ti ti-calendar-down" aria-hidden="true"></i> Export .ics</button></div>'
+        + historyTodos.map((t, i) => '<label class="todo-row' + (t.done ? ' done' : '') + '"><input type="checkbox"' + (t.done ? ' checked' : '')
+          + ' aria-label="Mark done: ' + esc(t.text) + '" onchange="tickHistoryTodo(' + i + ', this.checked)"><span class="todo-text">' + esc(t.text) + '</span></label>').join('')
       : '<p>No action items saved. Use Extract from transcript during a meeting, or type a to-do.</p>';
 
     // recording tab — only shown when an A/V recording exists for this meeting
@@ -1885,6 +1935,149 @@ function downloadTranscript() {
   document.body.appendChild(link);
   link.click();
   link.remove();
+}
+
+function downloadRecap() {
+  if (!currentHistMeetingId) return;
+  const link = document.createElement('a');
+  link.href = '/meeting/' + currentHistMeetingId + '/recap.md';
+  link.download = '';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+
+// ── Open to-dos across all saved meetings ─────────────────────
+let _todoViewOpen = false;
+let _todoShowDone = false;
+let _answerHeld = false;
+
+function closeTodoView() {
+  _todoViewOpen = false;
+  document.getElementById('histTodoView').style.display = 'none';
+  document.getElementById('histList').style.display = '';
+  document.getElementById('histSearchBar').style.display = '';
+}
+
+async function openAllTodos() {
+  _todoViewOpen = true;
+  document.getElementById('histList').style.display = 'none';
+  document.getElementById('histAnswer').style.display = 'none';
+  document.getElementById('histSearchBar').style.display = 'none';
+  document.getElementById('histTodoView').style.display = '';
+  await loadAllTodos();
+}
+
+async function loadAllTodos() {
+  const view = document.getElementById('histTodoView');
+  view.innerHTML = '<p style="padding:12px;font-size:12px;color:var(--text3);">Loading your to-dos...</p>';
+  try {
+    const r = await fetch('/todos/open' + (_todoShowDone ? '?done=1' : ''));
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.message || 'failed');
+    renderAllTodos(d.items || []);
+  } catch (e) {
+    view.innerHTML = '<div class="hist-empty"><i class="ti ti-alert-triangle" aria-hidden="true"></i>The to-dos could not be loaded. Check that Meeteor is still running, then press Open to-dos again.<br><button class="btn small" onclick="closeTodoView()">Back to meetings</button></div>';
+  }
+}
+
+function renderAllTodos(items) {
+  const view = document.getElementById('histTodoView');
+  const head = '<div class="todo-view-hdr"><button class="btn small" onclick="closeTodoView()" title="Back to all meetings" aria-label="Back to all meetings"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>'
+    + '<h3><i class="ti ti-checklist" aria-hidden="true"></i> Open to-dos</h3>'
+    + '<label title="Also list items already ticked, so you can reopen them"><input type="checkbox" id="todoShowDone"' + (_todoShowDone ? ' checked' : '') + ' onchange="toggleShowDoneTodos(this.checked)"> Show completed</label></div>';
+  if (!items.length) {
+    view.innerHTML = head + '<div class="hist-empty"><i class="ti ti-circle-check" aria-hidden="true"></i>'
+      + (_todoShowDone ? 'None of your saved meetings has any action items yet.' : 'Nothing left to do. Every action item in your saved meetings is done, or none were saved.')
+      + '<br>Action items are saved with a meeting when you extract or type them in the live to-do list.</div>';
+    view._items = [];
+    return;
+  }
+  view.innerHTML = head + items.map((t, i) => {
+    const when = t.meetingStartedAt ? new Date(t.meetingStartedAt).toLocaleDateString() : '';
+    return '<div class="todo-row' + (t.done ? ' done' : '') + '"><input type="checkbox" id="todoBox' + i + '"' + (t.done ? ' checked' : '')
+      + ' aria-label="Mark done: ' + esc(t.text) + '" onchange="tickTodo(' + i + ', this.checked)">'
+      + '<div><div class="todo-text">' + esc(t.text) + '</div><div class="todo-from"><i class="ti ti-calendar" aria-hidden="true"></i> From '
+      + '<button class="src-link" onclick="openMeetingFromTodos(' + i + ')" title="Open this meeting">' + esc(t.meetingTitle) + '</button>' + (when ? '<span>' + esc(when) + '</span>' : '') + '</div></div></div>';
+  }).join('');
+  view._items = items;
+}
+
+function toggleShowDoneTodos(on) { _todoShowDone = !!on; loadAllTodos(); }
+
+async function tickTodo(i, done) {
+  const t = document.getElementById('histTodoView')._items && document.getElementById('histTodoView')._items[i];
+  if (!t) return;
+  const box = document.getElementById('todoBox' + i);
+  try {
+    const r = await fetch('/todos/update', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ meetingId: t.meetingId, id: t.id, index: t.index, text: t.text, done }) });
+    if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.message || 'failed'); }
+    await loadAllTodos();
+  } catch (e) {
+    if (box) box.checked = !done;
+    alert('That change was not saved: ' + (e.message && e.message !== 'failed' ? e.message : 'Meeteor did not respond. Try again.'));
+  }
+}
+
+function openMeetingFromTodos(i) {
+  const t = document.getElementById('histTodoView')._items[i];
+  if (t) openMeetingById(t.meetingId, t.meetingTitle);
+}
+
+function openMeetingById(id, title) {
+  const answer = document.getElementById('histAnswer');
+  if (answer.style.display !== 'none') { _answerHeld = true; answer.style.display = 'none'; }
+  document.getElementById('histTodoView').style.display = 'none';
+  loadMeetingDetail(id, title);
+}
+
+// ── Ask a question about past meetings ────────────────────────
+// The question and short excerpts of matching saved meetings go to the user's AI provider, so while a live
+// meeting is running this follows the same consent rule as the live questions.
+const ASK_PAST_CONSENT_NOTICE = 'A meeting is in progress and its consent announcement is not recorded yet, so nothing can be sent to your AI provider. Press Start listening and finish the announcement, or end the meeting, then ask again.';
+
+async function askPastMeetings() {
+  const input = document.getElementById('histAskInput');
+  const question = (input.value || '').trim();
+  const box = document.getElementById('histAnswer');
+  if (!question) return;
+  box.style.display = '';
+  if (currentMeetingId && !mayShareMeetingText()) {
+    box.className = 'hist-answer notice';
+    box.textContent = ASK_PAST_CONSENT_NOTICE;
+    return;
+  }
+  const btn = document.getElementById('histAskBtn');
+  btn.disabled = true;
+  box.className = 'hist-answer busy';
+  box.textContent = 'Looking through your saved meetings and asking your AI… this can take up to a minute.';
+  try {
+    const r = await fetch('/meetings/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      box.className = 'hist-answer error';
+      box.textContent = d.message || (d.error === 'trial_expired' || d.error === 'license_required'
+        ? 'Your trial or license does not currently allow AI answers. Open Settings to upgrade or activate.'
+        : 'The question could not be answered. Try again.');
+      return;
+    }
+    if (!d.answer) {
+      box.className = 'hist-answer notice';
+      box.textContent = d.message || 'No saved meeting matches that question.';
+      return;
+    }
+    box.className = 'hist-answer';
+    box.innerHTML = '<h4>Answer</h4><p>' + esc(d.answer) + '</p><h4>From these meetings</h4><ul>'
+      + d.sources.map(s => '<li><button class="src-link" onclick="openMeetingById(' + Number(s.id) + ', this.textContent)">' + esc(s.title) + '</button>'
+        + '<span class="src-date">' + esc(s.started_at ? new Date(s.started_at).toLocaleDateString() : '') + '</span></li>').join('')
+      + '</ul><div class="answer-note">Written by AI from short excerpts of those meetings. Open a meeting to check the answer against its transcript.</div>';
+  } catch (e) {
+    box.className = 'hist-answer error';
+    box.textContent = 'Meeteor did not respond, so the question was not answered. Check that the app is still running, then try again.';
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 function showRecordingPart(consentId) {
@@ -2027,6 +2220,32 @@ async function saveTodosToDb() {
 
 function exportHistoryTodos() { exportTodos(historyTodos); }
 
+function downloadMeetingTodosIcs() {
+  if (!currentHistMeetingId) return;
+  const link = document.createElement('a');
+  link.href = '/meeting/' + currentHistMeetingId + '/todos.ics';
+  link.download = '';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+
+async function tickHistoryTodo(i, done) {
+  const t = historyTodos[i];
+  if (!t) return;
+  try {
+    const r = await fetch('/todos/update', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ meetingId: currentHistMeetingId, id: t.id === undefined ? null : t.id, index: i, text: t.text, done }) });
+    if (!r.ok) throw new Error('failed');
+    t.done = done;
+    const row = document.getElementById('histTodos').querySelectorAll('.todo-row')[i];
+    if (row) row.classList.toggle('done', done);
+  } catch (e) {
+    alert('That change was not saved: Meeteor did not respond. Try again.');
+    await loadMeetingDetail(currentHistMeetingId, document.getElementById('histDetailTitle').textContent);
+  }
+}
+
 function exportTodos(items = todos) {
   if (!items.length) return;
   const lines = ['MEETING ACTION ITEMS', '===================', ''];
@@ -2034,12 +2253,12 @@ function exportTodos(items = todos) {
   const done = items.filter(t => t.done);
   if (open.length) {
     lines.push('OPEN:');
-    open.forEach(t => lines.push('  [ ] ' + t.text + ' (' + t.time + ')'));
+    open.forEach(t => lines.push('  [ ] ' + t.text + (t.time ? ' (' + t.time + ')' : '')));
     lines.push('');
   }
   if (done.length) {
     lines.push('COMPLETED:');
-    done.forEach(t => lines.push('  [x] ' + t.text + ' (' + t.time + ')'));
+    done.forEach(t => lines.push('  [x] ' + t.text + (t.time ? ' (' + t.time + ')' : '')));
   }
   const blob = new Blob([lines.join('\n')], {type:'text/plain'});
   const a = document.createElement('a');

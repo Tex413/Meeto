@@ -1607,6 +1607,18 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, { ok: true });
   }
 
+  // Every saved meeting of this account (never another's), with its non-deleted cards.
+  function accountMeetings(ownerId) {
+    const m = db.exec(`SELECT id, title, started_at, ended_at, word_count, transcript, todos, summary FROM meetings WHERE user_id=${Number(ownerId)} ORDER BY started_at DESC`);
+    const c = db.exec(`SELECT meeting_id, title, body FROM cards WHERE COALESCE(deleted,0)=0 AND meeting_id IN (SELECT id FROM meetings WHERE user_id=${Number(ownerId)})`);
+    const cardsByMeeting = {};
+    if (c.length) c[0].values.forEach(r => { (cardsByMeeting[r[0]] = cardsByMeeting[r[0]] || []).push({ title: r[1], body: r[2] }); });
+    return m.length ? m[0].values.map(r => ({
+      id: r[0], title: r[1], started_at: r[2], ended_at: r[3], word_count: r[4], transcript: r[5], todos: r[6], summary: r[7],
+      cards: cardsByMeeting[r[0]] || [],
+    })) : [];
+  }
+
   // ── search, recap and download for saved meetings ─────────────
   if (req.method === 'GET' && url === '/meetings/search') {
     const q = (new URLSearchParams(req.url.split('?')[1] || '').get('q') || '').trim();
@@ -1622,11 +1634,71 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, { query: q, results: meetingTools.searchMeetings(meetings, q) });
   }
 
-  const meetingAction = req.url.split('?')[0].match(/^\/meeting\/(\d+)\/(summarize|transcript\.txt)$/);
+  // ── action items across all of the account's saved meetings ───
+  if (req.method === 'GET' && url === '/todos/open') {
+    const includeDone = new URLSearchParams(req.url.split('?')[1] || '').get('done') === '1';
+    const items = meetingTools.collectTodos(accountMeetings(userId), { includeDone });
+    return json(res, 200, { items });
+  }
+
+  if (req.method === 'POST' && url === '/todos/update') {
+    let body;
+    try { body = JSON.parse(await readBody(req)); } catch (_) { body = null; }
+    const meetingId = Number(body && body.meetingId);
+    if (!body || !Number.isInteger(meetingId) || typeof body.done !== 'boolean') {
+      return json(res, 400, { error: 'bad_request', message: 'Say which to-do to change and whether it is done.' });
+    }
+    const meeting = dbGet('SELECT todos FROM meetings WHERE id=? AND user_id=?', [meetingId, userId]);
+    const updated = meeting && meetingTools.setTodoDone(meeting.todos, { id: body.id, index: body.index, text: body.text }, body.done);
+    if (!updated) return json(res, 404, { error: 'todo_not_found', message: 'That to-do is no longer in the meeting. Reload the list and try again.' });
+    db.run('UPDATE meetings SET todos=? WHERE id=? AND user_id=?', [updated, meetingId, userId]);
+    saveDb();
+    return json(res, 200, { ok: true, done: body.done });
+  }
+
+  // ── a plain question answered from the account's saved meetings ───
+  if (req.method === 'POST' && url === '/meetings/ask') {
+    if (DESKTOP_MODE && !isLicensed()) return json(res, 402, { error: 'license_required' });
+    let body;
+    try { body = JSON.parse(await readBody(req)); } catch (_) { body = null; }
+    const question = String(body && body.question || '').trim().slice(0, 500);
+    if (!question) return json(res, 400, { error: 'question_required', message: 'Type a question about your past meetings first.' });
+    const sources = meetingTools.pickSources(accountMeetings(userId), question);
+    if (!sources.length) {
+      return json(res, 200, { answer: null, sources: [], message: 'None of your saved meetings mention that, so there is nothing to answer from. Try other words from the meeting, or check the meeting was saved with a transcript.' });
+    }
+    const answer = await completeWithUserKey(userId, {
+      system: meetingTools.ASK_SYSTEM, max_tokens: 700,
+      messages: [{ role: 'user', content: meetingTools.askPrompt(question, sources) }],
+    });
+    if (!answer.ok) return json(res, answer.status, { error: answer.error, message: answer.message });
+    const used = meetingTools.citedSources(answer.text, sources);
+    return json(res, 200, {
+      answer: answer.text.trim(),
+      sources: used.map(entry => ({ id: entry.meeting.id, title: entry.meeting.title || 'Untitled meeting', started_at: entry.meeting.started_at })),
+    });
+  }
+
+  const meetingAction = req.url.split('?')[0].match(/^\/meeting\/(\d+)\/(summarize|transcript\.txt|recap\.md|todos\.ics|todos\.txt)$/);
   if (meetingAction) {
     const meetingId = parseInt(meetingAction[1]);
-    const meeting = dbGet('SELECT id, title, started_at, transcript, summary FROM meetings WHERE id=? AND user_id=?', [meetingId, userId]);
+    const meeting = dbGet('SELECT id, title, started_at, transcript, summary, todos FROM meetings WHERE id=? AND user_id=?', [meetingId, userId]);
     if (!meeting) return json(res, 404, { error: 'Not found' });
+
+    if (req.method === 'GET' && meetingAction[2] === 'recap.md') {
+      const c = db.exec('SELECT title, body, tag FROM cards WHERE meeting_id=? AND COALESCE(deleted,0)=0 ORDER BY COALESCE(pinned,0) DESC, captured_at ASC', [meetingId]);
+      const cards = c.length ? c[0].values.map(r => ({ title: r[0], body: r[1], tag: r[2] })) : [];
+      res.writeHead(200, { 'Content-Type': 'text/markdown; charset=utf-8', 'Content-Disposition': meetingTools.contentDisposition(meetingTools.fileNameFor(meeting.title, '.md', ' - recap')) });
+      return res.end(meetingTools.recapMarkdown(meeting, cards));
+    }
+    if (req.method === 'GET' && meetingAction[2] === 'todos.ics') {
+      res.writeHead(200, { 'Content-Type': 'text/calendar; charset=utf-8', 'Content-Disposition': meetingTools.contentDisposition(meetingTools.fileNameFor(meeting.title, '.ics', ' - to-dos')) });
+      return res.end(meetingTools.todosIcs(meeting));
+    }
+    if (req.method === 'GET' && meetingAction[2] === 'todos.txt') {
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Content-Disposition': meetingTools.contentDisposition(meetingTools.fileNameFor(meeting.title, '.txt', ' - to-dos')) });
+      return res.end(meetingTools.todosText(meeting));
+    }
 
     if (req.method === 'GET' && meetingAction[2] === 'transcript.txt') {
       const fileName = meetingTools.fileNameFor(meeting.title);
