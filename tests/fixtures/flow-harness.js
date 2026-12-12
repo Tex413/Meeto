@@ -7,7 +7,7 @@ const { spawn } = require('node:child_process');
 const vm = require('node:vm');
 const ROOT = path.resolve(__dirname, '../..');
 
-async function server(t) {
+async function server(t, extraEnv = {}) {
   const runtime = path.join(ROOT, 'data', 'flow-tests');
   fs.mkdirSync(runtime, { recursive: true });
   const dataDir = fs.mkdtempSync(path.join(runtime, 'run-'));
@@ -18,19 +18,27 @@ async function server(t) {
   });
   const env = { ...process.env };
   for (const key of ['NODE_OPTIONS', 'PUBLIC_URL', 'APP_URL', 'DESKTOP_MODE', 'DESKTOP_DEV', 'MEETEOR_ADMIN_EMAIL', 'MEETEOR_LICENSE_SIGNING_PEM', 'LOCAL_CONTROL_TOKEN', 'LOCAL_CONTROL_ALLOW_TOKENLESS']) delete env[key];
-  Object.assign(env, { PORT: String(port), DATA_DIR: dataDir });
-  const child = spawn(process.execPath, ['--require', path.join(__dirname, 'flow-provider-preload.js'), path.join(ROOT, 'server.js')], { env, windowsHide: true });
+  Object.assign(env, { PORT: String(port), DATA_DIR: dataDir, FLOW_PROVIDER_LOG: path.join(dataDir, 'provider-requests.log'), MEETEOR_LIVE_WINDOW_SECONDS: '3' }, extraEnv);
   let output = '';
-  const exit = new Promise(resolve => child.once('exit', resolve));
+  let child = null;
+  let exit = null;
+  async function launch() {
+    child = spawn(process.execPath, ['--require', path.join(__dirname, 'flow-provider-preload.js'), path.join(ROOT, 'server.js')], { env, windowsHide: true });
+    const mine = child;
+    exit = new Promise(resolve => mine.once('exit', resolve));
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('Server startup timed out: ' + output)), 20000);
+      const read = chunk => { output += chunk; if (output.includes('running at http://')) { clearTimeout(timer); resolve(); } };
+      mine.stdout.on('data', read);
+      mine.stderr.on('data', read);
+      mine.once('error', reject);
+      mine.once('close', code => { clearTimeout(timer); reject(new Error('Server exited ' + code + ': ' + output)); });
+    });
+  }
+  // Stop and start the server again on the same data directory and port.
+  async function restart() { child.kill(); await exit; output = ''; await launch(); }
   t.after(async () => { child.kill(); await exit; fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
-  await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('Server startup timed out: ' + output)), 20000);
-    const read = chunk => { output += chunk; if (output.includes('running at http://')) { clearTimeout(timer); resolve(); } };
-    child.stdout.on('data', read);
-    child.stderr.on('data', read);
-    child.once('error', reject);
-    child.once('close', code => { clearTimeout(timer); reject(new Error('Server exited ' + code + ': ' + output)); });
-  });
+  await launch();
   async function request(method, url, body, cookie) {
     const response = await fetch(`http://127.0.0.1:${port}${url}`, {
       method, redirect: 'manual', signal: AbortSignal.timeout(10000),
@@ -47,7 +55,8 @@ async function server(t) {
     assert.equal(response.status, 200, JSON.stringify(response.body));
     return response.headers.get('set-cookie').split(';')[0];
   }
-  return { request, register, dataDir, output: () => output,
+  const sentToProvider = () => { try { return fs.readFileSync(path.join(dataDir, 'provider-requests.log'), 'utf8').split('\n').filter(Boolean); } catch (_) { return []; } };
+  return { request, register, restart, dataDir, sentToProvider, output: () => output,
     fetch: cookie => (url, options = {}) => fetch(`http://127.0.0.1:${port}${url}`, {
       ...options, signal: AbortSignal.timeout(10000), headers: { ...options.headers, cookie },
     }),
@@ -56,6 +65,7 @@ async function server(t) {
 
 // Execute the actual shipped functions with a tiny deterministic DOM. Native
 // capture/voice synthesis are verified separately; this checks their orchestration.
+const PROJECT_HELPERS = ['projectScopeValue', 'projectScopeName', 'loadProjects', 'renderProjectControls', 'setMeetingProjectSelect'];
 function browserFunctions(names, globals = {}) {
   const source = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const elements = new Map();
@@ -80,9 +90,10 @@ function browserFunctions(names, globals = {}) {
   const blobs = [];
   const logs = [];
   const context = vm.createContext({ console, Blob, Date, setTimeout, clearTimeout, setInterval, clearInterval,
-    document, URL: { createObjectURL(blob) { blobs.push(blob); return 'blob:test'; }, revokeObjectURL() {} },
+    document, _projects: [], _projectFilter: '', _unfiledCount: 0, URL: { createObjectURL(blob) { blobs.push(blob); return 'blob:test'; }, revokeObjectURL() {} },
     alert: message => logs.push(message), dbg: message => logs.push(message), openSettings() {}, ...globals });
-  for (const name of names) {
+  // The History screen's project helpers are loaded alongside whatever else a test asks for.
+  for (const name of [...names, ...PROJECT_HELPERS.filter(n => !names.includes(n))]) {
     const start = source.search(new RegExp('^(?:async )?function ' + name + '\\(', 'm'));
     assert.notEqual(start, -1, 'Missing shipped function: ' + name);
     const end = source.indexOf('\n}', start);

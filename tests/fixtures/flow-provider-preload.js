@@ -34,6 +34,8 @@ https.request = (options, onResponse) => {
         response.emit('data', JSON.stringify({ error: { type: 'authentication_error', message: 'Invalid API key' } }));
       } else {
         const body = JSON.parse(payload);
+        // Tests read this to prove exactly what was sent to the provider.
+        if (process.env.FLOW_PROVIDER_LOG) require('node:fs').appendFileSync(process.env.FLOW_PROVIDER_LOG, payload + '\n');
         const system = body.system || body.messages?.find(m => m.role === 'system')?.content || '';
         const asked = system.includes('past meetings') ? body.messages[body.messages.length - 1].content : '';
         const text = asked

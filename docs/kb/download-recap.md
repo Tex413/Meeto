@@ -16,3 +16,4 @@ Open a saved meeting in **History** and select **Download recap (.md)**. Your br
 4. Open the `.md` file in any text editor, or paste it into a notes tool that reads Markdown. Done action items show as `- [x]`, open ones as `- [ ]`.
 5. Characters Windows does not allow in file names are replaced by spaces. You must be signed in as the meeting's owner to download it.
 6. The recap is written by AI from the transcript and says so at the bottom of the file; check it before sharing. The file leaves the app's protection: store and share it with care. Deleting the meeting does not change copies you downloaded.
+7. The file starts with the meeting's current title (see [rename](rename-meeting.md)) and, if it is in a [project](projects.md), a **Project** line. A meeting that was [interrupted](interrupted-meeting.md) and not yet finished carries a note saying so.

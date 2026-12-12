@@ -17,3 +17,4 @@ Select **History**, then **Open to-dos**. Meeteor lists every unfinished action 
 5. If the list says **Nothing left to do**, every saved item is done or none were saved. Action items are saved with a meeting when you extract or type them in the live [to-do list](action-items.md).
 6. Only your own meetings are listed. Deleting a meeting removes its items from the list.
 7. If a tick is not saved, a message says so and the box goes back; try again.
+8. To see just one [project](projects.md), choose it in the **Project** box in History before you select **Open to-dos**; the heading then says which project. **Download these to-dos (.txt)** saves that project's open items as one file.
