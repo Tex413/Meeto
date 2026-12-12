@@ -1,13 +1,13 @@
 # Product captures for campaign set cs-616bd6c8d3f5c0ea
 
-Captured on 2026-12-08 from the running app (v2.1.0) in headless Edge. The company (Harborline Bikes), the people
+Captured on 2026-12-12 from the running app (v2.1.0) in headless Edge. The company (Harborline Bikes), the people
 and the figures are invented. To capture again: `node scripts/marketing-capture.js` (needs Edge and the local model
 configured by `SOFTBOSS_LOCAL_LLM_URL` and `SOFTBOSS_LOCAL_LLM_MODEL`; the first run downloads the speech and search
 models).
 
 | File | What it shows |
 |---|---|
-| `wake-word-answer.mp4` | 20.5 s, 1920x1080, with sound: "Hey Craig, what is our launch budget for the cargo bike?", then the spoken answer ($42,000) from the uploaded document |
+| `wake-word-answer.mp4` | 26.3 s, 1920x1080, with sound: "Hey Craig, what is our launch budget for the cargo bike?", then the spoken answer ($42,000, naming "Harborline launch plan") from the uploaded document |
 | `live-screen-todos.png` | Live screen with four To-dos, the transcript, the answer card and the uploaded document |
 | `consent-dialog.png` | The consent step before capture |
 | `capture-bar.png` | The "Capturing: microphone" bar |
@@ -36,8 +36,8 @@ owner has not yet confirmed the new voice, and publishing the recording is the o
 - **Not "local" or "offline" answers.** This version answers through OpenAI or Anthropic only. For the capture, a
   model on this machine stood in for OpenAI. The consent dialog correctly says meeting text
   goes to OpenAI.
-- **Not "names its source" in the current recording.** The spoken answer does not name the document. The app and
-  capture check now require the source name; recapture the video before using it as evidence of a sourced answer.
+- **Names its source.** Recaptured on 2026-12-12 (26.3 s): the capture script asserts the spoken answer names
+  "Harborline launch plan" before it writes the video.
 - **Not "instant".** About 6 seconds pass between the question and the answer. The clip is real time with no cuts;
   only silence before the question was left out. Cloud timing may differ.
 - **To-dos were typed**, not extracted by the AI.
