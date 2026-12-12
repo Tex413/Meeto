@@ -646,6 +646,29 @@ html, body {
 .hist-searchbar { padding: 8px 10px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
 .hist-searchbar .card-search { min-height: 34px; }
 .hist-searchbar .card-search input { font-size: 13px; }
+/* projects, rename and interrupted meetings */
+.hist-projrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; }
+.hist-projrow label, .hist-field-label { font-size: 11px; font-weight: 600; color: var(--text2); white-space: nowrap; }
+.hist-projrow .mic-select, .hist-meta-row .mic-select { max-width: 200px; min-width: 120px; flex: 1 1 140px; margin: 0; }
+.hist-scope { font-size: 11px; color: var(--text3); margin-top: 8px; line-height: 1.4; }
+.hist-scope b { color: var(--text2); font-weight: 600; }
+.hist-hint { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; padding: 8px 10px; font-size: 11px; line-height: 1.5; color: var(--text2); background: var(--accent-bg); border: 1px solid var(--accent-border); border-radius: var(--radius); }
+.hist-hint i { color: var(--accent); font-size: 15px; margin-top: 1px; }
+.hist-inline-form { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin-top: 8px; }
+.hist-inline-form input[type=text] { flex: 1 1 160px; min-width: 0; font-size: 12px; padding: 5px 9px; border-radius: var(--radius); border: 1px solid var(--border2); background: var(--surface2); color: var(--text); font-family: inherit; }
+.hist-inline-form input[type=text]:focus { outline: none; border-color: var(--accent-border); box-shadow: 0 0 0 3px var(--accent-bg); }
+.hist-form-error { flex-basis: 100%; font-size: 11px; color: var(--danger-text); line-height: 1.4; }
+.hist-meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 14px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+.hist-interrupted { margin: 0; padding: 10px 14px; font-size: 12px; line-height: 1.5; color: var(--warn-text); background: var(--warn-bg); border-bottom: 1px solid var(--warn-border); flex-shrink: 0; }
+.hist-interrupted .btn { margin-top: 6px; }
+.badge-interrupted { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; padding: 1px 7px; border-radius: 99px; color: var(--warn-text); background: var(--warn-bg); border: 1px solid var(--warn-border); }
+.badge-project { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 600; padding: 1px 7px; border-radius: 99px; color: var(--blue); background: var(--blue-bg); border: 1px solid var(--accent-border); max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hist-item-title .badge-interrupted, .hist-item-title .badge-project { margin-left: 6px; vertical-align: 1px; }
+.interrupted-banner { position: fixed; top: 58px; left: 50%; transform: translateX(-50%); z-index: 1600; width: min(560px, calc(100vw - 24px)); display: none; gap: 10px; align-items: flex-start; padding: 12px 14px; font-size: 13px; line-height: 1.5; color: var(--text); background: var(--surface2); border: 1px solid var(--warn-border); border-radius: var(--radius-lg); box-shadow: 0 8px 30px rgba(0,0,0,0.45); }
+.interrupted-banner.show { display: flex; }
+.interrupted-banner > i { color: var(--warn-text); font-size: 20px; margin-top: 1px; }
+.interrupted-banner .ib-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.todo-view-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 6px 14px; font-size: 11px; color: var(--text2); }
 .hist-snippet { font-size: 11px; color: var(--text2); line-height: 1.5; margin-top: 5px; }
 .hist-snippet mark { background: rgba(250,204,21,0.25); color: var(--text); border-radius: 3px; padding: 0 2px; }
 .hist-snippet-field { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); margin-right: 5px; }
@@ -902,6 +925,16 @@ html, body {
 </style>
 </head>
 <body>
+<div class="interrupted-banner" id="interruptedBanner" role="alert" aria-live="assertive">
+  <i class="ti ti-alert-triangle" aria-hidden="true"></i>
+  <div>
+    <div id="interruptedBannerText"></div>
+    <div class="ib-actions">
+      <button class="btn small primary" onclick="openInterruptedInHistory()"><i class="ti ti-history" aria-hidden="true"></i> Open in History</button>
+      <button class="btn small" onclick="dismissInterruptedBanner()">Dismiss</button>
+    </div>
+  </div>
+</div>
 <div class="app">
   <div class="topbar">
     <!-- Brand -->
@@ -932,7 +965,7 @@ html, body {
     <!-- Actions -->
     <span id="trialBadge" class="trial-badge" onclick="openPaywall()" style="display:none"></span>
     <button class="btn small" onclick="exportTodos()" title="Export action items"><i class="ti ti-clipboard-list" aria-hidden="true"></i></button>
-    <button class="btn small" onclick="openHistory()" title="History"><i class="ti ti-history" aria-hidden="true"></i></button>
+    <button class="btn small" onclick="openHistory()" title="Saved meetings: search, projects, open to-dos, ask past meetings" id="openHistoryBtn"><i class="ti ti-history" aria-hidden="true"></i> History</button>
     <a class="export-btn" href="/export/csv" target="_blank" title="Export CSV"><i class="ti ti-download" aria-hidden="true"></i></a>
     <button class="btn small" onclick="clearAll()" title="Clear all"><i class="ti ti-trash" aria-hidden="true"></i></button>
     <button class="btn small" onclick="testAI()" title="Test AI connection" id="testAIBtn"><i class="ti ti-plug" aria-hidden="true"></i> Test AI</button>
@@ -1126,6 +1159,26 @@ html, body {
         <input type="text" id="histSearchInput" placeholder="Search all meetings: titles, transcripts, cards, to-dos" aria-label="Search all saved meetings" oninput="histSearchInput()" onkeydown="if(event.key==='Escape')clearHistSearch()" autocomplete="off" />
         <button class="card-search-clear" id="histSearchClear" onclick="clearHistSearch()" style="display:none;" title="Clear search and show all meetings" aria-label="Clear search"><i class="ti ti-x" aria-hidden="true"></i></button>
       </div>
+      <div class="hist-projrow" id="histProjectRow">
+        <label for="histProjectFilter">Project</label>
+        <select id="histProjectFilter" class="mic-select" onchange="onProjectFilterChange()" title="Show only the meetings in one project. Search, Open to-dos and Ask then use just those meetings.">
+          <option value="">All meetings</option>
+        </select>
+        <button class="btn small" id="histNewProjectBtn" onclick="toggleNewProjectForm('histNewProjectForm')" title="Make a new project to group meetings"><i class="ti ti-folder-plus" aria-hidden="true"></i> New project</button>
+      </div>
+      <div class="hist-projrow" id="histProjectActions" style="display:none;">
+        <button class="btn small" onclick="renameProject()" title="Change this project's name"><i class="ti ti-pencil" aria-hidden="true"></i> Rename project</button>
+        <button class="btn small" onclick="downloadProjectTodos()" title="Download one text file with every open to-do in this project"><i class="ti ti-file-download" aria-hidden="true"></i> Download project to-dos</button>
+        <button class="btn small danger" onclick="deleteProject()" title="Delete this project. Its meetings are kept and become 'No project'."><i class="ti ti-folder-x" aria-hidden="true"></i> Delete project</button>
+      </div>
+      <div class="hist-inline-form" id="histNewProjectForm" style="display:none;">
+        <input type="text" id="histNewProjectName" maxlength="80" placeholder="Project name, e.g. Pricing review" aria-label="Name for the new project" onkeydown="if(event.key==='Enter'){event.preventDefault();submitNewProject('histNewProjectForm');}" autocomplete="off" />
+        <button class="btn small primary" onclick="submitNewProject('histNewProjectForm')"><i class="ti ti-check" aria-hidden="true"></i> Create project</button>
+        <button class="btn small" onclick="toggleNewProjectForm('histNewProjectForm')">Cancel</button>
+        <div class="hist-form-error" id="histNewProjectFormError" role="alert"></div>
+      </div>
+      <div class="hist-hint" id="histProjectHint" style="display:none;"><i class="ti ti-folders" aria-hidden="true"></i><div><b>Group meetings into projects.</b> Press <b>New project</b>, give it a name, then open a meeting and pick the project in its <b>Project</b> box. After that you can show just that project here, and ask questions or list open to-dos for it alone.</div></div>
+      <div class="hist-scope" id="histScope" aria-live="polite"></div>
       <div class="hist-tools">
         <button class="btn small" id="histOpenTodosBtn" onclick="openAllTodos()" title="See every unfinished action item from all your saved meetings and tick them off"><i class="ti ti-checklist" aria-hidden="true"></i> Open to-dos</button>
         <div class="hist-askrow">
@@ -1144,7 +1197,30 @@ html, body {
       <div class="hist-detail-hdr">
         <button class="btn small" onclick="backToList()" title="Back to all meetings" aria-label="Back to all meetings"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>
         <h3 id="histDetailTitle"></h3>
+        <button class="btn small" id="histRenameBtn" onclick="startRenameMeeting()" title="Change this meeting's title"><i class="ti ti-pencil" aria-hidden="true"></i> Rename</button>
         <button class="btn small danger" onclick="deleteMeeting()" title="Delete this meeting" aria-label="Delete this meeting"><i class="ti ti-trash" aria-hidden="true"></i></button>
+      </div>
+      <div class="hist-inline-form" id="histRenameForm" style="display:none;margin:0;padding:8px 14px;border-bottom:1px solid var(--border);">
+        <input type="text" id="histRenameInput" maxlength="200" aria-label="New title for this meeting" onkeydown="if(event.key==='Enter'){event.preventDefault();saveMeetingTitle();}else if(event.key==='Escape'){cancelRenameMeeting();}" autocomplete="off" />
+        <button class="btn small primary" onclick="saveMeetingTitle()"><i class="ti ti-check" aria-hidden="true"></i> Save title</button>
+        <button class="btn small" onclick="cancelRenameMeeting()">Cancel</button>
+        <div class="hist-form-error" id="histRenameError" role="alert"></div>
+      </div>
+      <div class="hist-interrupted" id="histInterrupted" style="display:none;" role="status">
+        <b><i class="ti ti-alert-triangle" aria-hidden="true"></i> Interrupted.</b> This meeting was never ended: the app was closed or crashed. The text below is what was saved at the last autosave, so the end may be missing.
+        <div><button class="btn small primary" id="histFinishBtn" onclick="finishInterruptedMeeting()" title="Mark this meeting as ended at its last autosave, so you can summarize, export and ask about it like any other"><i class="ti ti-flag-check" aria-hidden="true"></i> Finish this meeting</button></div>
+        <div class="hist-form-error" id="histFinishError" role="alert"></div>
+      </div>
+      <div class="hist-meta-row">
+        <label class="hist-field-label" for="histMeetingProject">Project</label>
+        <select id="histMeetingProject" class="mic-select" onchange="fileMeetingInProject(this.value)" title="Put this meeting in a project, move it, or choose 'No project' to take it out"><option value="">No project</option></select>
+        <button class="btn small" onclick="toggleNewProjectForm('histDetailNewProjectForm')" title="Make a new project and put this meeting in it"><i class="ti ti-folder-plus" aria-hidden="true"></i> New project</button>
+        <div class="hist-inline-form" id="histDetailNewProjectForm" style="display:none;flex-basis:100%;margin:0;">
+          <input type="text" id="histDetailNewProjectName" maxlength="80" placeholder="Project name" aria-label="Name for the new project" onkeydown="if(event.key==='Enter'){event.preventDefault();submitNewProject('histDetailNewProjectForm');}" autocomplete="off" />
+          <button class="btn small primary" onclick="submitNewProject('histDetailNewProjectForm')"><i class="ti ti-check" aria-hidden="true"></i> Create and file here</button>
+          <button class="btn small" onclick="toggleNewProjectForm('histDetailNewProjectForm')">Cancel</button>
+          <div class="hist-form-error" id="histDetailNewProjectFormError" role="alert"></div>
+        </div>
       </div>
       <div class="hist-actions">
         <button class="btn small primary" id="histSummarizeBtn" onclick="summarizeMeeting()" title="Write a recap with decisions and open questions, using your own AI key"><i class="ti ti-sparkles" aria-hidden="true"></i> <span id="histSummarizeLabel">Summarize</span></button>
@@ -1716,6 +1792,7 @@ async function openHistory() {
   document.getElementById('histDetail').classList.remove('open');
   document.getElementById('histList').style.display = '';
   document.getElementById('histSearchBar').style.display = '';
+  await loadProjects();
   await loadHistoryList();
 }
 
@@ -1760,15 +1837,28 @@ async function loadHistoryList() {
   const seq = list._seq = (list._seq || 0) + 1;   // only the latest request may draw
   list.innerHTML = '<p style="padding:12px;font-size:12px;color:var(--text3);">' + (query ? 'Searching...' : 'Loading...') + '</p>';
   try {
-    const r = await fetch(query ? '/meetings/search?q=' + encodeURIComponent(query) : '/meetings');
+    const scope = typeof _projectFilter === 'string' ? _projectFilter : '';
+    const r = await fetch(query
+      ? '/meetings/search?q=' + encodeURIComponent(query) + (scope ? '&project=' + encodeURIComponent(scope) : '')
+      : '/meetings' + (scope ? '?project=' + encodeURIComponent(scope) : ''));
     const data = await r.json();
     if (seq !== list._seq) return;
+    if (r.status === 404 && data.error === 'project_not_found') {   // the project was deleted elsewhere: show everything
+      _projectFilter = '';
+      await loadProjects();
+      return loadHistoryList();
+    }
     if (!r.ok) throw new Error(data.message || 'failed');
     const meetings = query ? data.results : data;
     if (!meetings.length) {
+      const where = scope === 'none' ? ' outside any project' : scope ? ' in this project' : '';
       list.innerHTML = query
-        ? '<div class="hist-empty"><i class="ti ti-search-off" aria-hidden="true"></i>No meetings match &ldquo;' + esc(query) + '&rdquo;.<br>Try a different word, or clear the search to see all meetings.</div>'
-        : '<div class="hist-empty"><i class="ti ti-history" aria-hidden="true"></i>No saved meetings yet.<br>Start a session and click End &amp; save.</div>';
+        ? '<div class="hist-empty"><i class="ti ti-search-off" aria-hidden="true"></i>No meetings' + esc(where) + ' match &ldquo;' + esc(query) + '&rdquo;.<br>Try a different word, clear the search, or set Project to All meetings.</div>'
+        : scope && scope !== 'none'
+          ? '<div class="hist-empty"><i class="ti ti-folder" aria-hidden="true"></i>No meetings in this project yet.<br>Open a meeting from All meetings and pick this project in its <b>Project</b> box.</div>'
+          : scope === 'none'
+            ? '<div class="hist-empty"><i class="ti ti-folder-check" aria-hidden="true"></i>Every saved meeting is already in a project.</div>'
+            : '<div class="hist-empty"><i class="ti ti-history" aria-hidden="true"></i>No saved meetings yet.<br>Start a session and click End &amp; save.</div>';
       return;
     }
     list.innerHTML = '';
@@ -1778,9 +1868,9 @@ async function loadHistoryList() {
       const started = m.started_at ? new Date(m.started_at).toLocaleString() : '—';
       const duration = m.started_at && m.ended_at
         ? Math.round((new Date(m.ended_at) - new Date(m.started_at)) / 60000) + ' min'
-        : 'in progress';
+        : m.interrupted ? 'not ended' : 'in progress';
       el.innerHTML = `
-        <div class="hist-item-title">${esc(m.title || 'Untitled')}</div>
+        <div class="hist-item-title">${esc(m.title || 'Untitled')}${m.interrupted ? '<span class="badge-interrupted" title="This meeting was never ended: the app was closed or crashed"><i class="ti ti-alert-triangle" aria-hidden="true"></i> Interrupted</span>' : ''}${m.project_name ? '<span class="badge-project" title="Project: ' + esc(m.project_name) + '"><i class="ti ti-folder" aria-hidden="true"></i> ' + esc(m.project_name) + '</span>' : ''}</div>
         <div class="hist-item-meta">
           <span><i class="ti ti-calendar" aria-hidden="true"></i> ${started}</span>
           <span><i class="ti ti-clock" aria-hidden="true"></i> ${duration}</span>
@@ -1796,6 +1886,207 @@ async function loadHistoryList() {
   }
 }
 
+// ── projects ──────────────────────────────────────────────────
+let _projects = [];
+let _projectFilter = '';   // '' = all meetings, 'none' = meetings in no project, otherwise a project id
+
+function projectScopeValue() { return typeof _projectFilter === 'string' ? _projectFilter : ''; }
+function projectScopeName() {
+  const scope = projectScopeValue();
+  if (scope === 'none') return 'meetings in no project';
+  const project = _projects.find(p => String(p.id) === scope);
+  return project ? 'the project “' + project.name + '”' : '';
+}
+
+async function loadProjects() {
+  try {
+    const r = await fetch('/projects');
+    const d = await r.json();
+    if (r.ok) { _projects = d.projects || []; _unfiledCount = d.unfiled_count || 0; }
+  } catch (_) { /* keep the last list */ }
+  if (_projectFilter && _projectFilter !== 'none' && !_projects.some(p => String(p.id) === _projectFilter)) _projectFilter = '';
+  renderProjectControls();
+}
+let _unfiledCount = 0;
+
+function renderProjectControls() {
+  const select = document.getElementById('histProjectFilter');
+  select.innerHTML = '<option value="">All meetings</option><option value="none">No project (' + _unfiledCount + ')</option>'
+    + _projects.map(p => '<option value="' + Number(p.id) + '">' + esc(p.name) + ' (' + p.meeting_count + ')</option>').join('');
+  select.value = _projectFilter;
+  const real = _projectFilter && _projectFilter !== 'none';
+  document.getElementById('histProjectActions').style.display = real ? '' : 'none';
+  document.getElementById('histProjectHint').style.display = _projects.length ? 'none' : '';
+  const scopeName = projectScopeName();
+  document.getElementById('histScope').innerHTML = scopeName
+    ? 'Showing, searching, asking and Open to-dos use only <b>' + esc(scopeName) + '</b>. Choose All meetings to use everything.'
+    : '';
+}
+
+function onProjectFilterChange() {
+  _projectFilter = document.getElementById('histProjectFilter').value;
+  document.getElementById('histAnswer').style.display = 'none';
+  renderProjectControls();
+  loadHistoryList();
+}
+
+function toggleNewProjectForm(formId) {
+  const form = document.getElementById(formId);
+  const show = form.style.display === 'none';
+  form.style.display = show ? '' : 'none';
+  document.getElementById(formId + 'Error').textContent = '';
+  if (show) {
+    const input = form.querySelector('input');
+    input.value = '';
+    input.focus();
+  }
+}
+
+// Creates the project; from a meeting's own screen it also files that meeting in it.
+async function submitNewProject(formId) {
+  const form = document.getElementById(formId);
+  const error = document.getElementById(formId + 'Error');
+  const input = form.querySelector('input');
+  error.textContent = '';
+  try {
+    const r = await fetch('/projects', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: input.value }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { error.textContent = d.message || 'The project could not be created. Try again.'; return; }
+    form.style.display = 'none';
+    if (formId === 'histDetailNewProjectForm' && currentHistMeetingId) {
+      await fileMeetingInProject(String(d.id));
+    } else {
+      _projectFilter = String(d.id);
+      await loadProjects();
+      loadHistoryList();
+    }
+  } catch (e) {
+    error.textContent = 'Meeteor did not respond, so the project was not created. Check that the app is still running, then try again.';
+  }
+}
+
+async function renameProject() {
+  const project = _projects.find(p => String(p.id) === _projectFilter);
+  if (!project) return;
+  const name = prompt('New name for this project:', project.name);
+  if (name === null) return;
+  const r = await fetch('/project/' + project.id + '/rename', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { alert(d.message || 'The project could not be renamed.'); return; }
+  await loadProjects();
+  loadHistoryList();
+}
+
+async function deleteProject() {
+  const project = _projects.find(p => String(p.id) === _projectFilter);
+  if (!project) return;
+  if (!confirm('Delete the project “' + project.name + '”? Its ' + project.meeting_count + ' meeting(s) are kept and become “No project”.')) return;
+  const r = await fetch('/project/' + project.id, { method: 'DELETE' });
+  if (!r.ok) { const d = await r.json().catch(() => ({})); alert(d.message || 'The project could not be deleted.'); return; }
+  _projectFilter = '';
+  await loadProjects();
+  loadHistoryList();
+}
+
+function downloadProjectTodos() {
+  if (!_projectFilter || _projectFilter === 'none') return;
+  const link = document.createElement('a');
+  link.href = '/project/' + encodeURIComponent(_projectFilter) + '/todos.txt';
+  link.download = '';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+
+// Files the open meeting in a project ('' takes it out of any project).
+async function fileMeetingInProject(value) {
+  const id = currentHistMeetingId;
+  if (!id) return;
+  const select = document.getElementById('histMeetingProject');
+  try {
+    const r = await fetch('/meeting/' + id + '/project', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ projectId: value === '' ? null : Number(value) }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { alert(d.message || 'The meeting could not be moved.'); return; }
+    await loadProjects();
+    setMeetingProjectSelect(d.project_id);
+    loadHistoryList();
+  } catch (e) {
+    alert('Meeteor did not respond, so the meeting was not moved. Check that the app is still running, then try again.');
+  }
+}
+
+function setMeetingProjectSelect(projectId, projects) {
+  const select = document.getElementById('histMeetingProject');
+  select.innerHTML = '<option value="">No project</option>' + (projects || _projects).map(p => '<option value="' + Number(p.id) + '">' + esc(p.name) + '</option>').join('');
+  select.value = projectId ? String(projectId) : '';
+}
+
+// ── rename a meeting ──────────────────────────────────────────
+function startRenameMeeting() {
+  const form = document.getElementById('histRenameForm');
+  document.getElementById('histRenameError').textContent = '';
+  const input = document.getElementById('histRenameInput');
+  input.value = document.getElementById('histDetailTitle').textContent;
+  form.style.display = '';
+  input.focus();
+  input.select();
+}
+function cancelRenameMeeting() { document.getElementById('histRenameForm').style.display = 'none'; }
+
+async function saveMeetingTitle() {
+  const id = currentHistMeetingId;
+  const error = document.getElementById('histRenameError');
+  error.textContent = '';
+  try {
+    const r = await fetch('/meeting/' + id + '/rename', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: document.getElementById('histRenameInput').value }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { error.textContent = d.message || 'The title could not be changed. Try again.'; return; }
+    document.getElementById('histDetailTitle').textContent = d.title;
+    document.getElementById('histRenameForm').style.display = 'none';
+    loadHistoryList();
+  } catch (e) {
+    error.textContent = 'Meeteor did not respond, so the title was not changed. Check that the app is still running, then try again.';
+  }
+}
+
+// ── interrupted meetings ──────────────────────────────────────
+async function finishInterruptedMeeting() {
+  const id = currentHistMeetingId;
+  const error = document.getElementById('histFinishError');
+  error.textContent = '';
+  try {
+    const r = await fetch('/meeting/' + id + '/finish', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { error.textContent = d.message || 'The meeting could not be finished. Try again.'; return; }
+    document.getElementById('histInterrupted').style.display = 'none';
+    loadHistoryList();
+  } catch (e) {
+    error.textContent = 'Meeteor did not respond, so the meeting was not finished. Check that the app is still running, then try again.';
+  }
+}
+
+let _interruptedFound = [];
+async function checkInterruptedMeetings() {
+  try {
+    const r = await fetch('/meetings/interrupted?live=' + (currentMeetingId || 0));
+    const d = await r.json();
+    if (!r.ok || !d.meetings || !d.meetings.length) return;
+    _interruptedFound = d.meetings;
+    const names = d.meetings.slice(0, 3).map(m => '“' + (m.title || 'Untitled') + '”').join(', ') + (d.meetings.length > 3 ? ' and ' + (d.meetings.length - 3) + ' more' : '');
+    document.getElementById('interruptedBannerText').innerHTML = '<b>' + (d.meetings.length === 1 ? 'A meeting was cut short' : d.meetings.length + ' meetings were cut short') + '.</b> '
+      + esc(names) + ' was not ended properly (the app was closed or crashed). What was saved up to the last autosave is in History, where you can finish it.';
+    document.getElementById('interruptedBanner').classList.add('show');
+    fetch('/meetings/interrupted/seen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: d.meetings.map(m => m.id) }) }).catch(() => {});
+  } catch (_) { /* no banner is better than a broken start */ }
+}
+function dismissInterruptedBanner() { document.getElementById('interruptedBanner').classList.remove('show'); }
+async function openInterruptedInHistory() {
+  dismissInterruptedBanner();
+  await openHistory();
+  const first = _interruptedFound[0];
+  if (first) loadMeetingDetail(first.id, first.title);
+}
+
 async function loadMeetingDetail(id, title) {
   currentHistMeetingId = id;
   document.getElementById('histList').style.display = 'none';
@@ -1803,6 +2094,10 @@ async function loadMeetingDetail(id, title) {
   document.getElementById('histDetail').classList.add('open');
   document.getElementById('histDetailTitle').textContent = title || 'Meeting';
   document.getElementById('histRecap').style.display = 'none';
+  document.getElementById('histRenameForm').style.display = 'none';
+  document.getElementById('histDetailNewProjectForm').style.display = 'none';
+  document.getElementById('histInterrupted').style.display = 'none';
+  document.getElementById('histFinishError').textContent = '';
   document.getElementById('histSummarizeBtn').disabled = false;
   document.getElementById('histCards').innerHTML = '<p style="font-size:12px;color:var(--text3);">Loading...</p>';
   document.getElementById('histTranscript').textContent = 'Loading...';
@@ -1811,6 +2106,10 @@ async function loadMeetingDetail(id, title) {
   try {
     const r = await fetch('/meeting/' + id);
     const d = await r.json();
+    if (id !== currentHistMeetingId) return;   // another meeting was opened meanwhile
+    document.getElementById('histDetailTitle').textContent = d.meeting.title || 'Meeting';
+    setMeetingProjectSelect(d.meeting.project_id, d.projects);
+    document.getElementById('histInterrupted').style.display = d.meeting.interrupted ? '' : 'none';
 
     // cards tab
     const cardsEl = document.getElementById('histCards');
@@ -1972,7 +2271,8 @@ async function loadAllTodos() {
   const view = document.getElementById('histTodoView');
   view.innerHTML = '<p style="padding:12px;font-size:12px;color:var(--text3);">Loading your to-dos...</p>';
   try {
-    const r = await fetch('/todos/open' + (_todoShowDone ? '?done=1' : ''));
+    const scope = typeof _projectFilter === 'string' ? _projectFilter : '';
+    const r = await fetch('/todos/open' + (_todoShowDone || scope ? '?' + [_todoShowDone ? 'done=1' : '', scope ? 'project=' + encodeURIComponent(scope) : ''].filter(Boolean).join('&') : ''));
     const d = await r.json();
     if (!r.ok) throw new Error(d.message || 'failed');
     renderAllTodos(d.items || []);
@@ -1984,16 +2284,18 @@ async function loadAllTodos() {
 function renderAllTodos(items) {
   const view = document.getElementById('histTodoView');
   const head = '<div class="todo-view-hdr"><button class="btn small" onclick="closeTodoView()" title="Back to all meetings" aria-label="Back to all meetings"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>'
-    + '<h3><i class="ti ti-checklist" aria-hidden="true"></i> Open to-dos</h3>'
+    + '<h3><i class="ti ti-checklist" aria-hidden="true"></i> Open to-dos' + (projectScopeName() ? ' <span style="font-weight:400;color:var(--text2);">in ' + esc(projectScopeName()) + '</span>' : '') + '</h3>'
     + '<label title="Also list items already ticked, so you can reopen them"><input type="checkbox" id="todoShowDone"' + (_todoShowDone ? ' checked' : '') + ' onchange="toggleShowDoneTodos(this.checked)"> Show completed</label></div>';
+  const realProject = projectScopeValue() && projectScopeValue() !== 'none';
+  const download = realProject ? '<div class="todo-view-actions"><button class="btn small" onclick="downloadProjectTodos()" title="Download one text file with every open to-do in this project"><i class="ti ti-file-download" aria-hidden="true"></i> Download these to-dos (.txt)</button></div>' : '';
   if (!items.length) {
-    view.innerHTML = head + '<div class="hist-empty"><i class="ti ti-circle-check" aria-hidden="true"></i>'
+    view.innerHTML = head + download + '<div class="hist-empty"><i class="ti ti-circle-check" aria-hidden="true"></i>'
       + (_todoShowDone ? 'None of your saved meetings has any action items yet.' : 'Nothing left to do. Every action item in your saved meetings is done, or none were saved.')
       + '<br>Action items are saved with a meeting when you extract or type them in the live to-do list.</div>';
     view._items = [];
     return;
   }
-  view.innerHTML = head + items.map((t, i) => {
+  view.innerHTML = head + download + items.map((t, i) => {
     const when = t.meetingStartedAt ? new Date(t.meetingStartedAt).toLocaleDateString() : '';
     return '<div class="todo-row' + (t.done ? ' done' : '') + '"><input type="checkbox" id="todoBox' + i + '"' + (t.done ? ' checked' : '')
       + ' aria-label="Mark done: ' + esc(t.text) + '" onchange="tickTodo(' + i + ', this.checked)">'
@@ -2053,7 +2355,7 @@ async function askPastMeetings() {
   box.className = 'hist-answer busy';
   box.textContent = 'Looking through your saved meetings and asking your AI… this can take up to a minute.';
   try {
-    const r = await fetch('/meetings/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question }) });
+    const r = await fetch('/meetings/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(typeof _projectFilter === 'string' && _projectFilter ? { question, projectId: _projectFilter } : { question }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) {
       box.className = 'hist-answer error';
@@ -2299,6 +2601,7 @@ async function init() {
     localStorage.setItem('meetingCtx', document.getElementById('ctx').value);
   });
   loadDocuments();
+  checkInterruptedMeetings();
   populateMicList();
   stopViz();
   initLocalControlChannel();

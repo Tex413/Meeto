@@ -53,6 +53,8 @@ function searchMeetings(meetings, query) {
         results.push({
           id: meeting.id, title: meeting.title, started_at: meeting.started_at, ended_at: meeting.ended_at,
           word_count: meeting.word_count, card_count: (meeting.cards || []).length,
+          project_id: meeting.project_id === undefined ? null : meeting.project_id, project_name: meeting.project_name || null,
+          interrupted: !!meeting.interrupted,
           snippet: { field, ...hit },
         });
         break;
@@ -243,6 +245,8 @@ function recapMarkdown(meeting, cards) {
     '**Date:** ' + (date && !isNaN(date) ? date.toISOString().replace('T', ' ').slice(0, 16) + ' UTC' : 'unknown'), ''];
   const recap = parseStoredSummary(meeting.summary);
   const none = '_None recorded in the transcript._';
+  if (meeting.project_name) lines.splice(2, 0, '**Project:** ' + mdLine(meeting.project_name), '');
+  if (meeting.interrupted) lines.push('> This meeting was interrupted: it was never ended, so the text stops at the last autosave.', '');
   lines.push('## Summary', '', recap ? mdLine(recap.summary)
     : '_No recap has been written for this meeting yet. Open it in Meeteor, press Summarize, then download again._', '');
   if (recap) {
@@ -330,7 +334,46 @@ function citedSources(answer, sources) {
   return used.length ? used : sources;
 }
 
+// ── Names, projects and interrupted meetings ────────────────────────────────
+
+const MAX_TITLE = 120;
+const MAX_PROJECT_NAME = 60;
+
+// { value } with the name trimmed and its inner spaces collapsed, or { error, message } saying what to change.
+function checkName(raw, what, max) {
+  const value = String(raw === undefined || raw === null ? '' : raw).replace(/\s+/g, ' ').trim();
+  const label = what.charAt(0).toUpperCase() + what.slice(1);
+  if (!value) return { error: 'name_required', message: `${label} cannot be empty. Type a ${what} and try again.` };
+  if (value.length > max) return { error: 'name_too_long', message: `${label} is too long (${value.length} characters). Keep it to ${max} characters or fewer.` };
+  return { value };
+}
+
+// A meeting with no end time whose live page has stopped saving: the app was closed or crashed mid-meeting.
+function isInterrupted(meeting, liveWindowMs) {
+  if (!meeting || meeting.ended_at) return false;
+  const last = Date.parse(meeting.last_saved_at || meeting.started_at || '');
+  return Number.isNaN(last) ? true : Date.now() - last > liveWindowMs;
+}
+
+// One text file with the open to-dos of every meeting in a project, grouped by meeting.
+function projectTodosText(projectName, meetings) {
+  const lines = ['OPEN TO-DOS: ' + projectName, '='.repeat(11 + projectName.length), ''];
+  const items = collectTodos(meetings);
+  if (!items.length) lines.push('No open to-dos in this project.', '');
+  let current = null;
+  for (const item of items) {
+    if (item.meetingId !== current) {
+      current = item.meetingId;
+      const date = item.meetingStartedAt ? new Date(item.meetingStartedAt).toISOString().slice(0, 10) : 'unknown date';
+      lines.push(`${item.meetingTitle} (${date})`);
+    }
+    lines.push('  [ ] ' + item.text);
+  }
+  return lines.join('\r\n') + (items.length ? '\r\n' : '');
+}
+
 module.exports = {
+  checkName, isInterrupted, projectTodosText, MAX_TITLE, MAX_PROJECT_NAME,
   collectTodos, setTodoDone, todosIcs, todosText, recapMarkdown, pickSources, ASK_SYSTEM, askPrompt, citedSources, questionTerms,
   MIN_SUMMARY_WORDS, SUMMARY_SYSTEM, searchMeetings, summaryTranscript, transcriptProblem, parseSummary,
   parseStoredSummary, fileNameFor, contentDisposition, transcriptExport,
