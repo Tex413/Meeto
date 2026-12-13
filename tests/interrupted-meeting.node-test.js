@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { server } = require('./fixtures/flow-harness');
 const { seedMeeting, useKey, LONG_TRANSCRIPT } = require('./fixtures/meetings');
 
-const pause = ms => new Promise(resolve => setTimeout(resolve, ms));   // the harness treats 3 seconds without a save as interrupted
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));   // the harness treats 6 seconds without a save as interrupted
 
 async function startAndAutosave(app, cookie, title, transcript) {
   const started = await app.request('POST', '/meeting/start', { title }, cookie);
@@ -18,7 +18,7 @@ test('a meeting that was never ended is shown as Interrupted with the text saved
   const app = await server(t);
   const cookie = await app.register();
   const id = await startAndAutosave(app, cookie, 'Crashed call', 'We were halfway through the budget when the laptop died');
-  await pause(3500);
+  await pause(6500);
   const list = (await app.request('GET', '/meetings', undefined, cookie)).body;
   assert.equal(list[0].interrupted, true);
   assert.equal(list[0].ended_at, null);
@@ -52,7 +52,7 @@ test('finishing stamps an end time at the last autosave and the meeting then beh
   const cookie = await app.register();
   await useKey(app, cookie, 'openai', 'sk-flow-valid');
   const id = await startAndAutosave(app, cookie, 'Cut short', LONG_TRANSCRIPT);
-  await pause(3500);
+  await pause(6500);
   const finished = await app.request('POST', `/meeting/${id}/finish`, {}, cookie);
   assert.equal(finished.status, 200);
   assert.ok(finished.body.ended_at);
@@ -81,7 +81,7 @@ test('another account cannot finish a meeting, and an interrupted meeting surviv
   const owner = await app.register('owner@example.invalid');
   const other = await app.register('other@example.invalid');
   const id = await startAndAutosave(app, owner, 'Mine', 'Saved before the crash happened to us');
-  await pause(3500);
+  await pause(6500);
   assert.equal((await app.request('POST', `/meeting/${id}/finish`, {}, other)).status, 404);
   await app.restart();
   const login = await app.request('POST', '/auth/login', { email: 'owner@example.invalid', password: 'flow-password' });

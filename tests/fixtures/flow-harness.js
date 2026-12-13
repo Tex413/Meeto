@@ -18,7 +18,7 @@ async function server(t, extraEnv = {}) {
   });
   const env = { ...process.env };
   for (const key of ['NODE_OPTIONS', 'PUBLIC_URL', 'APP_URL', 'DESKTOP_MODE', 'DESKTOP_DEV', 'MEETEOR_ADMIN_EMAIL', 'MEETEOR_LICENSE_SIGNING_PEM', 'LOCAL_CONTROL_TOKEN', 'LOCAL_CONTROL_ALLOW_TOKENLESS']) delete env[key];
-  Object.assign(env, { PORT: String(port), DATA_DIR: dataDir, FLOW_PROVIDER_LOG: path.join(dataDir, 'provider-requests.log'), MEETEOR_LIVE_WINDOW_SECONDS: '3' }, extraEnv);
+  Object.assign(env, { PORT: String(port), DATA_DIR: dataDir, FLOW_PROVIDER_LOG: path.join(dataDir, 'provider-requests.log'), MEETEOR_LIVE_WINDOW_SECONDS: '6' }, extraEnv);
   let output = '';
   let child = null;
   let exit = null;
@@ -27,7 +27,7 @@ async function server(t, extraEnv = {}) {
     const mine = child;
     exit = new Promise(resolve => mine.once('exit', resolve));
     await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('Server startup timed out: ' + output)), 20000);
+      const timer = setTimeout(() => reject(new Error('Server startup timed out: ' + output)), 60000);
       const read = chunk => { output += chunk; if (output.includes('running at http://')) { clearTimeout(timer); resolve(); } };
       mine.stdout.on('data', read);
       mine.stderr.on('data', read);

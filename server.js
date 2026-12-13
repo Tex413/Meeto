@@ -2296,6 +2296,9 @@ const server = http.createServer(async (req, res) => {
   res.writeHead(404); res.end('not found');
 });
 
+// Keep idle connections longer than a client pause (a loaded machine or a reverse proxy otherwise resets reused connections).
+server.keepAliveTimeout = 65000;
+
 const serverReady = new Promise((resolve, reject) => {
   initDb().then(() => {
     // A busy port must reach the caller, not just the log.
