@@ -19,7 +19,8 @@ async function extractWith(t, reply) {
     mayShareMeetingText: () => true, wordCount: value => value.trim().split(/\s+/).filter(Boolean).length,
   });
   await ui.context.aiExtractTodos();
-  await Promise.all(writes);
+  // Saves can start after the first batch settles on a loaded machine: wait until no new write appears.
+  for (let seen = -1; seen !== writes.length;) { seen = writes.length; await Promise.all(writes); await new Promise(r => setTimeout(r, 50)); }
   const stored = JSON.parse((await app.request('GET', `/meeting/${meeting.id}`, undefined, cookie)).body.meeting.todos);
   return { app, ui, stored };
 }
