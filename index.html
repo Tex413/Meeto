@@ -5212,7 +5212,7 @@ let _micState = 'unknown';   // 'granted' | 'denied' | 'prompt' | 'unknown'
 function setupSteps(status, mic) {
   const keySaved = !!(status && status.keySaved), tested = !!(status && status.aiTested);
   return [
-    { id: 'key', done: keySaved, title: 'Save your AI key', hint: keySaved ? 'Your key is saved on this computer.' : 'Meeteor needs your own OpenAI or Anthropic key to write cards and answers.',
+    { id: 'key', done: keySaved, title: 'Save your AI key', hint: keySaved ? 'Your key is saved on the Meeteor server and sent only to your AI provider.' : 'Meeteor needs your own OpenAI or Anthropic key to write cards and answers.',
       button: 'Open Settings', action: 'openSettings()', tip: 'Open Settings to paste your AI key' },
     { id: 'test', done: tested, title: 'Test the AI connection', hint: tested ? 'The AI provider answered.' : (keySaved ? 'Sends one short test message to your AI provider.' : 'Save your key first.'),
       button: 'Test AI', action: 'runSetupTest()', tip: keySaved ? 'Send a short test message to your AI provider' : 'Save your AI key first', disabled: !keySaved },
