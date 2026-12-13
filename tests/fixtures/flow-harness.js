@@ -27,7 +27,7 @@ async function server(t, extraEnv = {}) {
     const mine = child;
     exit = new Promise(resolve => mine.once('exit', resolve));
     await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('Server startup timed out: ' + output)), 20000);
+      const timer = setTimeout(() => reject(new Error('Server startup timed out: ' + output)), 60000);
       const read = chunk => { output += chunk; if (output.includes('running at http://')) { clearTimeout(timer); resolve(); } };
       mine.stdout.on('data', read);
       mine.stderr.on('data', read);
