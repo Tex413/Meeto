@@ -159,7 +159,7 @@ The server writes `DATA_DIR/meetintel.log` and standard output. It does not writ
 
 ## Upgrade
 
-No migration command or automatic rollback exists in this repository. The server adds missing database columns when it starts. Test an upgrade on a copy of the data first.
+No migration command or automatic rollback exists in this repository. The server adds missing database columns when it starts (the recurring-meeting feature adds a project note, a project-memory setting and its confirmation, and a card's source meetings; old meetings open and export unchanged, and project memory stays off until a customer turns it on). Test an upgrade on a copy of the data first.
 
 1. Record the `version` and `build` from `/version`, and keep a restorable copy of the current source or image.
 2. Tell users, end active meetings, and stop capture. A restart signs everyone out.

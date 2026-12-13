@@ -36,7 +36,7 @@ async function analyze(server, headers, transcript) {
     refineTurns: noOp, analysisRunning: false, mayShareMeetingText: () => true,
     transcript_final: transcript, lastSent: '', wordCount: value => value.split(/\s+/).length,
     dbg: noOp, setStatus: noOp, showThinking: noOp, removeThinking: noOp,
-    extractEntities: noOp, terseLevel: 2, speakerMode: 'consultant',
+    extractEntities: noOp, projectMeeteor: () => undefined, noteMemory: noOp, attachCardSources: noOp, terseLevel: 2, speakerMode: 'consultant',
     _userSettings: {}, totalInputTokens: 0, totalOutputTokens: 0,
     document: { getElementById: () => ({ value: '' }), querySelectorAll: () => [] },
     addCards: noOp, showApiError: message => assert.fail(message),

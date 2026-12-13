@@ -44,6 +44,7 @@ This file is an index. It is not a knowledge article.
 - [How do I see and tick off all my open action items in one place?](open-todos.md)
 - [How do I ask a question about my past meetings?](ask-past-meetings.md)
 - [How do I group my meetings into projects?](projects.md)
+- [How do I see what was left open last time and use earlier meetings in a recurring meeting?](recurring-meetings.md)
 - [How do I rename a meeting?](rename-meeting.md)
 - [What does Interrupted mean on a meeting, and how do I finish it?](interrupted-meeting.md)
 - [How do I generate a transcript from a recording?](generate-transcript.md)

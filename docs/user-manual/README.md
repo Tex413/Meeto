@@ -374,7 +374,23 @@ A project is a named group of your saved meetings, for example *Pricing review*.
 
 The recap file from **Download recap (.md)** shows the project name under the title.
 
-Projects only organise saved meetings. History does not carry anything into your next live meeting: there is no project memory across meetings.
+To record a new meeting in a project, see [Record a recurring meeting](#record-a-recurring-meeting).
+
+### Record a recurring meeting
+
+Use this when you hold the same meeting again and again (a weekly sync, a client review).
+
+1. On the main screen, find the **Project** box between the session title and **Record**. Choose a project, or select the folder button beside it, type a name and confirm to make one. **No project** records without one. The meeting is filed in the project from its first autosave.
+2. A **Last time** strip appears under the toolbar with four panels. **Last time** shows the previous meeting's title, date and recap (a recap exists only if you selected **Summarize** on it in History; otherwise it says so). A project with no earlier meetings says so. **Still open** lists to-dos not yet ticked. **Project note** holds a standing note. **Project memory** has the switch.
+3. In **Still open**, leave the to-dos you want ticked and untick the rest, then select **Carry chosen into this meeting**. They appear in the **To-dos** list with *carried from* and the earlier meeting's name. Ticking one off in the new meeting closes it in the old one too, so a to-do is never listed open twice. Removing it from the new meeting makes it open in the old one again.
+4. Optional: type a short note (purpose, people, jargon, up to 1,000 characters) in **Project note** and select **Save note**. It is used like the **Context** box in every meeting in that project.
+5. Optional: tick **Use earlier meetings in this project**. The first time for each project, a box says that recaps and to-dos from this project's earlier meetings will be sent to your AI provider (OpenAI or Anthropic, named in the box) with each live card and spoken answer. Select **Yes, use earlier meetings** to confirm, or **Keep it off**. It is off by default and asks again if you change AI provider.
+6. Select **Record**. The strip folds to one line (for example *1 earlier meeting · nothing open · memory on*); select **Show Last time and memory** to reopen it. Ask your question by voice or in the question box, for example *what did we decide last time?*
+7. With memory on, the line under the switch lists the earlier meetings sent with the last card or answer. A card or answer that used an earlier meeting shows **From** with that meeting's title and date; select it to open that meeting in History. Answers that used none show no label. Untick the box at any time to stop sending earlier meetings.
+
+**What is sent:** the **Project** box, **Last time** and carrying to-dos send nothing to an AI provider. The project note goes to your provider with live cards and answers. With memory on, each live card and answer also sends the recaps and to-dos (not transcripts) of up to five earlier meetings in that project, newest first, about 6,000 characters at most. Meetings of other projects, meetings in no project and deleted meetings are never sent.
+
+**Deleting a meeting** removes its text from **Last time** and project memory straight away. To-dos carried from it stay in the new meeting and say they were carried from a deleted meeting.
 
 ### Interrupted meetings
 
@@ -461,6 +477,7 @@ This build is **not** fully local. Choosing **Whisper** keeps speech-to-text on 
 | **Extract** | Recent transcript (about 400 words) | OpenAI or Anthropic |
 | **Summarize** (History) | The meeting's saved transcript and title | OpenAI or Anthropic |
 | **Ask** next to Ask your past meetings (History), whole history or one project | Your question and short excerpts, title and date of up to five matching saved meetings (only those in the chosen project, if one is chosen) | OpenAI or Anthropic |
+| Live cards and answers in a project with **Use earlier meetings in this project** on (off by default, confirmed once per project) | Also the recaps and to-dos of up to five earlier meetings in that project, about 6,000 characters, and the project note (the note is sent whenever a project is chosen) | OpenAI or Anthropic |
 | Company research (Anthropic only, during a meeting) | Recent transcript to find names, then web searches about them | Anthropic |
 | **Test AI** | A short test message | OpenAI or Anthropic |
 | **Web Speech** mode | Microphone audio | The browser vendor's speech service |
@@ -482,7 +499,7 @@ The app also contacts outside services without meeting content: market data (EIA
 - **Asking:** by voice with the wake word, or typed in the question box once consent is recorded. Typed questions are refused before consent.
 - **Speakers:** no speaker identification. **Others only** does not keep your words out of cards.
 - **Materials:** the app makes cards and an action-item list. It does not create plans, documents, slides or code changes.
-- **Memory:** no memory carries over from one meeting to the next. Starting the next meeting after **End** clears the live transcript, cards and to-dos.
+- **Memory:** nothing carries over unless you choose a project and turn on **Use earlier meetings in this project**, which sends recaps and to-dos of earlier meetings in that project to your provider. Starting the next meeting after **End** clears the live transcript, cards and to-dos; use **Carry chosen into this meeting** to keep open to-dos.
 - **To-dos:** saved tasks are reviewed and exported in History; the live panel does not resume a past meeting after a refresh.
 - **Transcript cleanup:** changes the screen only, not the saved transcript.
 - **Exports:** CSV has saved card rows only, excluding deleted cards. Tasks use a separate text export.

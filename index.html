@@ -924,6 +924,47 @@ html, body {
 .msft-btn.secondary { background: var(--surface2); color: var(--text2); border-color: var(--border2); font-weight: 400; }
 .msft-btn.secondary:hover { background: var(--surface3); }
 .msft-select { font-size: 12px; padding: 4px 7px; border-radius: var(--radius); border: 1px solid var(--border2); background: var(--surface); color: var(--text); width: 100%; margin: 5px 0; font-family: inherit; outline: none; }
+
+/* Recurring meetings: project picker, Last time, carry-forward and project memory. */
+.live-project { width: 150px; min-width: 110px; flex: 0 1 150px; cursor: pointer; }
+.project-strip { background: var(--surface); border-bottom: 1px solid var(--border); padding: 8px 14px; flex-shrink: 0; }
+.ps-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--text2); }
+.ps-head strong { color: var(--text); font-size: 13px; }
+.ps-head .ps-sub { color: var(--text3); flex: 1; min-width: 120px; }
+.ps-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); grid-auto-flow: dense; gap: 10px 14px; margin-top: 8px; max-height: 44vh; overflow-y: auto; }
+.ps-memory { grid-column: span 2; }
+.ps-tabs { display: none; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.ps-tabs .btn.active { background: var(--accent-bg); border-color: var(--accent-border); color: var(--text); }
+.ps-col.confirming .hint { display: none; }
+@media (max-width: 1100px) { .todo-panel { max-height: 140px; } .transcript { min-height: 64px; } }
+/* On a narrower window the four panels become tabs, so nothing is squeezed, clipped or scrolled out of sight. */
+@media (max-width: 1100px) {
+  .ps-tabs { display: flex; }
+  .ps-body { display: block; max-height: 235px; }
+  .ps-body .ps-col { display: none; }
+  .ps-body .ps-col.active { display: block; }
+}
+.ps-body.collapsed { display: none; }
+.ps-col { background: var(--surface2); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 9px 11px; font-size: 12px; color: var(--text2); min-width: 0; }
+.ps-col h4 { margin: 0 0 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text3); display: flex; align-items: center; gap: 5px; }
+.ps-col .hint { font-size: 11px; color: var(--text3); margin: 5px 0 0; line-height: 1.45; }
+.ps-col textarea { width: 100%; min-height: 54px; resize: vertical; box-sizing: border-box; font-family: inherit; font-size: 12px; padding: 6px 8px; border-radius: var(--radius); border: 1px solid var(--border2); background: var(--surface); color: var(--text); }
+.ps-empty { text-align: center; color: var(--text3); padding: 6px 4px; line-height: 1.5; }
+.ps-empty i { font-size: 22px; display: block; margin-bottom: 3px; opacity: 0.7; }
+.lt-title { color: var(--text); font-weight: 600; font-size: 13px; }
+.lt-date { color: var(--text3); font-size: 11px; margin-bottom: 4px; }
+.lt-recap { line-height: 1.5; }
+.lt-recap ul { margin: 3px 0 0 16px; padding: 0; }
+.lt-todo { display: flex; gap: 6px; align-items: flex-start; padding: 3px 0; cursor: pointer; line-height: 1.4; }
+.lt-todo input { margin-top: 2px; accent-color: var(--green); }
+.lt-todo small { display: block; color: var(--text3); font-size: 10px; }
+.ps-memory label.mem-opt { display: flex; gap: 7px; align-items: flex-start; color: var(--text); font-weight: 600; cursor: pointer; }
+.mem-confirm { display: none; margin-top: 7px; padding: 8px 9px; border: 1px solid var(--accent-border); background: var(--accent-bg); border-radius: var(--radius); color: var(--text); line-height: 1.45; }
+.mem-confirm .row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.mem-used { margin-top: 6px; color: var(--text2); line-height: 1.5; }
+.mem-used a, .card-source a { color: var(--accent); cursor: pointer; text-decoration: underline; }
+.card-source { margin-top: 8px; font-size: 11px; color: var(--text3); display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+.todo-from { font-size: 10px; color: var(--accent); display: block; }
 </style>
 </head>
 <body>
@@ -948,6 +989,8 @@ html, body {
     <!-- Session -->
     <span id="meetingBadge" class="meeting-badge">No session</span>
     <input type="text" id="meetingTitle" class="session-title-input" placeholder="Session title..." />
+    <select id="liveProject" class="session-title-input live-project" aria-label="Project for this meeting" title="File this meeting in a project. Choose one before you press Record to see what was left open last time." onchange="onLiveProjectChange()"><option value="">No project</option></select>
+    <button class="btn small" onclick="newLiveProject()" title="Make a new project" aria-label="Make a new project"><i class="ti ti-folder-plus" aria-hidden="true"></i></button>
     <button class="btn small" onclick="startMeeting()" id="startMeetingBtn"><i class="ti ti-player-record" aria-hidden="true"></i> Record</button>
     <button class="btn small danger" onclick="endMeeting()" id="endMeetingBtn" style="display:none;"><i class="ti ti-player-stop" aria-hidden="true"></i> End</button>
     <!-- Spacer -->
@@ -994,6 +1037,47 @@ html, body {
   </div>
 
   <div class="key-bar" id="keyBar" style="display:none"></div>
+
+  <div class="project-strip" id="projectStrip" style="display:none">
+    <div class="ps-head">
+      <i class="ti ti-folder" aria-hidden="true"></i><strong id="psName">Project</strong>
+      <span class="ps-sub" id="psSummary"></span>
+      <button class="btn small" id="psToggle" onclick="toggleProjectStrip()" aria-expanded="true" title="Show or hide Last time, to-dos, the note and project memory"><i class="ti ti-chevron-up" id="psChevron" aria-hidden="true"></i> <span id="psToggleText">Hide</span></button>
+    </div>
+    <div class="ps-tabs" id="psTabs" role="tablist" aria-label="Project panels">
+      <button class="btn small active" role="tab" data-tab="previous" onclick="setPsTab('previous')"><i class="ti ti-history" aria-hidden="true"></i> Last time</button>
+      <button class="btn small" role="tab" data-tab="open" onclick="setPsTab('open')"><i class="ti ti-checklist" aria-hidden="true"></i> <span id="psTabOpen">Still open</span></button>
+      <button class="btn small" role="tab" data-tab="note" onclick="setPsTab('note')"><i class="ti ti-notes" aria-hidden="true"></i> Project note</button>
+      <button class="btn small" role="tab" data-tab="memory" onclick="setPsTab('memory')"><i class="ti ti-brain" aria-hidden="true"></i> <span id="psTabMemory">Project memory</span></button>
+    </div>
+    <div class="ps-body" id="lastTimePanel">
+      <section class="ps-col active" data-tab="previous" aria-label="Last time">
+        <h4><i class="ti ti-history" aria-hidden="true"></i> Last time</h4>
+        <div id="ltPrevious"></div>
+      </section>
+      <section class="ps-col" data-tab="open" aria-label="Still open from earlier meetings">
+        <h4><i class="ti ti-checklist" aria-hidden="true"></i> Still open</h4>
+        <div id="ltTodos"></div>
+        <button class="btn small" id="ltCarryBtn" onclick="carryChosenTodos()" disabled title="Copy the ticked to-dos into this meeting. Ticking one off here also closes it in the earlier meeting."><i class="ti ti-arrow-forward-up" aria-hidden="true"></i> Carry chosen into this meeting</button>
+      </section>
+      <section class="ps-col" data-tab="note" aria-label="Project note">
+        <h4><i class="ti ti-notes" aria-hidden="true"></i> Project note</h4>
+        <textarea id="projectNote" maxlength="1000" placeholder="Purpose, people, jargon. For example: Weekly pricing sync with Alex and Jamie. TTM means time to market."></textarea>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:5px;"><button class="btn small" onclick="saveProjectNote()"><i class="ti ti-device-floppy" aria-hidden="true"></i> Save note</button><span id="noteStatus" class="hint" role="status"></span></div>
+        <p class="hint">Used like the Context box: it is sent to your AI provider with live cards and answers.</p>
+      </section>
+      <section class="ps-col ps-memory" data-tab="memory" id="memoryCol" aria-label="Project memory">
+        <h4><i class="ti ti-brain" aria-hidden="true"></i> Project memory</h4>
+        <label class="mem-opt"><input type="checkbox" id="memoryToggle" onchange="onMemoryToggle(this)"> <span>Use earlier meetings in this project</span></label>
+        <p class="hint" id="memoryHint">Off by default. When on, recaps and to-dos from this project's earlier meetings (at most 5, about 6,000 characters) are sent to your AI provider with each live card and spoken answer, so Meeteor can say what you decided last time. Nothing from other projects or unfiled meetings is sent.</p>
+        <div class="mem-confirm" id="memoryConfirm" role="alertdialog" aria-label="Confirm project memory">
+          Earlier meeting text will be sent to <strong id="memoryProvider">your AI provider</strong>: recaps and to-dos from this project's earlier meetings, with each live card and spoken answer. Their privacy terms apply. You confirm this once for this project and can turn it off at any time.
+          <div class="row"><button class="btn small primary" onclick="confirmProjectMemory()">Yes, use earlier meetings</button><button class="btn small" onclick="cancelProjectMemory()">Keep it off</button></div>
+        </div>
+        <div class="mem-used" id="memoryUsed" aria-live="polite"></div>
+      </section>
+    </div>
+  </div>
 
   <div class="controls-bar">
     <div class="ctrl-group">
@@ -1464,6 +1548,237 @@ function updateCaptureIndicator() {
   document.documentElement.style.setProperty('--capture-clearance', clearance + 'px');
 }
 
+// ── Recurring meetings: project picker, Last time, carry-forward, project memory ──
+let _lastTime = null, _memoryMeetings = [];
+function liveProjectId() { const v = document.getElementById('liveProject').value; return v ? Number(v) : null; }
+function fmtDay(iso) { const d = iso ? new Date(iso) : null; return d && !isNaN(d) ? d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : 'unknown date'; }
+
+async function loadLiveProjects(selectId) {
+  try {
+    const r = await fetch('/projects');
+    const d = await r.json();
+    const sel = document.getElementById('liveProject');
+    const keep = selectId !== undefined ? String(selectId) : sel.value;
+    sel.innerHTML = '<option value="">No project</option>' + (d.projects || []).map(p => '<option value="' + p.id + '">' + esc(p.name) + '</option>').join('');
+    sel.value = [...sel.options].some(o => o.value === keep) ? keep : '';
+    await loadLastTime();
+  } catch (e) { /* the picker stays as it was */ }
+}
+
+async function newLiveProject() {
+  const name = prompt('Name the new project (for example, Weekly pricing sync):');
+  if (!name || !name.trim()) return;
+  try {
+    const r = await fetch('/projects', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
+    const d = await r.json();
+    if (!r.ok) { alert(d.message || 'The project was not made. Try another name.'); return; }
+    await loadLiveProjects(d.id);
+    if (currentMeetingId) await onLiveProjectChange();
+  } catch (e) { alert('The project was not made: Meeteor did not respond. Try again.'); }
+}
+
+async function onLiveProjectChange() {
+  _memoryMeetings = [];
+  if (currentMeetingId) {   // the running meeting moves with the picker
+    try {
+      const r = await fetch('/meeting/' + currentMeetingId + '/project', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ projectId: liveProjectId() }) });
+      if (!r.ok) alert('The running meeting could not be moved to that project. You can file it from History afterwards.');
+    } catch (e) { alert('The running meeting could not be moved: Meeteor did not respond. You can file it from History afterwards.'); }
+  }
+  setStripOpen(true);
+  await loadLastTime();
+}
+
+function setStripOpen(open) {
+  document.getElementById('lastTimePanel').classList.toggle('collapsed', !open);
+  document.getElementById('psToggle').setAttribute('aria-expanded', String(open));
+  document.getElementById('psToggleText').textContent = open ? 'Hide' : 'Show Last time and memory';
+  document.getElementById('psChevron').className = open ? 'ti ti-chevron-up' : 'ti ti-chevron-down';
+}
+function setPsTab(name) {
+  document.querySelectorAll('#psTabs .btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('#lastTimePanel .ps-col').forEach(c => c.classList.toggle('active', c.dataset.tab === name));
+}
+function toggleProjectStrip() { setStripOpen(document.getElementById('lastTimePanel').classList.contains('collapsed')); }
+
+async function loadLastTime() {
+  const strip = document.getElementById('projectStrip');
+  const id = liveProjectId();
+  if (!id) { strip.style.display = 'none'; _lastTime = null; return; }
+  strip.style.display = '';
+  try {
+    const r = await fetch('/project/' + id + '/lasttime?live=' + (currentMeetingId || 0));
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.message || 'failed');
+    if (liveProjectId() !== id) return;
+    _lastTime = d;
+    renderLastTime();
+  } catch (e) {
+    _lastTime = null;
+    document.getElementById('ltPrevious').innerHTML = '<div class="ps-empty"><i class="ti ti-plug-off" aria-hidden="true"></i>Could not load this project\'s earlier meetings. Check your connection, then pick the project again.</div>';
+  }
+}
+
+function carriedKey(meetingId, todoId, index) { return meetingId + ':' + (todoId === null || todoId === undefined ? 'i' + index : todoId); }
+function stillOpenTodos() {
+  if (!_lastTime) return [];
+  const staged = new Set(todos.filter(t => t.carried && t.carried.meetingId).map(t => carriedKey(t.carried.meetingId, t.carried.todoId, t.carried.index)));
+  return _lastTime.open_todos.filter(t => !staged.has(carriedKey(t.meetingId, t.id, t.index)));
+}
+
+function renderLastTime() {
+  const d = _lastTime;
+  if (!d) return;
+  document.getElementById('psName').textContent = d.project.name;
+  const prev = d.previous;
+  const box = document.getElementById('ltPrevious');
+  if (!prev) {
+    box.innerHTML = '<div class="ps-empty"><i class="ti ti-calendar-plus" aria-hidden="true"></i>No earlier meetings in this project yet. Record this one and it will be here next time.</div>';
+  } else {
+    let recap;
+    if (prev.recap) {
+      const list = (items, label) => items.length ? '<div><strong>' + label + '</strong><ul>' + items.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></div>' : '';
+      recap = '<div class="lt-recap">' + esc(prev.recap.summary) + list(prev.recap.decisions, 'Decisions') + list(prev.recap.open_questions, 'Open questions') + '</div>';
+    } else {
+      recap = '<div class="lt-recap" style="color:var(--text3)">No recap was written for this meeting. Open it in History and press Summarize to get one.</div>';
+    }
+    box.innerHTML = '<div class="lt-title">' + esc(prev.title) + '</div><div class="lt-date">' + fmtDay(prev.started_at) + '</div>' + recap
+      + '<div style="margin-top:6px"><a style="color:var(--accent);cursor:pointer;text-decoration:underline" onclick="openSourceMeeting(' + prev.id + ')">Open this meeting</a></div>';
+  }
+  const open = stillOpenTodos();
+  const list = document.getElementById('ltTodos');
+  list.innerHTML = open.length
+    ? open.map((t, i) => '<label class="lt-todo"><input type="checkbox" checked data-i="' + i + '" onchange="ltTodoChanged()"><span>' + esc(t.text) + '<small>from ' + esc(t.meetingTitle) + ' · ' + fmtDay(t.meetingStartedAt) + '</small></span></label>').join('')
+    : '<div class="ps-empty"><i class="ti ti-circle-check" aria-hidden="true"></i>' + (d.meeting_count ? 'Nothing is left open from earlier meetings.' : 'No to-dos yet.') + '</div>';
+  ltTodoChanged();
+  const note = document.getElementById('projectNote');
+  if (document.activeElement !== note) note.value = d.project.note || '';
+  const mem = d.project.memory;
+  document.getElementById('memoryToggle').checked = !!mem.enabled;
+  document.getElementById('memoryProvider').textContent = mem.provider_label || 'your AI provider';
+  renderMemoryUsed();
+  document.getElementById('psTabOpen').textContent = 'Still open (' + open.length + ')';
+  document.getElementById('psTabMemory').textContent = 'Memory ' + (mem.enabled ? 'on' : 'off');
+  document.getElementById('psSummary').textContent = (d.meeting_count ? d.meeting_count + ' earlier meeting' + (d.meeting_count === 1 ? '' : 's') : 'no earlier meetings')
+    + ' · ' + (open.length ? open.length + ' to-do' + (open.length === 1 ? '' : 's') + ' still open' : 'nothing open')
+    + ' · memory ' + (mem.enabled ? 'on' : 'off');
+}
+
+function ltTodoChanged() {
+  document.getElementById('ltCarryBtn').disabled = !document.querySelector('#ltTodos input:checked');
+}
+
+async function carryChosenTodos() {
+  if (_meetingEnded && !currentMeetingId) { _meetingEnded = false; clearAll(); }   // the last meeting's leftovers must not ride along
+  const open = stillOpenTodos();
+  let added = 0;
+  document.querySelectorAll('#ltTodos input:checked').forEach(box => {
+    const t = open[Number(box.dataset.i)];
+    if (!t) return;
+    todos.push({ id: Math.max(Date.now(), ...todos.map(item => item.id + 1)), text: t.text, done: false, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      carried: { meetingId: t.meetingId, todoId: t.id, index: t.index, text: t.text, title: t.meetingTitle, startedAt: t.meetingStartedAt } });
+    added++;
+  });
+  if (!added) return;
+  renderTodos();
+  if (!todoOpen) toggleTodo();
+  await saveTodosToDb();
+  await loadLastTime();
+}
+
+function carriedLabel(t) {
+  if (!t.carried) return '';
+  if (t.carried.deleted || !t.carried.meetingId) return '<span class="todo-from">carried from a deleted meeting</span>';
+  return '<span class="todo-from">carried from "' + esc(t.carried.title || 'an earlier meeting') + '"' + (t.carried.startedAt ? ' · ' + fmtDay(t.carried.startedAt) : '') + '</span>';
+}
+
+async function saveProjectNote() {
+  const id = liveProjectId();
+  if (!id) return;
+  const status = document.getElementById('noteStatus');
+  try {
+    const r = await fetch('/project/' + id + '/note', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note: document.getElementById('projectNote').value }) });
+    const d = await r.json();
+    status.textContent = r.ok ? 'Saved.' : (d.message || 'The note was not saved. Try again.');
+    if (r.ok && _lastTime) _lastTime.project.note = d.note;
+  } catch (e) { status.textContent = 'The note was not saved: Meeteor did not respond. Try again.'; }
+}
+
+async function setProjectMemory(id, enabled, confirmed) {
+  try {
+    const r = await fetch('/project/' + id + '/memory', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled, confirm: confirmed }) });
+    const d = await r.json();
+    if (!r.ok) { alert(d.message || 'Project memory could not be changed. Try again.'); document.getElementById('memoryToggle').checked = false; return false; }
+    if (_lastTime) _lastTime.project = d.project;
+    renderLastTime();
+    return true;
+  } catch (e) { alert('Project memory could not be changed: Meeteor did not respond. Try again.'); return false; }
+}
+async function onMemoryToggle(box) {
+  const id = liveProjectId();
+  if (!id || !_lastTime) { box.checked = false; return; }
+  document.getElementById('memoryConfirm').style.display = 'none';
+  document.getElementById('memoryCol').classList.remove('confirming');
+  if (!box.checked) { _memoryMeetings = []; await setProjectMemory(id, false, false); return; }
+  if (_lastTime.project.memory.consented) { await setProjectMemory(id, true, false); return; }
+  if (!_lastTime.project.memory.provider_label) { box.checked = false; alert('No AI key is saved yet, so there is nothing to send earlier meetings to. Open Settings, add your key, then turn this on.'); return; }
+  box.checked = false;   // stays off until the customer confirms
+  document.getElementById('memoryProvider').textContent = _lastTime.project.memory.provider_label;
+  const confirmBox = document.getElementById('memoryConfirm');
+  setPsTab('memory');
+  document.getElementById('memoryCol').classList.add('confirming');
+  confirmBox.style.display = 'block';
+  confirmBox.scrollIntoView({ block: 'nearest' });   // the warning must be on screen before the customer decides
+}
+async function confirmProjectMemory() {
+  const id = liveProjectId();
+  if (!id) return;
+  if (await setProjectMemory(id, true, true)) { document.getElementById('memoryConfirm').style.display = 'none'; document.getElementById('memoryCol').classList.remove('confirming'); }
+}
+function cancelProjectMemory() { document.getElementById('memoryCol').classList.remove('confirming'); document.getElementById('memoryConfirm').style.display = 'none'; document.getElementById('memoryToggle').checked = false; }
+
+function renderMemoryUsed() {
+  const el = document.getElementById('memoryUsed');
+  const on = _lastTime && _lastTime.project.memory.enabled;
+  if (!on) { el.textContent = ''; return; }
+  el.innerHTML = _memoryMeetings.length
+    ? 'Sent with the last card or answer: ' + _memoryMeetings.map(m => '<a onclick="openSourceMeeting(' + m.id + ')">' + esc(m.title) + ' (' + fmtDay(m.started_at) + ')</a>').join(', ') + '.'
+    : 'On. Each live card and answer will say which earlier meetings were sent.';
+}
+function noteMemory(meta) {
+  if (!meta || !meta.memory) return;
+  _memoryMeetings = meta.memory.used ? meta.memory.meetings : [];
+  renderMemoryUsed();
+}
+// What the live page asks of /proxy for this project. The server decides whether earlier meetings are sent.
+function projectMeeteor(extra) {
+  const id = liveProjectId();
+  if (!id) return undefined;
+  return Object.assign({ projectId: id, meetingId: currentMeetingId || 0, memory: !!(_lastTime && _lastTime.project.memory.enabled) }, extra || {});
+}
+function sourcesFromAnswer(text, meta) {
+  const used = meta && meta.memory && meta.memory.used ? meta.memory.meetings : [];
+  const tags = [];
+  const clean = String(text || '').replace(/\s*\[(M\d+)\]/g, (_, tag) => { tags.push(tag); return ''; }).trim();
+  return { text: clean, sources: used.filter(m => tags.includes(m.key)).map(m => ({ id: m.id, title: m.title, started_at: m.started_at })) };
+}
+function attachCardSources(items, meta) {
+  const used = meta && meta.memory && meta.memory.used ? meta.memory.meetings : [];
+  items.forEach(c => {
+    const tags = Array.isArray(c.sources) ? c.sources : [];
+    c._src = used.filter(m => tags.includes(m.key)).map(m => ({ id: m.id, title: m.title, started_at: m.started_at }));
+    c.sources = c._src.map(m => m.id);
+  });
+}
+function sourceLine(list) {
+  if (!list || !list.length) return '';
+  return '<div class="card-source"><i class="ti ti-history" aria-hidden="true"></i> From ' + list.map(m => '<a onclick="openSourceMeeting(' + m.id + ')" title="Open this earlier meeting in History">' + esc(m.title) + ' · ' + fmtDay(m.started_at) + '</a>').join(', ') + '</div>';
+}
+async function openSourceMeeting(id) {
+  await openHistory();
+  openMeetingById(id);
+}
+
 async function startMeeting() {
   if (currentMeetingId) return;
   // Text captured in an earlier meeting must not be saved or shared under this one's consent.
@@ -1474,7 +1789,7 @@ async function startMeeting() {
   try {
     const r = await fetch('/meeting/start', {
       method: 'POST', headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({ title, context: ctx })
+      body: JSON.stringify({ title, context: ctx, projectId: liveProjectId() })
     });
     if (r.status === 402) { openPaywall(); return; }
     const d = await r.json();
@@ -1486,6 +1801,8 @@ async function startMeeting() {
     document.getElementById('endMeetingBtn').style.display = '';
     document.getElementById('meetingTitle').value = title;
     autoSaveTimer = setInterval(autoSave, 15000);
+    if (todos.length) await saveTodosToDb();   // to-dos carried forward before Record
+    if (liveProjectId()) { setStripOpen(false); loadLastTime(); }
   } catch(e) { alert('Start meeting failed: ' + e.message); }
 }
 
@@ -1532,6 +1849,8 @@ async function endMeeting() {
     document.getElementById('meetingTitle').value = '';
     currentMeetingId = null;
     updateCaptureIndicator();
+    _memoryMeetings = [];
+    loadLastTime();   // this meeting is now 'last time'
   } catch(e) { alert('End meeting failed: ' + e.message); }
   finally { endButton.disabled = false; }
 }
@@ -1800,6 +2119,7 @@ async function openHistory() {
 
 function closeHistory() {
   document.getElementById('historyPanel').classList.remove('open');
+  loadLiveProjects();   // projects made or changed in History show in the picker
 }
 
 function backToList() {
@@ -2128,6 +2448,7 @@ async function loadMeetingDetail(id, title) {
           <span class="hist-card-tag ${tagClass}">${esc(c.tag || 'general')}</span>
           <div class="hist-card-title">${c.pinned ? '<i class="ti ti-pin" aria-hidden="true" style="color:#3b82f6;"></i> ' : ''}${esc(c.title || '')}</div>
           <div class="hist-card-body">${esc(c.body || '')}</div>
+          ${(c.sources || []).length ? '<div class="hist-card-time">From ' + c.sources.map(m => esc(m.title) + ' (' + fmtDay(m.started_at) + ')').join(', ') + '</div>' : ''}
           ${t ? '<div class="hist-card-time">' + t + '</div>' : ''}`;
         cardsEl.appendChild(el);
       });
@@ -2465,7 +2786,7 @@ function renderTodos() {
   body.innerHTML = todos.map(t => `
     <div class="todo-item" id="todo-${t.id}">
       <input type="checkbox" id="chk-${t.id}" ${t.done ? 'checked' : ''} onchange="toggleTodoDone(${t.id})" />
-      <label for="chk-${t.id}" class="${t.done ? 'done' : ''}">${esc(t.text)} <span style="font-size:10px;color:var(--text3);">${t.time}</span></label>
+      <label for="chk-${t.id}" class="${t.done ? 'done' : ''}">${esc(t.text)} <span style="font-size:10px;color:var(--text3);">${t.time}</span>${carriedLabel(t)}</label>
       <button class="del-btn" onclick="deleteTodo(${t.id})" title="Remove"><i class="ti ti-x" aria-hidden="true"></i></button>
     </div>`).join('');
 }
@@ -2482,7 +2803,7 @@ async function aiExtractTodos() {
       method: 'POST', headers: {'Content-Type':'application/json'},
       body: JSON.stringify({
         model: 'claude-sonnet-4-20250514',
-        max_tokens: 600,
+        max_tokens: 600, meeteor: projectMeeteor({ memory: false }),
         system: 'Extract action items and to-dos from this meeting transcript. Return ONLY a JSON array of strings — each string is one clear, concise action item starting with a verb. No markdown, no explanation. If no clear action items exist, return []. Example: ["Follow up with Chad on DOI migration timeline","Send integration architecture doc to Tyler","Schedule Phase 1 kickoff for week of July 13"]',
         messages: [{ role: 'user', content: 'Transcript:\n\n' + transcript.split(' ').slice(-400).join(' ') }]
       })
@@ -2515,10 +2836,20 @@ async function saveTodosToDb() {
   if (!currentMeetingId) return;
   // Store todos as JSON in a lightweight update
   try {
-    await fetch('/meeting/todos', {
+    const r = await fetch('/meeting/todos', {
       method: 'POST', headers: {'Content-Type':'application/json'},
       body: JSON.stringify({ id: currentMeetingId, todos: JSON.stringify(todos) })
     });
+    // The server checks each carried item and keeps its label; take that back so the list shows it.
+    const d = await r.json();
+    if (Array.isArray(d.todos)) {
+      let changed = false;
+      d.todos.forEach(saved => {
+        const mine = todos.find(t => t.id === saved.id);
+        if (mine && JSON.stringify(mine.carried) !== JSON.stringify(saved.carried)) { if (saved.carried) mine.carried = saved.carried; else delete mine.carried; changed = true; }
+      });
+      if (changed) renderTodos();
+    }
   } catch(e) {}
 }
 
@@ -2604,6 +2935,7 @@ async function init() {
   });
   loadDocuments();
   checkInterruptedMeetings();
+  loadLiveProjects();
   populateMicList();
   stopViz();
   initLocalControlChannel();
@@ -3684,17 +4016,20 @@ ${transcript_final.slice(-4000)}
 Answer in 1-3 short sentences, conversationally — this will be read aloud, so no markdown, no bullet points, no code blocks. If you don't have enough information to answer confidently, say so briefly rather than guessing.`;
 
   let answer;
+  let answerSources = [];
   if (!mayShareMeetingText()) { setPresenceState(listening ? 'listening' : 'idle'); return; }
   try {
     const resp = await fetch('/proxy', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: 'claude-sonnet-4-20250514', max_tokens: 300, system,
+        model: 'claude-sonnet-4-20250514', max_tokens: 300, system, meeteor: projectMeeteor(),
         messages: [{ role: 'user', content: question }]
       })
     });
     const data = await resp.json();
     answer = data?.content?.[0]?.text?.trim();
+    noteMemory(data?.meeteor);
+    if (answer) { const labelled = sourcesFromAnswer(answer, data?.meeteor); answer = labelled.text; answerSources = labelled.sources; }
     if (!answer) {
       dbg('Addressed question returned no answer');
       if (options.typed) showAskNotice((typeof data?.error === 'string' && data.error) || data?.error?.message || 'The AI did not return an answer. Check your key in Settings and try again.');
@@ -3710,7 +4045,7 @@ Answer in 1-3 short sentences, conversationally — this will be read aloud, so 
   // failure logging the card (e.g. no meeting started, so nothing to persist
   // to) must never be able to silently prevent the answer from being spoken.
   try {
-    addCards([{ tag: 'board-member', title: question.length > 60 ? question.slice(0, 60) + '…' : question, body: answer }]);
+    addCards([{ tag: 'board-member', title: question.length > 60 ? question.slice(0, 60) + '…' : question, body: answer, _src: answerSources, sources: answerSources.map(m => m.id) }]);
   } catch(e) { dbg('Addressed question: card creation failed (speaking anyway): ' + e.message); }
   try {
     await speakAnswer(answer);
@@ -3986,7 +4321,7 @@ If nothing noteworthy, return [].`;
       headers: {'Content-Type':'application/json'},
       body: JSON.stringify({
         model: 'claude-sonnet-4-20250514',
-        max_tokens: maxTokens,
+        max_tokens: maxTokens, meeteor: projectMeeteor(),
         system,
         messages: [{role:'user', content:'Recent transcript (~200 words):\n\n"' + recent + '"\n\nSurface relevant insight cards.'}]
       })
@@ -4006,7 +4341,8 @@ If nothing noteworthy, return [].`;
       if (arrMatch) {
         try {
           const items = JSON.parse(arrMatch[0]);
-          if (Array.isArray(items) && items.length) addCards(items);
+          noteMemory(data.meeteor);
+          if (Array.isArray(items) && items.length) { attachCardSources(items, data.meeteor); addCards(items); }
           else dbg('Analysis: no cards generated');
         } catch(e) { dbg('AI card response could not be parsed'); }
       } else {
@@ -4045,7 +4381,7 @@ function addCards(items) {
     el.dataset.born = Date.now();                       // for auto-clear timer
     el.dataset.raw = c.body || '';                      // raw body text — for future appends + persistence
     el.dataset.title = (c.title || '').trim().toLowerCase();
-    el.innerHTML = `<div class="card-actions"><button class="card-btn pin-btn" title="Pin" onclick="pinCard(this)"><i class="ti ti-pin" aria-hidden="true"></i></button><button class="card-btn del-btn" title="Delete" onclick="deleteCard(this)"><i class="ti ti-trash" aria-hidden="true"></i></button></div><span class="tag tag-${esc(c.tag||'general')}">${esc((c.tag||'general').replace('-',' '))}</span><div class="card-title">${esc(c.title||'')}</div><div class="card-body">${fmtBody(c.body||'')}</div>`;
+    el.innerHTML = `<div class="card-actions"><button class="card-btn pin-btn" title="Pin" onclick="pinCard(this)"><i class="ti ti-pin" aria-hidden="true"></i></button><button class="card-btn del-btn" title="Delete" onclick="deleteCard(this)"><i class="ti ti-trash" aria-hidden="true"></i></button></div><span class="tag tag-${esc(c.tag||'general')}">${esc((c.tag||'general').replace('-',' '))}</span><div class="card-title">${esc(c.title||'')}</div><div class="card-body">${fmtBody(c.body||'')}</div>${sourceLine(c._src)}`;
     applySearchToCard(el);                              // respect an active filter
     // newest unpinned card goes to the top of the unpinned group (below any pins)
     area.insertBefore(el, area.querySelector('.card:not(.pinned)'));

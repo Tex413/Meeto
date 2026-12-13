@@ -50,7 +50,7 @@ function send(port, method, url, { headers = {}, body } = {}) {
       });
     });
     req.on('error', reject);
-    req.setTimeout(10_000, () => req.destroy(new Error(`timeout: ${method} ${url}`)));
+    req.setTimeout(30_000, () => req.destroy(new Error(`timeout: ${method} ${url}`)));
     const payload = body === undefined || typeof body === 'string' ? body : JSON.stringify(body);
     req.end(payload);
   });

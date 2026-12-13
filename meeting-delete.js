@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 // Deletes one meeting and everything stored for it. Nothing is touched unless the user owns it.
-function createMeetingDeleter({ getDb, dbGet, saveDb, recordingsDir, log, consents }) {
+function createMeetingDeleter({ getDb, dbGet, saveDb, recordingsDir, log, consents, onDeleted }) {
   return function deleteMeeting(meetingId, userId) {
     const notFound = { status: 404, body: { error: 'Not found' } };
     if (!Number.isInteger(meetingId)) return notFound;
@@ -38,6 +38,7 @@ function createMeetingDeleter({ getDb, dbGet, saveDb, recordingsDir, log, consen
     db.run('DELETE FROM cards WHERE meeting_id=?', [meetingId]);
     db.run('DELETE FROM intel_cache WHERE meeting_id=?', [meetingId]);
     db.run('DELETE FROM meetings WHERE id=? AND user_id=?', [meetingId, userId]);
+    if (onDeleted) onDeleted(meetingId, userId);   // project memory and carried to-dos stop pointing at it
     consents.remove(meetingId, userId);   // also saves the database
     saveDb();
     return { status: 200, body: { ok: true } };
