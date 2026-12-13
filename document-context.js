@@ -64,14 +64,14 @@ function rankDocumentChunks(rows, query, queryEmbedding = [], topK = 4) {
   const queryTerms = terms(query);
   const limit = Math.max(1, Math.min(20, Math.floor(Number(topK)) || 4));
   const scored = [];
-  for (const [text, serializedEmbedding, docName] of rows) {
+  for (const [text, serializedEmbedding, docName, docId] of rows) {
     let embedding = [];
     try { embedding = JSON.parse(serializedEmbedding || '[]'); } catch (_) { /* keyword fallback */ }
     const semantic = cosineSim(queryEmbedding, embedding);
     const chunkTerms = terms(text);
     const matches = [...queryTerms].filter(term => chunkTerms.has(term)).length;
     const lexical = queryTerms.size ? matches / queryTerms.size : 0;
-    if (semantic > 0.25 || matches) scored.push({ text, docName, sim: Math.max(semantic, lexical) });
+    if (semantic > 0.25 || matches) scored.push({ text, docName, docId, sim: Math.max(semantic, lexical) });
   }
   return scored.sort((a, b) => b.sim - a.sim).slice(0, limit);
 }

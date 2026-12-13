@@ -48,7 +48,11 @@ async function analyze(server, headers, transcript) {
       return { json: async () => result.body };
     },
   });
-  await vm.runInContext(html.slice(start, end) + '\nmaybeAnalyze();', context);
+  // The page's own helper that tags and labels the excerpts, evaluated beside maybeAnalyze.
+  const helperStart = html.indexOf('function documentContext(');
+  const helperEnd = html.indexOf('\nfunction sourcesFromAnswer(', helperStart);
+  assert.ok(helperStart > 0 && helperEnd > helperStart);
+  await vm.runInContext(html.slice(helperStart, helperEnd) + '\n' + html.slice(start, end) + '\nmaybeAnalyze();', context);
   assert.ok(sentPrompt, 'analysis must call the AI provider');
   return sentPrompt;
 }

@@ -108,7 +108,7 @@ Do not include a license key in a support message.
 
 You need an OpenAI or Anthropic API key for the AI features. Whisper transcription does not need one.
 
-1. Select **Settings** (gear). On first use, when no key is saved, Settings opens by itself and a card says **Add an API key to get started**.
+1. Select **Settings** (gear). On first use, when no key is saved, the checklist **Get ready for your first meeting** and a card saying **Add an API key to get started** each have a button that opens Settings.
 2. Choose **AI Provider**: **OpenAI** or **Anthropic (Claude)**.
 3. Choose a **Model**. OpenAI offers **GPT-4o (recommended)**, **GPT-4o mini (fast & cheap)**, **GPT-4 Turbo** and **o1-mini (reasoning)**. Anthropic offers **Claude Opus 4.7 (most powerful)**, **Claude Sonnet 4.6 (balanced)** and **Claude Haiku 4.5 (fast)**.
 4. Paste the key into **OpenAI API Key** or **Anthropic API Key**, matching the provider.
@@ -117,6 +117,10 @@ You need an OpenAI or Anthropic API key for the AI features. Whisper transcripti
 7. Open Settings again and look for **✓ Key saved** under the key field. The field itself is always blank.
 
 Provider, model, keys and the optional stock symbol are saved on the server for your account. Wake word and injection mode are saved in the browser you are using. Transcript cleanup uses a smaller model chosen by the app (Claude Haiku 4.5 or GPT-4o mini), not your selection.
+
+### Follow the setup checklist
+
+On the main screen, **Get ready for your first meeting** lists three steps: **Save your AI key** (button **Open Settings**), **Test the AI connection** (button **Test AI**) and **Allow the microphone** (button **Start listening**, which opens the consent step before your browser asks). Each shows **Done** or its button, and the checklist hides when all three are done. Test AI sends one short message to your AI provider and counts only if the provider answers; saving a new key or provider means testing again. If the browser blocked the microphone, click the padlock beside the address, allow it, then select **Try again**.
 
 ### Test the connection
 
@@ -270,7 +274,7 @@ A stock badge is optional, and no stock symbol is set to begin with. To add it, 
 4. Check that the file is listed with its size and number of chunks.
 5. To remove it, point at the file, select **Remove**, and confirm.
 
-When you ask a question or cards are analysed, the app looks for passages related to the speech and sends the best matches to your AI provider. There is no document search box, you cannot open a document in the app, and answers do not reliably say which document they used. Documents are the only organisational data source; the app does not connect to your other systems. A scanned PDF with no text layer cannot be indexed.
+When you ask a question or cards are analysed, the app looks for passages related to the speech and sends the best matches to your AI provider, each with its file name and a short tag such as D1. When the AI says it used a passage, the card shows **From document:** and the file name; cards that used no document show none. The name is kept with the card and appears in History, the CSV, the recap file and the transcript download. Words such as "Source: other.pdf" in speech or in a document never create a label. There is no document search box, you cannot open a document in the app, and answers do not reliably say which document they used. Documents are the only organisational data source; the app does not connect to your other systems. A scanned PDF with no text layer cannot be indexed.
 
 ## Manage action items
 
@@ -345,6 +349,19 @@ Recording again in the same meeting adds a new part; earlier parts are kept, and
    **Download spreadsheet (.csv)** saves the list as you see it (owner, due, status, meeting, project, to-do). It opens in Excel, Numbers or Google Sheets with accents and non-English text intact; a cell that starts with = + - or @ is saved as plain text so a spreadsheet cannot run it. Nothing is sent to an AI provider.
 4. Tick **Show completed** to list finished items too, and untick one to reopen it.
 5. If the list is empty it says **Nothing left to do** and explains how items get saved. Only your own meetings are shown. Nothing here is sent to an AI provider.
+
+### Copy a recap for an email
+
+1. Open a finished meeting in **History**.
+2. If it has no recap, select **Summarize** first.
+3. Select **Copy recap**. The message **Recap copied. Paste it into your email.** appears under the buttons.
+4. Paste into your email. The text holds the title, date, summary, decisions and the to-dos with owner and due date. Nothing is sent to an AI provider. With no recap the button says **There is no recap to copy yet. Press Summarize first.**
+
+### Download all your meetings
+
+1. Select **History**, then **All my data** (beside **Open to-dos**).
+2. Your browser saves `meeteor-all-my-data-<date>.json`: every saved meeting with transcript, cards, to-dos, recap, project and project note, plus your project notes. Deleted meetings and cards are left out, and it never holds API keys, your password or license details.
+3. The file is not encrypted. Nothing is sent to an AI provider.
 
 ### Ask your past meetings
 
@@ -427,7 +444,7 @@ This removes the meeting, its transcript, cards, cached research and recording. 
 1. Select **Export CSV** (download icon). Your browser downloads `meetings.csv`.
 2. Open it. There is **one row for each saved card**, with the meeting ID, title, start and end times, word count, and the card's tag, title and text.
 
-The file does **not** contain transcripts, to-dos or recordings. Meetings with no cards are left out. Deleted cards are excluded. Review remaining content before sharing the file.
+A `document_source` column names the uploaded document a card used, or is empty. The file does **not** contain transcripts, to-dos or recordings; for those use **All my data** in History. Meetings with no cards are left out. Deleted cards are excluded. Review remaining content before sharing the file.
 
 ## Clear the live screen
 
@@ -492,6 +509,7 @@ This build is **not** fully local. Choosing **Whisper** keeps speech-to-text on 
 | Live cards and answers in a project with **Use earlier meetings in this project** on (off by default, confirmed once per project) | Also the recaps and to-dos of up to five earlier meetings in that project, about 6,000 characters, and the project note (the note is sent whenever a project is chosen) | OpenAI or Anthropic |
 | Company research (Anthropic only, during a meeting) | Recent transcript to find names, then web searches about them | Anthropic |
 | **Test AI** | A short test message | OpenAI or Anthropic |
+| **Copy recap**, **All my data** | Nothing: text is copied to your clipboard, or a file is saved to your computer | Nobody |
 | **Web Speech** mode | Microphone audio | The browser vendor's speech service |
 | **Send tasks** | Open action-item text | Microsoft |
 
@@ -506,7 +524,7 @@ The app also contacts outside services without meeting content: market data (EIA
 - **Consent:** the announcement wording is not approved by counsel, and the record is the host's statement, not proof. The room camera is turned off.
 - **AI backends:** only OpenAI and Anthropic. LM Studio, Claude Code and Codex cannot be selected.
 - **Local use:** meeting text can leave your network, as listed above.
-- **Sources:** cards and spoken answers do not reliably name their sources.
+- **Sources:** a card shows an uploaded document's name only when the AI reports using a passage from it; it can be wrong, and it cannot name where other facts came from.
 - **Spoken voice:** the first model download can take several minutes and needs access to the model and phonemization hosts. If playback fails, answers remain on cards and the host reads the consent announcement aloud.
 - **Asking:** by voice with the wake word, or typed in the question box once consent is recorded. Typed questions are refused before consent.
 - **Speakers:** no speaker identification. **Others only** does not keep your words out of cards.

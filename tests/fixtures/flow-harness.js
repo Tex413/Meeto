@@ -67,7 +67,7 @@ async function server(t, extraEnv = {}) {
 // capture/voice synthesis are verified separately; this checks their orchestration.
 const PROJECT_HELPERS = ['projectScopeValue', 'projectScopeName', 'loadProjects', 'renderProjectControls', 'setMeetingProjectSelect',
   // The live page's project helpers: what the cards and answers send about the project, and the labels they get back.
-  'esc', 'fmtDay', 'liveProjectId', 'projectMeeteor', 'noteMemory', 'renderMemoryUsed', 'sourcesFromAnswer', 'attachCardSources', 'sourceLine', 'setStripOpen', 'loadLastTime', 'carriedLabel',
+  'esc', 'fmtDay', 'liveProjectId', 'projectMeeteor', 'noteMemory', 'renderMemoryUsed', 'sourcesFromAnswer', 'attachCardSources', 'documentContext', 'docsFromTags', 'docSourceLine', 'sourceLine', 'setStripOpen', 'loadLastTime', 'carriedLabel',
   // Owner and due date helpers used by the to-do screens.
   'escAttr', 'todayLocal', 'fmtDue', 'dueBadge', 'todoMetaHtml', 'ownerDueText', 'ownerDueSuffix', 'renderHistoryTodos', 'saveHistoryTodoField', 'extractSystemPrompt', 'meetingDayForExtract', 'parseExtractedTodos', 'openTodosQuery', 'saveOpenTodoField', 'setTodoFilter'];
 function browserFunctions(names, globals = {}) {

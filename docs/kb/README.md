@@ -19,6 +19,7 @@ This file is an index. It is not a knowledge article.
 - [What are the free trial limits, and is my data deleted?](free-trial.md)
 - [How do I buy and activate a license?](activate-license.md)
 - [How do I set up and test the AI provider?](configure-ai.md)
+- [What is the setup checklist on the main screen?](first-run-checklist.md)
 
 ### Main tasks
 
@@ -33,6 +34,7 @@ This file is an index. It is not a knowledge article.
 - [How do I use the room camera, and what does it detect?](room-camera.md)
 - [What do the market prices and headlines show?](market-strip.md)
 - [How do I add or remove a document for context?](add-documents.md)
+- [How do I see which uploaded document an answer or card came from?](document-sources.md)
 - [How do I create and export action items?](action-items.md)
 - [How do I send action items to Microsoft To Do?](microsoft-to-do.md)
 - [How do I record screen and audio in the desktop app?](record-av.md)
@@ -41,6 +43,8 @@ This file is an index. It is not a knowledge article.
 - [How do I get a recap of a meeting?](summarize-meeting.md)
 - [How do I download a meeting transcript?](download-transcript.md)
 - [How do I download a meeting recap as a Markdown file?](download-recap.md)
+- [How do I copy a meeting recap to paste into an email?](copy-recap.md)
+- [How do I download all my meetings in one file as a backup?](download-all-data.md)
 - [How do I see and tick off all my open action items in one place?](open-todos.md)
 - [How do I ask a question about my past meetings?](ask-past-meetings.md)
 - [How do I group my meetings into projects?](projects.md)

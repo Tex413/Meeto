@@ -138,7 +138,12 @@ function parseStoredSummary(stored) {
   } catch (_) { return null; }
 }
 
-function transcriptExport(meeting) {
+// "Drew on: a.pdf, b.docx" for a card whose document sources the server checked; nothing for other cards.
+function docNames(card) {
+  return (Array.isArray(card && card.doc_sources) ? card.doc_sources : []).map(d => mdLine(d.name)).filter(Boolean);
+}
+
+function transcriptExport(meeting, cards = []) {
   const lines = [meeting.title || 'Untitled meeting', ''];
   const date = meeting.started_at ? new Date(meeting.started_at) : null;
   lines.push('Date: ' + (date && !isNaN(date) ? date.toISOString().replace('T', ' ').slice(0, 16) + ' UTC' : 'unknown'), '');
@@ -149,6 +154,12 @@ function transcriptExport(meeting) {
     lines.push(...(recap.decisions.length ? recap.decisions.map(item => '- ' + item) : ['- None recorded']), '');
     lines.push('Open questions:');
     lines.push(...(recap.open_questions.length ? recap.open_questions.map(item => '- ' + item) : ['- None recorded']), '');
+  }
+  const drawn = cards.filter(card => docNames(card).length);
+  if (drawn.length) {
+    lines.push('CARDS FROM YOUR DOCUMENTS', '=========================');
+    drawn.forEach(card => lines.push('- ' + mdLine(card.title || 'Card') + ' (from document: ' + docNames(card).join(', ') + ')'));
+    lines.push('');
   }
   lines.push('TRANSCRIPT', '==========', (meeting.transcript || '').trim() || '(no transcript saved)', '');
   return lines.join('\r\n');
@@ -383,7 +394,7 @@ function recapMarkdown(meeting, cards) {
     lines.push('## Open questions', '', ...(recap.open_questions && recap.open_questions.length ? recap.open_questions.map(item => '- ' + mdLine(item)) : [none]), '');
   }
   lines.push('## Key cards', '');
-  if (cards.length) cards.forEach(card => lines.push('- **' + mdLine(card.title || card.tag || 'Card') + '**: ' + mdLine(card.body)));
+  if (cards.length) cards.forEach(card => lines.push('- **' + mdLine(card.title || card.tag || 'Card') + '**: ' + mdLine(card.body) + (docNames(card).length ? ' _(from document: ' + docNames(card).join(', ') + ')_' : '')));
   else lines.push('_No cards were saved for this meeting._');
   lines.push('', '## Action items', '');
   const todos = parseTodos(meeting.todos);
@@ -393,6 +404,23 @@ function recapMarkdown(meeting, cards) {
     ? '_Recap written by AI from the saved transcript' + (recap.created_at ? ' on ' + String(recap.created_at).slice(0, 10) : '') + '. Check it against the transcript before relying on it._'
     : '_Exported from Meeteor._', '');
   return lines.join('\n');
+}
+
+// Plain text for pasting into an email: title, date, summary, decisions and to-dos with owner and due date.
+// Returns null when the meeting has no usable recap, so the caller can say so instead of copying nothing.
+function recapEmailText(meeting) {
+  const recap = parseStoredSummary(meeting.summary);
+  if (!recap || !mdLine(recap.summary)) return null;
+  const date = meeting.started_at ? new Date(meeting.started_at) : null;
+  const lines = [mdLine(meeting.title) || 'Untitled meeting',
+    'Date: ' + (date && !isNaN(date) ? date.toISOString().slice(0, 10) : 'unknown'), ''];
+  lines.push('Summary', mdLine(recap.summary), '');
+  const decisions = (recap.decisions || []).map(mdLine).filter(Boolean);
+  if (decisions.length) lines.push('Decisions', ...decisions.map(item => '- ' + item), '');
+  const todos = parseTodos(meeting.todos);
+  lines.push('To-dos');
+  lines.push(...(todos.length ? todos.map(todo => (todo.done ? '[x] ' : '[ ] ') + mdLine(todo.text) + ownerDueLine(todo)) : ['None recorded.']));
+  return lines.join('\n') + '\n';
 }
 
 // ── Asking about past meetings ──────────────────────────────────────────────
@@ -503,7 +531,7 @@ function projectTodosText(projectName, meetings) {
 }
 
 module.exports = {
-  checkName, isInterrupted, projectTodosText, MAX_TITLE, MAX_PROJECT_NAME,
+  parseTodos, recapEmailText, docNames, checkName, isInterrupted, projectTodosText, MAX_TITLE, MAX_PROJECT_NAME,
   collectTodos, setTodoDone, updateTodo, sanitizeTodoList, checkOwner, checkDue, arrangeTodos, ownersOf, todayFrom, todosCsv, MAX_OWNER, todosIcs, todosText, recapMarkdown, pickSources, ASK_SYSTEM, askPrompt, citedSources, questionTerms,
   MIN_SUMMARY_WORDS, SUMMARY_SYSTEM, searchMeetings, summaryTranscript, transcriptProblem, parseSummary,
   parseStoredSummary, fileNameFor, contentDisposition, transcriptExport,

@@ -203,6 +203,10 @@ async function initDb() {
   migrate('ALTER TABLE projects ADD COLUMN memory_consent_at TEXT');
   migrate('ALTER TABLE projects ADD COLUMN memory_consent_provider TEXT');
   migrate('ALTER TABLE cards ADD COLUMN sources TEXT');
+  // Uploaded documents a card drew on: [{id,name}] checked against the account's own documents when the card was saved.
+  migrate('ALTER TABLE cards ADD COLUMN doc_sources TEXT');
+  // When the provider last answered a Test AI call for the saved key; cleared when the key, provider or model changes.
+  migrate('ALTER TABLE user_settings ADD COLUMN ai_tested_at TEXT');
   migrate('ALTER TABLE user_settings ADD COLUMN eia_api_key TEXT');
   // The stock badge's symbol. No default: NULL means no badge, no quote requests and no stock in prompts.
   migrate('ALTER TABLE user_settings ADD COLUMN stock_symbol TEXT');
@@ -250,6 +254,23 @@ function dbGet(sql, params = []) {
   if (!r.length || !r[0].values.length) return null;
   const row = {}; r[0].columns.forEach((c, i) => row[c] = r[0].values[0][i]);
   return row;
+}
+
+// Documents a card says it drew on. Only ids that are this account's own documents survive, and the file name is
+// read from the document row, so text in a meeting or a document can never name a file that was not uploaded.
+function documentSources(userId, ids) {
+  const seen = new Set(), out = [];
+  for (const raw of (Array.isArray(ids) ? ids : []).slice(0, 20)) {
+    const id = typeof raw === 'number' ? raw : (typeof raw === 'string' && /^\d{1,9}$/.test(raw) ? Number(raw) : NaN);
+    if (!Number.isInteger(id) || seen.has(id)) continue;
+    seen.add(id);
+    const doc = dbGet('SELECT id, name FROM documents WHERE id=? AND user_id=?', [id, userId]);
+    if (doc) out.push({ id: doc.id, name: String(doc.name) });
+  }
+  return out;
+}
+function parseDocSources(stored) {
+  try { const list = JSON.parse(stored || '[]'); return Array.isArray(list) ? list.filter(d => d && typeof d.name === 'string').map(d => ({ id: d.id, name: d.name })) : []; } catch (_) { return []; }
 }
 
 // ── meeting consent gate (consent-gate.js) ─────────────────────
@@ -1367,6 +1388,15 @@ const server = http.createServer(async (req, res) => {
   }
 
   // ── user settings ────────────────────────────────────────────
+  // What the first-run checklist shows. Says whether a key is saved and whether Test AI passed; never the key.
+  if (req.method === 'GET' && url === '/setup/status') {
+    ensureUserSettings(userId);
+    const s = dbGet(`SELECT ai_provider, anthropic_key, openai_key, ai_tested_at FROM user_settings WHERE user_id = ${userId}`) || {};
+    const provider = s.ai_provider === 'anthropic' ? 'anthropic' : 'openai';
+    const keySaved = provider === 'anthropic' ? (!!s.anthropic_key || String(s.openai_key || '').startsWith('sk-ant-')) : isRealOpenAIKey(s.openai_key);
+    return json(res, 200, { keySaved, provider, aiTested: keySaved && !!s.ai_tested_at, aiTestedAt: keySaved ? s.ai_tested_at || null : null });
+  }
+
   if (req.method === 'GET' && url === '/user/settings') {
     ensureUserSettings(userId);
     const s = dbGet(`SELECT ai_provider, ai_model, anthropic_key, openai_key, eia_api_key FROM user_settings WHERE user_id = ${userId}`);
@@ -1394,6 +1424,9 @@ const server = http.createServer(async (req, res) => {
       return json(res, 400, { error: 'Stock symbol must be up to 15 letters, numbers, or . - = ^' });
     }
     const updates = [];
+    const before = dbGet(`SELECT ai_provider, ai_model FROM user_settings WHERE user_id = ${userId}`) || {};
+    const wanted = { provider: body.provider ? (body.provider === 'anthropic' ? 'anthropic' : 'openai') : before.ai_provider, model: body.model || before.ai_model };
+    if (body.anthropicKey || body.openaiKey || wanted.provider !== before.ai_provider || wanted.model !== before.ai_model) updates.push('ai_tested_at = NULL');
     if (body.provider) updates.push(`ai_provider = '${body.provider === 'anthropic' ? 'anthropic' : 'openai'}'`);
     if (body.model) updates.push(`ai_model = '${body.model.replace(/'/g, "''")}'`);
     if (body.anthropicKey) updates.push(`anthropic_key = '${body.anthropicKey.trim().replace(/'/g, "''")}'`);
@@ -1624,10 +1657,12 @@ const server = http.createServer(async (req, res) => {
     // A card that drew on earlier meetings keeps their ids, but only for meetings of this project in this account.
     const filedIn = dbGet('SELECT project_id FROM meetings WHERE id=? AND user_id=?', [Number(body.meetingId), userId]);
     const sameProject = new Set(filedIn && filedIn.project_id !== null ? projectMemory.projectMeetings(userId, filedIn.project_id).map(m => m.id) : []);
-    const stmt = db.prepare(`INSERT INTO cards (meeting_id, captured_at, tag, title, body, transcript_snapshot, sources) VALUES (?,?,?,?,?,?,?)`);
+    const stmt = db.prepare(`INSERT INTO cards (meeting_id, captured_at, tag, title, body, transcript_snapshot, sources, doc_sources) VALUES (?,?,?,?,?,?,?,?)`);
     body.cards.forEach(c => {
+      // Only ids of this account's own documents count; the name is read from the document, never taken from the page or the text.
+      const docs = documentSources(userId, c.docs);
       const sources = (Array.isArray(c.sources) ? c.sources : []).map(Number).filter(id => sameProject.has(id) && id !== Number(body.meetingId));
-      stmt.run([body.meetingId, new Date().toISOString(), c.tag, c.title, c.body, body.transcriptSnapshot || '', sources.length ? JSON.stringify(sources) : null]);
+      stmt.run([body.meetingId, new Date().toISOString(), c.tag, c.title, c.body, body.transcriptSnapshot || '', sources.length ? JSON.stringify(sources) : null, docs.length ? JSON.stringify(docs) : null]);
       ids.push(db.exec('SELECT last_insert_rowid()')[0].values[0][0]); // map each card to its db id
     });
     stmt.free(); saveDb(); return json(res, 200, { ok: true, ids });
@@ -1902,18 +1937,24 @@ const server = http.createServer(async (req, res) => {
     });
   }
 
-  const meetingAction = req.url.split('?')[0].match(/^\/meeting\/(\d+)\/(summarize|transcript\.txt|recap\.md|todos\.ics|todos\.txt)$/);
+  const meetingAction = req.url.split('?')[0].match(/^\/meeting\/(\d+)\/(summarize|transcript\.txt|recap\.md|recap\.txt|todos\.ics|todos\.txt)$/);
   if (meetingAction) {
     const meetingId = parseInt(meetingAction[1]);
     const meeting = dbGet('SELECT m.id, m.title, m.started_at, m.ended_at, m.transcript, m.summary, m.todos, p.name AS project_name FROM meetings m LEFT JOIN projects p ON p.id = m.project_id WHERE m.id=? AND m.user_id=?', [meetingId, userId]);
     if (!meeting) return json(res, 404, { error: 'Not found' });
 
     if (req.method === 'GET' && meetingAction[2] === 'recap.md') {
-      const c = db.exec('SELECT title, body, tag FROM cards WHERE meeting_id=? AND COALESCE(deleted,0)=0 ORDER BY COALESCE(pinned,0) DESC, captured_at ASC', [meetingId]);
-      const cards = c.length ? c[0].values.map(r => ({ title: r[0], body: r[1], tag: r[2] })) : [];
+      const c = db.exec('SELECT title, body, tag, doc_sources FROM cards WHERE meeting_id=? AND COALESCE(deleted,0)=0 ORDER BY COALESCE(pinned,0) DESC, captured_at ASC', [meetingId]);
+      const cards = c.length ? c[0].values.map(r => ({ title: r[0], body: r[1], tag: r[2], doc_sources: parseDocSources(r[3]) })) : [];
       res.writeHead(200, { 'Content-Type': 'text/markdown; charset=utf-8', 'Content-Disposition': meetingTools.contentDisposition(meetingTools.fileNameFor(meeting.title, '.md', ' - recap')) });
       meeting.interrupted = !meeting.ended_at;
       return res.end(meetingTools.recapMarkdown(meeting, cards));
+    }
+    if (req.method === 'GET' && meetingAction[2] === 'recap.txt') {
+      const text = meetingTools.recapEmailText(meeting);
+      if (!text) return json(res, 409, { error: 'no_recap', message: 'This meeting has no recap to copy yet. Press Summarize first, then try Copy recap again.' });
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end(text);
     }
     if (req.method === 'GET' && meetingAction[2] === 'todos.ics') {
       res.writeHead(200, { 'Content-Type': 'text/calendar; charset=utf-8', 'Content-Disposition': meetingTools.contentDisposition(meetingTools.fileNameFor(meeting.title, '.ics', ' - to-dos')) });
@@ -1927,7 +1968,9 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && meetingAction[2] === 'transcript.txt') {
       const fileName = meetingTools.fileNameFor(meeting.title);
       res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Content-Disposition': meetingTools.contentDisposition(fileName) });
-      return res.end(meetingTools.transcriptExport(meeting));
+      const tc = db.exec('SELECT title, doc_sources FROM cards WHERE meeting_id=? AND COALESCE(deleted,0)=0 ORDER BY captured_at ASC', [meetingId]);
+      const cardSources = tc.length ? tc[0].values.map(r => ({ title: r[0], doc_sources: parseDocSources(r[1]) })) : [];
+      return res.end(meetingTools.transcriptExport(meeting, cardSources));
     }
 
     if (req.method === 'POST' && meetingAction[2] === 'summarize') {
@@ -1980,6 +2023,7 @@ const server = http.createServer(async (req, res) => {
       card.sources = ids.map(sid => dbGet('SELECT id, title, started_at FROM meetings WHERE id=? AND user_id=?', [Number(sid), userId])).filter(Boolean)
         .map(m => ({ id: m.id, title: m.title || 'Untitled meeting', started_at: m.started_at }));
     });
+    cards.forEach(card => { card.doc_sources = parseDocSources(card.doc_sources); });
     const allProjects = db.exec(`SELECT id, name FROM projects WHERE user_id=${userId} ORDER BY name COLLATE NOCASE`);
     const projects = allProjects.length ? allProjects[0].values.map(v => ({ id: v[0], name: v[1] })) : [];
     return json(res, 200, { meeting, cards, projects, consents: consents.list(id, userId) });
@@ -1990,16 +2034,39 @@ const server = http.createServer(async (req, res) => {
     return json(res, result.status, result.body);
   }
 
+  // Everything this account holds about its meetings, as one file. Never keys, password hashes or license data.
+  if (req.method === 'GET' && url === '/export/all.json') {
+    const m = db.exec(`SELECT m.id, m.title, m.started_at, m.ended_at, m.transcript, m.summary, m.todos, m.context_used, m.project_id, m.word_count FROM meetings m WHERE m.user_id=${userId} ORDER BY m.started_at DESC, m.id DESC`);
+    const c = db.exec(`SELECT c.meeting_id, c.captured_at, c.tag, c.title, c.body, c.pinned, c.doc_sources, c.sources FROM cards c WHERE COALESCE(c.deleted,0)=0 AND c.meeting_id IN (SELECT id FROM meetings WHERE user_id=${userId}) ORDER BY c.meeting_id, c.captured_at, c.id`);
+    const p = db.exec(`SELECT id, name, note, created_at FROM projects WHERE user_id=${userId} ORDER BY name COLLATE NOCASE`);
+    const projects = p.length ? p[0].values.map(r => ({ id: r[0], name: r[1], note: r[2] || '', created_at: r[3] })) : [];
+    const projectName = new Map(projects.map(x => [x.id, x.name]));
+    const cardsBy = new Map();
+    if (c.length) c[0].values.forEach(r => {
+      let earlier = []; try { earlier = JSON.parse(r[7] || '[]'); } catch (_) { /* none */ }
+      if (!cardsBy.has(r[0])) cardsBy.set(r[0], []);
+      cardsBy.get(r[0]).push({ captured_at: r[1], tag: r[2], title: r[3], body: r[4], pinned: !!r[5], documents: parseDocSources(r[6]).map(d => d.name), earlier_meeting_ids: Array.isArray(earlier) ? earlier : [] });
+    });
+    const meetings = m.length ? m[0].values.map(r => {
+      let todos = []; try { todos = meetingTools.parseTodos(r[6]); } catch (_) { /* none */ }
+      return { id: r[0], title: r[1] || '', started_at: r[2], ended_at: r[3], word_count: r[9] || 0, project: r[8] != null ? (projectName.get(r[8]) || null) : null, context: r[7] || '',
+        transcript: r[4] || '', recap: meetingTools.parseStoredSummary(r[5]), todos, cards: cardsBy.get(r[0]) || [] };
+    }) : [];
+    const file = { format: 'meeteor-all-my-data', version: 1, exported_at: new Date().toISOString(), account: user.email, meeting_count: meetings.length, projects, meetings };
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': meetingTools.contentDisposition('meeteor-all-my-data-' + file.exported_at.slice(0, 10) + '.json') });
+    return res.end(JSON.stringify(file, null, 2));
+  }
+
   if (req.method === 'GET' && url === '/export/csv') {
     const m = db.exec(`SELECT id, title, started_at, ended_at, word_count, total_cards FROM meetings WHERE user_id=${userId} ORDER BY started_at DESC`);
-    const c = db.exec(`SELECT meeting_id, captured_at, tag, title, body FROM cards WHERE COALESCE(deleted,0)=0 AND meeting_id IN (SELECT id FROM meetings WHERE user_id=${userId}) ORDER BY meeting_id, captured_at`);
-    let csv = 'meeting_id,meeting_title,started_at,ended_at,word_count,card_tag,card_title,card_body\n';
+    const c = db.exec(`SELECT meeting_id, captured_at, tag, title, body, doc_sources FROM cards WHERE COALESCE(deleted,0)=0 AND meeting_id IN (SELECT id FROM meetings WHERE user_id=${userId}) ORDER BY meeting_id, captured_at`);
+    let csv = 'meeting_id,meeting_title,started_at,ended_at,word_count,card_tag,card_title,card_body,document_source\n';
     const meetings = {};
     if (m.length) m[0].values.forEach(r => meetings[r[0]] = { title: r[1], started: r[2], ended: r[3], words: r[4] });
     if (c.length) c[0].values.forEach(r => {
       const mt = meetings[r[0]] || {};
       const esc = v => '"' + (v||'').toString().replace(/"/g, '""') + '"';
-      csv += `${r[0]},${esc(mt.title)},${esc(mt.started)},${esc(mt.ended)},${mt.words||0},${esc(r[2])},${esc(r[3])},${esc(r[4])}\n`;
+      csv += `${r[0]},${esc(mt.title)},${esc(mt.started)},${esc(mt.ended)},${mt.words||0},${esc(r[2])},${esc(r[3])},${esc(r[4])},${esc(parseDocSources(r[5]).map(d => d.name).join('; '))}\n`;
     });
     res.writeHead(200, { 'Content-Type': 'text/csv', 'Content-Disposition': 'attachment; filename="meetings.csv"' });
     return res.end(csv);
@@ -2036,11 +2103,13 @@ const server = http.createServer(async (req, res) => {
     // customer's own text, like the Context box). Earlier meetings go only when the customer turned project
     // memory on and confirmed it for this provider, whatever the page asks for.
     let meta = null;
+    let setupTest = false;
     try {
       const parsed = JSON.parse(body);
       if (parsed && parsed.meeteor !== undefined) {
         const ask = parsed.meeteor && typeof parsed.meeteor === 'object' ? parsed.meeteor : {};
         delete parsed.meeteor;
+        if (ask.setupTest === true) setupTest = true;
         const project = Number.isInteger(ask.projectId) ? projectMemory.projectRow(userId, ask.projectId) : null;
         if (project) {
           const extra = [];
@@ -2061,6 +2130,8 @@ const server = http.createServer(async (req, res) => {
       }
     } catch (_) { /* not JSON: the provider call below reports it as before */ }
     const reply = result => {
+      // Test AI counts as passed only when the provider itself answered it.
+      if (setupTest) { db.run('UPDATE user_settings SET ai_tested_at=? WHERE user_id=?', [result.status === 200 ? new Date().toISOString() : null, userId]); saveDb(); }
       let out = result.body;
       if (meta && result.status === 200) {
         try { out = JSON.stringify({ ...JSON.parse(out), meeteor: meta }); } catch (_) { /* unchanged */ }
@@ -2219,7 +2290,7 @@ const server = http.createServer(async (req, res) => {
     const cr = db.exec(`SELECT COUNT(*) FROM document_chunks dc JOIN documents d ON d.id=dc.doc_id WHERE d.user_id=${userId}`);
     if (!cr.length || !cr[0].values[0][0]) return json(res, 200, { chunks: [] });
     let qEmb; try { qEmb = (await runInWorker('embed', { text: query })).embedding; } catch(e) { qEmb = []; }
-    const rows = db.exec(`SELECT dc.text, dc.embedding, d.name FROM document_chunks dc JOIN documents d ON d.id=dc.doc_id WHERE d.user_id=${userId}`);
+    const rows = db.exec(`SELECT dc.text, dc.embedding, d.name, d.id FROM document_chunks dc JOIN documents d ON d.id=dc.doc_id WHERE d.user_id=${userId}`);
     if (!rows.length) return json(res, 200, { chunks: [] });
     return json(res, 200, { chunks: rankDocumentChunks(rows[0].values, query, qEmb, topK) });
   }
