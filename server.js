@@ -1621,9 +1621,13 @@ const server = http.createServer(async (req, res) => {
       return json(res, 404, { error: 'Meeting not found' });
     }
     const ids = [];
-    const stmt = db.prepare(`INSERT INTO cards (meeting_id, captured_at, tag, title, body, transcript_snapshot) VALUES (?,?,?,?,?,?)`);
+    // A card that drew on earlier meetings keeps their ids, but only for meetings of this project in this account.
+    const filedIn = dbGet('SELECT project_id FROM meetings WHERE id=? AND user_id=?', [Number(body.meetingId), userId]);
+    const sameProject = new Set(filedIn && filedIn.project_id !== null ? projectMemory.projectMeetings(userId, filedIn.project_id).map(m => m.id) : []);
+    const stmt = db.prepare(`INSERT INTO cards (meeting_id, captured_at, tag, title, body, transcript_snapshot, sources) VALUES (?,?,?,?,?,?,?)`);
     body.cards.forEach(c => {
-      stmt.run([body.meetingId, new Date().toISOString(), c.tag, c.title, c.body, body.transcriptSnapshot || '']);
+      const sources = (Array.isArray(c.sources) ? c.sources : []).map(Number).filter(id => sameProject.has(id) && id !== Number(body.meetingId));
+      stmt.run([body.meetingId, new Date().toISOString(), c.tag, c.title, c.body, body.transcriptSnapshot || '', sources.length ? JSON.stringify(sources) : null]);
       ids.push(db.exec('SELECT last_insert_rowid()')[0].values[0][0]); // map each card to its db id
     });
     stmt.free(); saveDb(); return json(res, 200, { ok: true, ids });
@@ -1951,6 +1955,12 @@ const server = http.createServer(async (req, res) => {
     meeting.interrupted = meetingTools.isInterrupted(meeting, LIVE_WINDOW_MS);
     const cardCols = c.length ? c[0].columns : [];
     const cards = c.length ? c[0].values.map(r => { const card = {}; cardCols.forEach((col, i) => card[col] = r[i]); return card; }) : [];
+    // Which earlier meetings a card drew on, by title and date; a meeting that was deleted since is simply gone.
+    cards.forEach(card => {
+      let ids = []; try { ids = JSON.parse(card.sources || '[]'); } catch (_) { /* none */ }
+      card.sources = ids.map(sid => dbGet('SELECT id, title, started_at FROM meetings WHERE id=? AND user_id=?', [Number(sid), userId])).filter(Boolean)
+        .map(m => ({ id: m.id, title: m.title || 'Untitled meeting', started_at: m.started_at }));
+    });
     const allProjects = db.exec(`SELECT id, name FROM projects WHERE user_id=${userId} ORDER BY name COLLATE NOCASE`);
     const projects = allProjects.length ? allProjects[0].values.map(v => ({ id: v[0], name: v[1] })) : [];
     return json(res, 200, { meeting, cards, projects, consents: consents.list(id, userId) });

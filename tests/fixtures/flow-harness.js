@@ -65,7 +65,9 @@ async function server(t, extraEnv = {}) {
 
 // Execute the actual shipped functions with a tiny deterministic DOM. Native
 // capture/voice synthesis are verified separately; this checks their orchestration.
-const PROJECT_HELPERS = ['projectScopeValue', 'projectScopeName', 'loadProjects', 'renderProjectControls', 'setMeetingProjectSelect'];
+const PROJECT_HELPERS = ['projectScopeValue', 'projectScopeName', 'loadProjects', 'renderProjectControls', 'setMeetingProjectSelect',
+  // The live page's project helpers: what the cards and answers send about the project, and the labels they get back.
+  'esc', 'fmtDay', 'liveProjectId', 'projectMeeteor', 'noteMemory', 'renderMemoryUsed', 'sourcesFromAnswer', 'attachCardSources', 'sourceLine', 'setStripOpen', 'loadLastTime', 'carriedLabel'];
 function browserFunctions(names, globals = {}) {
   const source = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const elements = new Map();
@@ -90,7 +92,7 @@ function browserFunctions(names, globals = {}) {
   const blobs = [];
   const logs = [];
   const context = vm.createContext({ console, Blob, Date, setTimeout, clearTimeout, setInterval, clearInterval,
-    document, _projects: [], _projectFilter: '', _unfiledCount: 0, URL: { createObjectURL(blob) { blobs.push(blob); return 'blob:test'; }, revokeObjectURL() {} },
+    document, _projects: [], _lastTime: null, _memoryMeetings: [], _projectFilter: '', _unfiledCount: 0, URL: { createObjectURL(blob) { blobs.push(blob); return 'blob:test'; }, revokeObjectURL() {} },
     alert: message => logs.push(message), dbg: message => logs.push(message), openSettings() {}, ...globals });
   // The History screen's project helpers are loaded alongside whatever else a test asks for.
   for (const name of [...names, ...PROJECT_HELPERS.filter(n => !names.includes(n))]) {
