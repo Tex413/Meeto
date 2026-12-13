@@ -361,6 +361,7 @@ html, body {
 @keyframes bop { 0%,80%,100%{transform:scale(0.8);opacity:0.5}40%{transform:scale(1.1);opacity:1} }
 .countdown { font-size: 11px; color: var(--text3); }
 .controls-bar { display: flex; align-items: center; gap: 16px; padding: 7px 16px; background: var(--surface2); border-bottom: 0.5px solid var(--border); flex-wrap: nowrap; overflow-x: auto; }
+@media (max-width: 900px) { .controls-bar { flex-wrap: wrap; row-gap: 6px; } .controls-bar .ctrl-sep { display: none; } }
 .ctrl-group { display: flex; align-items: center; gap: 7px; }
 .ctrl-group label { font-size: 11px; font-weight: 600; color: var(--text2); white-space: nowrap; }
 .ctrl-group input[type=range] { width: 90px; }
@@ -1314,7 +1315,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; gap: 4
       <div class="hist-hint" id="histProjectHint" style="display:none;"><i class="ti ti-folders" aria-hidden="true"></i><div><b>Group meetings into projects.</b> Press <b>New project</b>, give it a name, then open a meeting and pick the project in its <b>Project</b> box. After that you can show just that project here, and ask questions or list open to-dos for it alone.</div></div>
       <div class="hist-scope" id="histScope" aria-live="polite"></div>
       <div class="hist-tools">
-        <a class="btn small" id="histAllDataBtn" href="/export/all.json" download title="Download every one of your meetings (transcript, cards, to-dos, recap, project and notes) as one backup file. It never holds your AI keys or password."><i class="ti ti-database-export" aria-hidden="true"></i> All my data</a>
+        <a class="btn small" id="histAllDataBtn" href="/export/all.json" download onclick="noteAllDataDownload()" title="Download every one of your meetings (transcript, cards, to-dos, recap, project and notes) as one backup file. It never holds your AI keys or password."><i class="ti ti-database-export" aria-hidden="true"></i> All my data</a>
         <button class="btn small" id="histOpenTodosBtn" onclick="openAllTodos()" title="See every unfinished action item from all your saved meetings and tick them off"><i class="ti ti-checklist" aria-hidden="true"></i> Open to-dos</button>
         <div class="hist-askrow">
           <div class="card-search hist-ask">
@@ -1325,6 +1326,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; gap: 4
         </div>
       </div>
     </div>
+    <div class="hist-copy-note" id="histDataNote" role="status" aria-live="polite" style="padding:6px 14px;"></div>
     <div class="hist-answer" id="histAnswer" style="display:none;" aria-live="polite"></div>
     <div id="histTodoView" class="hist-list" style="display:none;"></div>
     <div id="histList" class="hist-list"></div>
@@ -2640,6 +2642,13 @@ function downloadTranscript() {
 }
 
 // Puts the recap on the clipboard as plain text for an email, and says what happened either way.
+// The download is a plain link; this tells the customer what the browser is about to save.
+function noteAllDataDownload() {
+  const note = document.getElementById('histDataNote');
+  if (!note) return;
+  note.className = 'hist-copy-note ok';
+  note.textContent = 'Saving meeteor-all-my-data-' + new Date().toISOString().slice(0, 10) + '.json to your Downloads folder. It holds all your meetings and no keys or passwords.';
+}
 let histHasRecap = false;
 async function copyRecap() {
   const id = currentHistMeetingId;
