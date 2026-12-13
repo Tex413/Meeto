@@ -15,7 +15,7 @@ test('after a crash the server lists the interrupted meeting once, and not again
   const app = await server(t);
   const cookie = await app.register();
   const id = await startAndAutosave(app, cookie, 'Cut short');
-  await pause(3500);
+  await pause(6500);
   const first = await app.request('GET', '/meetings/interrupted', undefined, cookie);
   assert.deepEqual(first.body.meetings.map(m => m.id), [id]);
   assert.equal((await app.request('POST', '/meetings/interrupted/seen', { ids: [id] }, cookie)).status, 200);
@@ -28,7 +28,7 @@ test('a meeting still running in another tab, or in this tab, is not announced',
   const cookie = await app.register();
   const running = await startAndAutosave(app, cookie, 'Running elsewhere');
   assert.deepEqual((await app.request('GET', '/meetings/interrupted', undefined, cookie)).body.meetings, [], 'saved a moment ago: still running');
-  await pause(3500);
+  await pause(6500);
   assert.deepEqual((await app.request('GET', `/meetings/interrupted?live=${running}`, undefined, cookie)).body.meetings, [], 'this tab says it is the live meeting');
   assert.equal((await app.request('GET', '/meetings/interrupted', undefined, cookie)).body.meetings.length, 1);
 });
@@ -38,7 +38,7 @@ test('other accounts are not told about it, and a finished meeting is never anno
   const owner = await app.register('owner@example.invalid');
   const other = await app.register('other@example.invalid');
   const id = await startAndAutosave(app, owner, 'Mine');
-  await pause(3500);
+  await pause(6500);
   assert.deepEqual((await app.request('GET', '/meetings/interrupted', undefined, other)).body.meetings, []);
   await app.request('POST', `/meeting/${id}/finish`, {}, owner);
   assert.deepEqual((await app.request('GET', '/meetings/interrupted', undefined, owner)).body.meetings, []);
@@ -48,7 +48,7 @@ test('the main screen shows the banner with an Open in History button, and tells
   const app = await server(t);
   const cookie = await app.register();
   const id = await startAndAutosave(app, cookie, 'Cut <short>');
-  await pause(3500);
+  await pause(6500);
   const doFetch = app.fetch(cookie);
   const sent = [];
   const opened = [];

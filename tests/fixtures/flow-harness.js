@@ -18,7 +18,7 @@ async function server(t, extraEnv = {}) {
   });
   const env = { ...process.env };
   for (const key of ['NODE_OPTIONS', 'PUBLIC_URL', 'APP_URL', 'DESKTOP_MODE', 'DESKTOP_DEV', 'MEETEOR_ADMIN_EMAIL', 'MEETEOR_LICENSE_SIGNING_PEM', 'LOCAL_CONTROL_TOKEN', 'LOCAL_CONTROL_ALLOW_TOKENLESS']) delete env[key];
-  Object.assign(env, { PORT: String(port), DATA_DIR: dataDir, FLOW_PROVIDER_LOG: path.join(dataDir, 'provider-requests.log'), MEETEOR_LIVE_WINDOW_SECONDS: '3' }, extraEnv);
+  Object.assign(env, { PORT: String(port), DATA_DIR: dataDir, FLOW_PROVIDER_LOG: path.join(dataDir, 'provider-requests.log'), MEETEOR_LIVE_WINDOW_SECONDS: '6' }, extraEnv);
   let output = '';
   let child = null;
   let exit = null;
