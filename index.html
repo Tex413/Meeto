@@ -933,6 +933,17 @@ html, body {
 .ps-head .ps-sub { color: var(--text3); flex: 1; min-width: 120px; }
 .ps-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); grid-auto-flow: dense; gap: 10px 14px; margin-top: 8px; max-height: 44vh; overflow-y: auto; }
 .ps-memory { grid-column: span 2; }
+.ps-tabs { display: none; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.ps-tabs .btn.active { background: var(--accent-bg); border-color: var(--accent-border); color: var(--text); }
+.ps-col.confirming .hint { display: none; }
+@media (max-width: 1100px) { .todo-panel { max-height: 140px; } .transcript { min-height: 64px; } }
+/* On a narrower window the four panels become tabs, so nothing is squeezed, clipped or scrolled out of sight. */
+@media (max-width: 1100px) {
+  .ps-tabs { display: flex; }
+  .ps-body { display: block; max-height: 235px; }
+  .ps-body .ps-col { display: none; }
+  .ps-body .ps-col.active { display: block; }
+}
 .ps-body.collapsed { display: none; }
 .ps-col { background: var(--surface2); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 9px 11px; font-size: 12px; color: var(--text2); min-width: 0; }
 .ps-col h4 { margin: 0 0 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text3); display: flex; align-items: center; gap: 5px; }
@@ -1033,23 +1044,29 @@ html, body {
       <span class="ps-sub" id="psSummary"></span>
       <button class="btn small" id="psToggle" onclick="toggleProjectStrip()" aria-expanded="true" title="Show or hide Last time, to-dos, the note and project memory"><i class="ti ti-chevron-up" id="psChevron" aria-hidden="true"></i> <span id="psToggleText">Hide</span></button>
     </div>
+    <div class="ps-tabs" id="psTabs" role="tablist" aria-label="Project panels">
+      <button class="btn small active" role="tab" data-tab="previous" onclick="setPsTab('previous')"><i class="ti ti-history" aria-hidden="true"></i> Last time</button>
+      <button class="btn small" role="tab" data-tab="open" onclick="setPsTab('open')"><i class="ti ti-checklist" aria-hidden="true"></i> <span id="psTabOpen">Still open</span></button>
+      <button class="btn small" role="tab" data-tab="note" onclick="setPsTab('note')"><i class="ti ti-notes" aria-hidden="true"></i> Project note</button>
+      <button class="btn small" role="tab" data-tab="memory" onclick="setPsTab('memory')"><i class="ti ti-brain" aria-hidden="true"></i> <span id="psTabMemory">Project memory</span></button>
+    </div>
     <div class="ps-body" id="lastTimePanel">
-      <section class="ps-col" aria-label="Last time">
+      <section class="ps-col active" data-tab="previous" aria-label="Last time">
         <h4><i class="ti ti-history" aria-hidden="true"></i> Last time</h4>
         <div id="ltPrevious"></div>
       </section>
-      <section class="ps-col" aria-label="Still open from earlier meetings">
+      <section class="ps-col" data-tab="open" aria-label="Still open from earlier meetings">
         <h4><i class="ti ti-checklist" aria-hidden="true"></i> Still open</h4>
         <div id="ltTodos"></div>
         <button class="btn small" id="ltCarryBtn" onclick="carryChosenTodos()" disabled title="Copy the ticked to-dos into this meeting. Ticking one off here also closes it in the earlier meeting."><i class="ti ti-arrow-forward-up" aria-hidden="true"></i> Carry chosen into this meeting</button>
       </section>
-      <section class="ps-col" aria-label="Project note">
+      <section class="ps-col" data-tab="note" aria-label="Project note">
         <h4><i class="ti ti-notes" aria-hidden="true"></i> Project note</h4>
         <textarea id="projectNote" maxlength="1000" placeholder="Purpose, people, jargon. For example: Weekly pricing sync with Alex and Jamie. TTM means time to market."></textarea>
         <div style="display:flex;gap:8px;align-items:center;margin-top:5px;"><button class="btn small" onclick="saveProjectNote()"><i class="ti ti-device-floppy" aria-hidden="true"></i> Save note</button><span id="noteStatus" class="hint" role="status"></span></div>
         <p class="hint">Used like the Context box: it is sent to your AI provider with live cards and answers.</p>
       </section>
-      <section class="ps-col ps-memory" aria-label="Project memory">
+      <section class="ps-col ps-memory" data-tab="memory" id="memoryCol" aria-label="Project memory">
         <h4><i class="ti ti-brain" aria-hidden="true"></i> Project memory</h4>
         <label class="mem-opt"><input type="checkbox" id="memoryToggle" onchange="onMemoryToggle(this)"> <span>Use earlier meetings in this project</span></label>
         <p class="hint" id="memoryHint">Off by default. When on, recaps and to-dos from this project's earlier meetings (at most 5, about 6,000 characters) are sent to your AI provider with each live card and spoken answer, so Meeteor can say what you decided last time. Nothing from other projects or unfiled meetings is sent.</p>
@@ -1578,6 +1595,10 @@ function setStripOpen(open) {
   document.getElementById('psToggleText').textContent = open ? 'Hide' : 'Show Last time and memory';
   document.getElementById('psChevron').className = open ? 'ti ti-chevron-up' : 'ti ti-chevron-down';
 }
+function setPsTab(name) {
+  document.querySelectorAll('#psTabs .btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('#lastTimePanel .ps-col').forEach(c => c.classList.toggle('active', c.dataset.tab === name));
+}
 function toggleProjectStrip() { setStripOpen(document.getElementById('lastTimePanel').classList.contains('collapsed')); }
 
 async function loadLastTime() {
@@ -1636,6 +1657,8 @@ function renderLastTime() {
   document.getElementById('memoryToggle').checked = !!mem.enabled;
   document.getElementById('memoryProvider').textContent = mem.provider_label || 'your AI provider';
   renderMemoryUsed();
+  document.getElementById('psTabOpen').textContent = 'Still open (' + open.length + ')';
+  document.getElementById('psTabMemory').textContent = 'Memory ' + (mem.enabled ? 'on' : 'off');
   document.getElementById('psSummary').textContent = (d.meeting_count ? d.meeting_count + ' earlier meeting' + (d.meeting_count === 1 ? '' : 's') : 'no earlier meetings')
     + ' · ' + (open.length ? open.length + ' to-do' + (open.length === 1 ? '' : 's') + ' still open' : 'nothing open')
     + ' · memory ' + (mem.enabled ? 'on' : 'off');
@@ -1695,21 +1718,24 @@ async function onMemoryToggle(box) {
   const id = liveProjectId();
   if (!id || !_lastTime) { box.checked = false; return; }
   document.getElementById('memoryConfirm').style.display = 'none';
+  document.getElementById('memoryCol').classList.remove('confirming');
   if (!box.checked) { _memoryMeetings = []; await setProjectMemory(id, false, false); return; }
   if (_lastTime.project.memory.consented) { await setProjectMemory(id, true, false); return; }
   if (!_lastTime.project.memory.provider_label) { box.checked = false; alert('No AI key is saved yet, so there is nothing to send earlier meetings to. Open Settings, add your key, then turn this on.'); return; }
   box.checked = false;   // stays off until the customer confirms
   document.getElementById('memoryProvider').textContent = _lastTime.project.memory.provider_label;
   const confirmBox = document.getElementById('memoryConfirm');
+  setPsTab('memory');
+  document.getElementById('memoryCol').classList.add('confirming');
   confirmBox.style.display = 'block';
   confirmBox.scrollIntoView({ block: 'nearest' });   // the warning must be on screen before the customer decides
 }
 async function confirmProjectMemory() {
   const id = liveProjectId();
   if (!id) return;
-  if (await setProjectMemory(id, true, true)) document.getElementById('memoryConfirm').style.display = 'none';
+  if (await setProjectMemory(id, true, true)) { document.getElementById('memoryConfirm').style.display = 'none'; document.getElementById('memoryCol').classList.remove('confirming'); }
 }
-function cancelProjectMemory() { document.getElementById('memoryConfirm').style.display = 'none'; document.getElementById('memoryToggle').checked = false; }
+function cancelProjectMemory() { document.getElementById('memoryCol').classList.remove('confirming'); document.getElementById('memoryConfirm').style.display = 'none'; document.getElementById('memoryToggle').checked = false; }
 
 function renderMemoryUsed() {
   const el = document.getElementById('memoryUsed');

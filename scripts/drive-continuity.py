@@ -48,6 +48,21 @@ def sent_to_provider():
         return []
 
 
+def tab(page, name):
+    """On a narrow window the project strip is tabbed: open the tab that holds what we want next."""
+    t = page.locator('#psTabs [data-tab="%s"]' % name)
+    if t.is_visible():
+        t.click()
+
+
+def inside_strip(page, selector):
+    """Fully visible inside the window AND inside the strip's own box (nothing clipped by its scroll area)."""
+    box = page.locator(selector).first.bounding_box()
+    strip = page.locator('#lastTimePanel').bounding_box()
+    return bool(box) and page.locator(selector).first.is_visible() and box['x'] >= -1 and box['x'] + box['width'] <= WIDTH + 1 \
+        and box['y'] >= strip['y'] - 1 and box['y'] + box['height'] <= strip['y'] + strip['height'] + 1
+
+
 def inside(page, selector):
     box = page.locator(selector).first.bounding_box()
     return bool(box) and page.locator(selector).first.is_visible() and box['x'] >= -1 and box['x'] + box['width'] <= WIDTH + 1
@@ -123,27 +138,40 @@ try:
         # 5. Meeting 2: Last time, carry-forward.
         page.select_option('#liveProject', label='Weekly pricing sync')
         page.wait_for_selector('#ltPrevious .lt-title')
-        last = page.inner_text('#lastTimePanel')
+        last = page.text_content('#lastTimePanel')
         check('Last time names the previous meeting and shows its recap', 'Pricing sync week 1' in last and 'release plan' in last)
         check('Last time lists the open to-dos with their meeting', 'Send the release notes' in last and 'Book the review room' in last)
         check('project memory is off and unticked by default', not page.is_checked('#memoryToggle'))
-        for sel in ['#liveProject', '#startMeetingBtn', '#ltCarryBtn', '#memoryToggle', '#projectNote']:
-            check('visible and inside the window: ' + sel, inside(page, sel))
+        check('visible and inside the window: #liveProject, Record', inside(page, '#liveProject') and inside(page, '#startMeetingBtn'))
+        check('Last time panel not clipped', inside_strip(page, '#ltPrevious'))
         shot(page, '03-last-time')
+        tab(page, 'open')
+        check('Still open and the Carry button are not clipped', inside_strip(page, '#ltCarryBtn') and inside_strip(page, '#ltTodos'))
+        shot(page, '03b-still-open')
+        tab(page, 'note')
+        check('Project note box not clipped', inside_strip(page, '#projectNote'))
+        shot(page, '03c-note')
+        tab(page, 'memory')
+        check('Memory switch and its explanation not clipped', inside_strip(page, '#memoryToggle') and inside_strip(page, '#memoryHint'))
+        shot(page, '03d-memory')
+        tab(page, 'open')
         page.uncheck('#ltTodos input[data-i="1"]')
         page.click('#ltCarryBtn')
         page.wait_for_selector('.todo-from')
         check('one chosen to-do carried and labelled with its meeting', 'carried from "Pricing sync week 1"' in page.inner_text('#todoBody'))
-        check('the carried to-do is no longer offered again', 'Send the release notes' not in page.inner_text('#ltTodos'))
+        check('the carried to-do is no longer offered again', 'Send the release notes' not in page.text_content('#ltTodos'))
+        tab(page, 'note')
         page.fill('#projectNote', 'Weekly pricing sync with Alex and Jamie. TTM means time to market.')
         page.click('button:has-text("Save note")')
         page.wait_for_function("document.getElementById('noteStatus').textContent === 'Saved.'")
         check('the project note is saved', True)
 
         # 6. Memory: confirm once.
+        tab(page, 'memory')
         page.click('#memoryToggle')
         page.wait_for_selector('#memoryConfirm', state='visible')
-        check('turning memory on asks first and says what is sent and to whom', 'OpenAI' in page.inner_text('#memoryConfirm') and not page.is_checked('#memoryToggle'))
+        check('the confirmation is fully on screen', inside_strip(page, '#memoryConfirm'))
+        check('turning memory on asks first and says what is sent and to whom', 'OpenAI' in page.text_content('#memoryConfirm') and not page.is_checked('#memoryToggle'))
         shot(page, '04-memory-confirm')
         page.click('#memoryConfirm button:has-text("Yes, use earlier meetings")')
         page.wait_for_function("document.getElementById('memoryToggle').checked")
@@ -165,7 +193,7 @@ try:
         check('the [M1] tag is not shown in the answer', '[M' not in card)
         sent = '\n'.join(sent_to_provider()[mark:])
         check('the provider received the earlier recap', 'EARLIER MEETINGS IN THIS PROJECT' in sent and 'Pricing sync week 1' in sent, sent[:600])
-        check('the live screen says which meetings were sent', 'Pricing sync week 1' in page.inner_text('#memoryUsed'))
+        check('the live screen says which meetings were sent', 'Pricing sync week 1' in page.text_content('#memoryUsed'))
         page.wait_for_timeout(400)
         shot(page, '05-labelled-answer')
         # the link opens that meeting
@@ -186,6 +214,7 @@ try:
         # 9. Memory off: the question sends nothing from before and shows no label.
         check('while recording, the strip is folded but says memory is on', 'memory on' in page.inner_text('#psSummary'))
         page.click('#psToggle')
+        tab(page, 'memory')
         page.click('#memoryToggle')
         page.wait_for_function("!document.getElementById('memoryToggle').checked")
         page.wait_for_timeout(400)
@@ -212,9 +241,9 @@ try:
         page.wait_for_timeout(500)
         page.select_option('#liveProject', value='')
         page.select_option('#liveProject', label='Weekly pricing sync')
-        page.wait_for_selector('#ltPrevious')
+        page.wait_for_selector('#ltPrevious', state='attached')
         page.wait_for_timeout(500)
-        last = page.inner_text('#lastTimePanel')
+        last = page.text_content('#lastTimePanel')
         check('after deletion Last time no longer shows the deleted meeting', 'Pricing sync week 1' not in last and 'Pricing sync week 2' in last, last)
         todos2 = json.loads(api('GET', f'/meeting/{m2}')['body']['meeting']['todos'])
         check('the carried to-do stays in meeting 2 and says it came from a deleted meeting', todos2 and todos2[0].get('carried') == {'deleted': True}, todos2)

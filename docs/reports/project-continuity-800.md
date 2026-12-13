@@ -18,14 +18,15 @@ The server, database, routes, prompts sent to the provider (read from the provid
 - [x] Last time names the previous meeting and shows its recap
 - [x] Last time lists the open to-dos with their meeting
 - [x] project memory is off and unticked by default
-- [x] visible and inside the window: #liveProject
-- [x] visible and inside the window: #startMeetingBtn
-- [x] visible and inside the window: #ltCarryBtn
-- [x] visible and inside the window: #memoryToggle
-- [x] visible and inside the window: #projectNote
+- [x] visible and inside the window: #liveProject, Record
+- [x] Last time panel not clipped
+- [x] Still open and the Carry button are not clipped
+- [x] Project note box not clipped
+- [x] Memory switch and its explanation not clipped
 - [x] one chosen to-do carried and labelled with its meeting
 - [x] the carried to-do is no longer offered again
 - [x] the project note is saved
+- [x] the confirmation is fully on screen
 - [x] turning memory on asks first and says what is sent and to whom
 - [x] memory is on after the confirmation
 - [x] carried to-do saved with the new meeting
