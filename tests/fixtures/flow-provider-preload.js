@@ -38,7 +38,13 @@ https.request = (options, onResponse) => {
         if (process.env.FLOW_PROVIDER_LOG) require('node:fs').appendFileSync(process.env.FLOW_PROVIDER_LOG, payload + '\n');
         const system = body.system || body.messages?.find(m => m.role === 'system')?.content || '';
         const asked = system.includes('past meetings') ? body.messages[body.messages.length - 1].content : '';
-        const text = asked
+        // Project memory: the mock cites the first earlier meeting it was given, the way the prompt asks the model to.
+        const earlier = (system.match(/\[M1\] "([^"]*)"/) || [])[1];
+        const text = earlier && system.includes('direct question')
+          ? 'The earlier meeting "' + earlier + '" settled this [M1].'
+          : earlier && system.includes('surfacing insight cards')
+          ? '[{"tag":"general","title":"From last time","body":"This came up in an earlier meeting.","sources":["M1"]}]'
+          : asked
           ? 'Per the saved meetings: ' + (asked.match(/\[1\] Meeting "([^"]*)"/) || [])[1] + ' covers it [1].'
           : system.includes('honest recap')
           ? (garbage ? 'Here is your recap, but not as JSON.' : JSON.stringify({

@@ -167,8 +167,9 @@ function parseTodos(todosJson) {
 
 // meetings: [{ id, title, started_at, todos }] already limited to the signed-in account's live meetings.
 // Newest meeting first; within a meeting the saved order. Items carry their position so one can be ticked.
-function collectTodos(meetings, { includeDone = false } = {}) {
+function collectTodos(meetings, { includeDone = false, view = 'latest' } = {}) {
   const sorted = [...meetings].sort((a, b) => String(b.started_at || '').localeCompare(String(a.started_at || '')));
+  const alive = new Set(meetings.map(m => m.id));
   const items = [];
   for (const meeting of sorted) {
     let raw = [];
@@ -178,8 +179,17 @@ function collectTodos(meetings, { includeDone = false } = {}) {
       const todo = typeof entry === 'string' ? { text: entry, done: false } : entry;
       if (!todo || typeof todo.text !== 'string' || !todo.text.trim()) return;
       if (todo.done && !includeDone) return;
+      // A to-do carried into a newer meeting is open once: in the newer one ('latest'), or under the
+      // meeting that first raised it ('origin', used by the project download).
+      const carriedOn = !!(todo.carried_to && todo.carried_to.meetingId);
+      const copy = todo.carried && typeof todo.carried === 'object' ? todo.carried : null;
+      if (view === 'latest' && carriedOn && !todo.done) return;
+      if (view === 'origin' && copy && copy.meetingId && alive.has(copy.meetingId)) return;
+      const carriedFrom = copy ? (copy.deleted || !copy.meetingId ? { deleted: true } : { meetingId: copy.meetingId, title: copy.title || 'Untitled meeting', startedAt: copy.startedAt || null }) : null;
+      const movedTo = view === 'origin' && carriedOn ? meetings.find(m => m.id === todo.carried_to.meetingId) : null;
       items.push({ meetingId: meeting.id, meetingTitle: meeting.title || 'Untitled meeting', meetingStartedAt: meeting.started_at,
-        index, id: todo.id === undefined ? null : todo.id, text: todo.text, done: !!todo.done });
+        index, id: todo.id === undefined ? null : todo.id, text: todo.text, done: !!todo.done, carriedFrom,
+        ...(movedTo ? { carriedInto: movedTo.title || 'Untitled meeting' } : {}) });
     });
   }
   return items;
@@ -358,7 +368,7 @@ function isInterrupted(meeting, liveWindowMs) {
 // One text file with the open to-dos of every meeting in a project, grouped by meeting.
 function projectTodosText(projectName, meetings) {
   const lines = ['OPEN TO-DOS: ' + projectName, '='.repeat(11 + projectName.length), ''];
-  const items = collectTodos(meetings);
+  const items = collectTodos(meetings, { view: 'origin' });
   if (!items.length) lines.push('No open to-dos in this project.', '');
   let current = null;
   for (const item of items) {
@@ -367,7 +377,8 @@ function projectTodosText(projectName, meetings) {
       const date = item.meetingStartedAt ? new Date(item.meetingStartedAt).toISOString().slice(0, 10) : 'unknown date';
       lines.push(`${item.meetingTitle} (${date})`);
     }
-    lines.push('  [ ] ' + item.text);
+    lines.push('  [ ] ' + item.text + (item.carriedInto ? ' (carried into ' + item.carriedInto + ')' : '')
+      + (item.carriedFrom && item.carriedFrom.deleted ? ' (carried from a deleted meeting)' : ''));
   }
   return lines.join('\r\n') + (items.length ? '\r\n' : '');
 }

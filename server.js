@@ -14,6 +14,7 @@ const consentGate = require('./consent-gate');
 const { createStockTicker, normalizeSymbol } = require('./stock-ticker');
 const { extractText, rankDocumentChunks } = require('./document-context');
 const meetingTools = require('./meeting-tools');
+const projectMemoryLib = require('./project-memory');
 
 // ── Version / build ──────────────────────────────────────────
 // Bump BUILD on every deploy so you can confirm in the UI that fresh code
@@ -195,6 +196,13 @@ async function initDb() {
   migrate('ALTER TABLE meetings ADD COLUMN project_id INTEGER');
   migrate('ALTER TABLE meetings ADD COLUMN last_saved_at TEXT');
   migrate('ALTER TABLE meetings ADD COLUMN interrupted_notified INTEGER DEFAULT 0');
+  // A project's standing note, its 'use earlier meetings' setting (off unless the customer confirmed it for this
+  // provider), and the earlier meetings an AI card or answer drew on (ids; titles are looked up when shown).
+  migrate('ALTER TABLE projects ADD COLUMN note TEXT');
+  migrate('ALTER TABLE projects ADD COLUMN memory_enabled INTEGER DEFAULT 0');
+  migrate('ALTER TABLE projects ADD COLUMN memory_consent_at TEXT');
+  migrate('ALTER TABLE projects ADD COLUMN memory_consent_provider TEXT');
+  migrate('ALTER TABLE cards ADD COLUMN sources TEXT');
   migrate('ALTER TABLE user_settings ADD COLUMN eia_api_key TEXT');
   // The stock badge's symbol. No default: NULL means no badge, no quote requests and no stock in prompts.
   migrate('ALTER TABLE user_settings ADD COLUMN stock_symbol TEXT');
@@ -385,8 +393,10 @@ async function sendResetEmail(toEmail, token) {
   return { emailed: false, url };
 }
 
+const projectMemory = projectMemoryLib.createProjectMemory({ getDb: () => db, dbGet, saveDb });
 const deleteMeeting = createMeetingDeleter({
   getDb: () => db, dbGet, saveDb, recordingsDir: RECORDINGS_DIR, log, consents,
+  onDeleted: (meetingId, userId) => projectMemory.meetingDeleted(userId, meetingId),
 });
 
 const cleanupExpiredTrials = createTrialCleanup({
@@ -1498,13 +1508,21 @@ const server = http.createServer(async (req, res) => {
     const ts = trialStatus(user);
     if (!ts.ok) return json(res, 402, { error: 'trial_expired', message: 'Your free trial has ended. Please upgrade to continue.' });
     const body = JSON.parse(await readBody(req));
-    const stmt = db.prepare(`INSERT INTO meetings (user_id, title, started_at, last_saved_at, transcript, word_count, total_cards, context_used) VALUES (?, ?, ?, ?, '', 0, 0, ?)`);
+    // A meeting can start already filed in one of the account's projects, so nothing is left to do in History.
+    let startProject = null;
+    if (body.projectId !== undefined && body.projectId !== null && body.projectId !== '') {
+      startProject = Number(body.projectId);
+      if (!Number.isInteger(startProject) || !dbGet('SELECT id FROM projects WHERE id=? AND user_id=?', [startProject, userId])) {
+        return json(res, 404, { error: 'project_not_found', message: 'That project no longer exists. Pick another project, or choose no project, then press Record again.' });
+      }
+    }
+    const stmt = db.prepare(`INSERT INTO meetings (user_id, title, started_at, last_saved_at, transcript, word_count, total_cards, context_used, project_id) VALUES (?, ?, ?, ?, '', 0, 0, ?, ?)`);
     const startedAt = new Date().toISOString();
-    stmt.run([userId, body.title || 'Meeting ' + new Date().toLocaleDateString(), startedAt, startedAt, body.context || '']);
+    stmt.run([userId, body.title || 'Meeting ' + new Date().toLocaleDateString(), startedAt, startedAt, body.context || '', startProject]);
     stmt.free();
     const id = db.exec('SELECT last_insert_rowid() as id')[0].values[0][0];
     saveDb();
-    return json(res, 200, { id });
+    return json(res, 200, { id, project_id: startProject });
   }
 
   if (req.method === 'POST' && url === '/meeting/update') {
@@ -1657,11 +1675,11 @@ const server = http.createServer(async (req, res) => {
 
   // ── projects: named groups of the account's meetings ──────────
   if (req.method === 'GET' && url === '/projects') {
-    const r = db.exec(`SELECT p.id, p.name, p.created_at, COUNT(m.id) FROM projects p LEFT JOIN meetings m ON m.project_id = p.id AND m.user_id = p.user_id
+    const r = db.exec(`SELECT p.id, p.name, p.created_at, COUNT(m.id), p.note, p.memory_enabled FROM projects p LEFT JOIN meetings m ON m.project_id = p.id AND m.user_id = p.user_id
       WHERE p.user_id=${userId} GROUP BY p.id ORDER BY p.name COLLATE NOCASE`);
     const none = db.exec(`SELECT COUNT(*) FROM meetings WHERE user_id=${userId} AND project_id IS NULL`);
     return json(res, 200, {
-      projects: r.length ? r[0].values.map(v => ({ id: v[0], name: v[1], created_at: v[2], meeting_count: v[3] })) : [],
+      projects: r.length ? r[0].values.map(v => ({ id: v[0], name: v[1], created_at: v[2], meeting_count: v[3], has_note: !!v[4], memory_enabled: !!v[5] })) : [],
       unfiled_count: none.length ? none[0].values[0][0] : 0,
     });
   }
@@ -1677,7 +1695,7 @@ const server = http.createServer(async (req, res) => {
     saveDb();
     return json(res, 200, { id, name: name.value, meeting_count: 0 });
   }
-  const projectRoute = url.match(/^\/project\/(\d+)(?:\/(todos\.txt|rename))?$/);
+  const projectRoute = url.match(/^\/project\/(\d+)(?:\/(todos\.txt|rename|note|memory|lasttime))?$/);
   if (projectRoute) {
     const projectId = Number(projectRoute[1]);
     const project = dbGet('SELECT id, name FROM projects WHERE id=? AND user_id=?', [projectId, userId]);
@@ -1698,6 +1716,44 @@ const server = http.createServer(async (req, res) => {
       db.run('UPDATE projects SET name=? WHERE id=? AND user_id=?', [name.value, projectId, userId]);
       saveDb();
       return json(res, 200, { id: projectId, name: name.value });
+    }
+    // ── recurring meetings: standing note, 'Last time', and the project-memory switch ──
+    const providerNow = consentDestination(userId).ai;
+    const providerLabel = { openai: 'OpenAI', anthropic: 'Anthropic' }[providerNow] || null;
+    const projectInfo = () => {
+      const row = projectMemory.projectRow(userId, projectId);
+      return { id: row.id, name: row.name, note: row.note || '', memory: { ...projectMemory.memoryState(row, providerNow), provider_label: providerLabel } };
+    };
+    if (req.method === 'GET' && projectRoute[2] === 'lasttime') {
+      const live = Number(queryParams.get('live')) || 0;
+      return json(res, 200, { project: projectInfo(), ...projectMemory.lastTime(userId, projectId, { liveMeetingId: live, collectTodos: meetings => meetingTools.collectTodos(meetings) }) });
+    }
+    if (req.method === 'POST' && projectRoute[2] === 'note') {
+      let body; try { body = JSON.parse(await readBody(req)); } catch (_) { body = null; }
+      const note = String(body && body.note !== undefined && body.note !== null ? body.note : '').trim();
+      if (note.length > projectMemoryLib.MAX_NOTE) return json(res, 400, { error: 'note_too_long', message: `The note is too long (${note.length} characters). Keep it under ${projectMemoryLib.MAX_NOTE}: purpose, people and any jargon.` });
+      db.run('UPDATE projects SET note=? WHERE id=? AND user_id=?', [note || null, projectId, userId]);
+      saveDb();
+      return json(res, 200, { note });
+    }
+    if (req.method === 'POST' && projectRoute[2] === 'memory') {
+      let body; try { body = JSON.parse(await readBody(req)); } catch (_) { body = null; }
+      if (!body || typeof body.enabled !== 'boolean') return json(res, 400, { error: 'bad_request', message: 'Say whether project memory should be on or off.' });
+      if (!body.enabled) {
+        db.run('UPDATE projects SET memory_enabled=0 WHERE id=? AND user_id=?', [projectId, userId]);
+        saveDb();
+        return json(res, 200, { project: projectInfo() });
+      }
+      const row = projectMemory.projectRow(userId, projectId);
+      const already = projectMemory.memoryState(row, providerNow).consented;
+      if (!providerLabel) return json(res, 400, { error: 'no_ai_key', message: 'No AI key is saved yet, so there is nothing to send earlier meetings to. Open Settings, add your key, then turn this on.' });
+      if (!already && body.confirm !== true) {
+        return json(res, 409, { error: 'consent_required', message: `Turning this on sends text from this project's earlier meetings (recaps and to-dos) to ${providerLabel} with each live card and spoken answer. Confirm to continue.`, provider_label: providerLabel });
+      }
+      db.run('UPDATE projects SET memory_enabled=1, memory_consent_at=?, memory_consent_provider=? WHERE id=? AND user_id=?',
+        [already ? row.memory_consent_at : new Date().toISOString(), providerNow, projectId, userId]);
+      saveDb();
+      return json(res, 200, { project: projectInfo() });
     }
     if (req.method === 'GET' && projectRoute[2] === 'todos.txt') {
       const meetings = accountMeetings(userId, { projectId });
@@ -1793,6 +1849,7 @@ const server = http.createServer(async (req, res) => {
     const updated = meeting && meetingTools.setTodoDone(meeting.todos, { id: body.id, index: body.index, text: body.text }, body.done);
     if (!updated) return json(res, 404, { error: 'todo_not_found', message: 'That to-do is no longer in the meeting. Reload the list and try again.' });
     db.run('UPDATE meetings SET todos=? WHERE id=? AND user_id=?', [updated, meetingId, userId]);
+    projectMemory.mirrorDone(userId, meetingId, updated);   // a carried item closes (or reopens) the earlier one too
     saveDb();
     return json(res, 200, { ok: true, done: body.done });
   }
@@ -1921,8 +1978,16 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'POST' && url === '/meeting/todos') {
     const body = JSON.parse(await readBody(req));
-    db.run(`UPDATE meetings SET todos=? WHERE id=? AND user_id=${userId}`, [body.todos || '[]', body.id]);
-    saveDb(); return json(res, 200, { ok: true });
+    let stored = body.todos || '[]';
+    let list = null;
+    try { list = JSON.parse(stored); } catch (_) { /* stored as sent */ }
+    // Carried-forward items are checked against the earlier meeting and keep it in step (project-memory.js).
+    if (Array.isArray(list) && Number.isInteger(Number(body.id))) {
+      list = projectMemory.syncCarried(userId, Number(body.id), list);
+      stored = JSON.stringify(list);
+    }
+    db.run(`UPDATE meetings SET todos=? WHERE id=? AND user_id=${userId}`, [stored, body.id]);
+    saveDb(); return json(res, 200, { ok: true, todos: list });
   }
 
   // ── AI proxy ─────────────────────────────────────────────────
@@ -1937,7 +2002,43 @@ const server = http.createServer(async (req, res) => {
     const model = provider === 'anthropic'
       ? (isClaudeModel ? rawModel : 'claude-sonnet-4-6')
       : (isOpenAIModel ? rawModel : 'gpt-4o');
-    const body = await readBody(req);
+    let body = await readBody(req);
+    // The live page may say which project this call belongs to. The standing note always goes along (it is the
+    // customer's own text, like the Context box). Earlier meetings go only when the customer turned project
+    // memory on and confirmed it for this provider, whatever the page asks for.
+    let meta = null;
+    try {
+      const parsed = JSON.parse(body);
+      if (parsed && parsed.meeteor !== undefined) {
+        const ask = parsed.meeteor && typeof parsed.meeteor === 'object' ? parsed.meeteor : {};
+        delete parsed.meeteor;
+        const project = Number.isInteger(ask.projectId) ? projectMemory.projectRow(userId, ask.projectId) : null;
+        if (project) {
+          const extra = [];
+          if (project.note) extra.push('PROJECT NOTE (standing background the customer wrote for this project):\n' + project.note);
+          meta = { memory: { used: false, meetings: [] } };
+          if (ask.memory === true) {
+            const state = projectMemory.memoryState(project, consentDestination(userId).ai);
+            if (!state.enabled) meta.memory.reason = 'not_enabled';
+            else {
+              const memory = projectMemory.buildMemory(userId, project.id, { liveMeetingId: Number(ask.meetingId) || 0 });
+              if (memory.used.length) { extra.push(memory.text); meta.memory = { used: true, meetings: memory.used }; }
+              else meta.memory.reason = 'nothing_to_use';
+            }
+          }
+          if (extra.length) parsed.system = (typeof parsed.system === 'string' && parsed.system ? parsed.system + '\n\n' : '') + extra.join('\n\n');
+        }
+        body = JSON.stringify(parsed);
+      }
+    } catch (_) { /* not JSON: the provider call below reports it as before */ }
+    const reply = result => {
+      let out = result.body;
+      if (meta && result.status === 200) {
+        try { out = JSON.stringify({ ...JSON.parse(out), meeteor: meta }); } catch (_) { /* unchanged */ }
+      }
+      res.writeHead(result.status, { 'Content-Type': 'application/json' });
+      return res.end(out);
+    };
     try {
       if (provider === 'anthropic') {
         const apiKey = s?.anthropic_key;
@@ -1947,8 +2048,7 @@ const server = http.createServer(async (req, res) => {
         log('proxy: Anthropic provider, model=' + model);
         const result = await proxyAnthropic(JSON.stringify(parsedBody), apiKey);
         log('proxy: Anthropic response', result.status);
-        res.writeHead(result.status, { 'Content-Type': 'application/json' });
-        return res.end(result.body);
+        return reply(result);
       } else {
         let apiKey = s?.openai_key;
         if (!apiKey) return json(res, 400, { error: 'No OpenAI API key saved. Go to Settings to add your key.' });
@@ -1960,12 +2060,10 @@ const server = http.createServer(async (req, res) => {
           parsedBody.model = claudeModel;
           const result = await proxyAnthropic(JSON.stringify(parsedBody), apiKey);
           log('proxy: Anthropic response', result.status);
-          res.writeHead(result.status, { 'Content-Type': 'application/json' });
-          return res.end(result.body);
+          return reply(result);
         }
         const result = await proxyOpenAI(body, apiKey, model);
-        res.writeHead(result.status, { 'Content-Type': 'application/json' });
-        return res.end(result.body);
+        return reply(result);
       }
     } catch(e) {
       log('proxy error:', e instanceof SyntaxError ? describeError(e) : e.message);
