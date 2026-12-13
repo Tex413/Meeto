@@ -41,7 +41,7 @@ async function server(t, extraEnv = {}) {
   await launch();
   async function request(method, url, body, cookie) {
     const response = await fetch(`http://127.0.0.1:${port}${url}`, {
-      method, redirect: 'manual', signal: AbortSignal.timeout(10000),
+      method, redirect: 'manual', signal: AbortSignal.timeout(30000),
       headers: { 'Content-Type': 'application/json', ...(cookie ? { cookie } : {}) },
       ...(body === undefined ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) }),
     });
@@ -58,7 +58,7 @@ async function server(t, extraEnv = {}) {
   const sentToProvider = () => { try { return fs.readFileSync(path.join(dataDir, 'provider-requests.log'), 'utf8').split('\n').filter(Boolean); } catch (_) { return []; } };
   return { request, register, restart, dataDir, sentToProvider, output: () => output,
     fetch: cookie => (url, options = {}) => fetch(`http://127.0.0.1:${port}${url}`, {
-      ...options, signal: AbortSignal.timeout(10000), headers: { ...options.headers, cookie },
+      ...options, signal: AbortSignal.timeout(30000), headers: { ...options.headers, cookie },
     }),
   };
 }

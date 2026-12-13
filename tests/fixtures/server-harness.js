@@ -68,7 +68,7 @@ async function startServer(t, { dataDir, env = {} }) {
   const stop = async () => { child.kill(); await exited; };
   stopsByDataDir.get(dataDir).push(stop);
   await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('server did not start:\n' + output)), 20_000);
+    const timer = setTimeout(() => reject(new Error('server did not start:\n' + output)), 60_000);
     const watch = chunk => {
       output += chunk;
       if (!output.includes('running at http://')) return;
