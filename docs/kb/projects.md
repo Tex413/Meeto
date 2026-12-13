@@ -17,3 +17,4 @@ In **History**, select **New project**, type a name and select **Create project*
 5. With a project chosen, **Download project to-dos** saves one text file with every open to-do of the project, grouped by meeting. **Rename project** changes its name.
 6. **Delete project** removes the project only. Its meetings are kept and become **No project**. Deleting a meeting removes it from its project's list too.
 7. With no projects yet, History shows a hint that explains these steps. A project with no meetings says how to add one.
+8. To record a new meeting in a project, choose it in the **Project** box on the main screen before **Record**. See [recurring meetings](recurring-meetings.md) for **Last time**, carrying to-dos forward and project memory.

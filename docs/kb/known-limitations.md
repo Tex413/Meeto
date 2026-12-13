@@ -7,7 +7,7 @@ applies_to: Settings and live meeting screen
 ---
 
 ## Short answer
-The first voice-model download can take several minutes; if it fails, read answers on their cards and the consent announcement aloud. There is no local AI backend, reliable source citation, speaker identification or cross-meeting memory. The consent step uses draft wording that no lawyer has approved, and the room camera is turned off.
+The first voice-model download can take several minutes; if it fails, read answers on their cards and the consent announcement aloud. There is no local AI backend, reliable source citation or speaker identification, and earlier meetings reach live cards only if you turn on project memory. The consent step uses draft wording that no lawyer has approved, and the room camera is turned off.
 
 ## Steps
 1. Do not treat the consent step as proof of consent or of meeting any law; it records the host's statement. Ask a lawyer what your meetings require.
@@ -15,7 +15,7 @@ The first voice-model download can take several minutes; if it fails, read answe
 3. Verify answers and cards; they do not reliably name sources. A recap is written by AI from the transcript, so check it against the transcript. Typed questions work only after consent is recorded.
 4. Do not expect **Others only** to keep your words out of cards, or any speaker identification.
 5. Use the app for cards and action items. It does not create plans, documents, slides or code changes, and only uploaded documents serve as organisational data. No bot joins Zoom, Teams or Meet.
-6. Projects only group saved meetings so you can filter, ask and list to-dos for them. No project memory carries over into a live meeting. After **End**, starting the next meeting on the same page clears the live transcript, cards and to-dos.
+6. Projects group saved meetings so you can filter, ask and list to-dos for them. Choosing a project before **Record** shows **Last time** and lets you carry open to-dos forward. **Use earlier meetings in this project** is off by default; when you turn it on and confirm, recaps and to-dos (not transcripts) of up to five earlier meetings in that project, about 6,000 characters, go to your AI provider with each live card and answer. It cannot find meetings that use different words from yours, and a meeting without a recap or to-dos adds nothing. After **End**, starting the next meeting on the same page clears the live transcript, cards and to-dos. See [how recurring meetings work](recurring-meetings.md).
 7. Review saved to-dos in History and use its separate text export. CSV contains saved cards only, excluding deleted cards. AI transcript cleanup does not change the saved transcript.
 8. An interrupted meeting keeps only what was saved at the last autosave (every 15 seconds); words after that are lost. It needs **Finish this meeting** in History before it counts as ended. A meeting open in another window is not called interrupted for about three minutes after its last save.
 9. **Record A/V** and **Generate transcript** need the desktop app; **Web Speech** needs Chrome. The orb is not an avatar.
