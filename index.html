@@ -964,7 +964,7 @@ html, body {
 .mem-used { margin-top: 6px; color: var(--text2); line-height: 1.5; }
 .mem-used a, .card-source a { color: var(--accent); cursor: pointer; text-decoration: underline; }
 .card-source { margin-top: 8px; font-size: 11px; color: var(--text3); display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
-.todo-from { font-size: 10px; color: var(--accent); display: block; }
+.todo-carried { font-size: 10px; color: var(--accent); display: block; }
 </style>
 </head>
 <body>
@@ -1688,8 +1688,8 @@ async function carryChosenTodos() {
 
 function carriedLabel(t) {
   if (!t.carried) return '';
-  if (t.carried.deleted || !t.carried.meetingId) return '<span class="todo-from">carried from a deleted meeting</span>';
-  return '<span class="todo-from">carried from "' + esc(t.carried.title || 'an earlier meeting') + '"' + (t.carried.startedAt ? ' · ' + fmtDay(t.carried.startedAt) : '') + '</span>';
+  if (t.carried.deleted || !t.carried.meetingId) return '<span class="todo-carried">carried from a deleted meeting</span>';
+  return '<span class="todo-carried">carried from "' + esc(t.carried.title || 'an earlier meeting') + '"' + (t.carried.startedAt ? ' · ' + fmtDay(t.carried.startedAt) : '') + '</span>';
 }
 
 async function saveProjectNote() {

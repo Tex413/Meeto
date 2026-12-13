@@ -157,7 +157,7 @@ try:
         tab(page, 'open')
         page.uncheck('#ltTodos input[data-i="1"]')
         page.click('#ltCarryBtn')
-        page.wait_for_selector('.todo-from')
+        page.wait_for_selector('.todo-carried')
         check('one chosen to-do carried and labelled with its meeting', 'carried from "Pricing sync week 1"' in page.inner_text('#todoBody'))
         check('the carried to-do is no longer offered again', 'Send the release notes' not in page.text_content('#ltTodos'))
         tab(page, 'note')
