@@ -19,7 +19,7 @@ This inventory maps the source to customer help. A route used only by a screen i
 | `index.html:855, 2207-2311`; `server.js:947-954` | Room camera | UM: Use the room camera; `room-camera` |
 | `index.html:868-874, 2026-2110, 3682-3686`; `server.js:730-908, 1303-1360` | Market prices, headlines, stock badge, EIA key; `/api/market-prices*`, `/api/energy-news`, `/api/stock-price`; `stock-ticker.js` | UM: Follow the market strip; `market-strip` |
 | `index.html:977-991, 3222-3291`; `server.js:617-646, 1685-1748` | Documents add and remove; `/documents*` | UM: Add documents for context; `add-documents`, `document-upload-fails` |
-| `index.html:950-967, 1514-1639, 3425-3462`; `server.js:1565-1569` | To-dos, Extract, text and .ics export; `/meeting/todos` | UM: Manage action items; `action-items`, `todos-missing` |
+| `index.html:950-967, 1514-1639, 3425-3462`; `server.js:1565-1569` | To-dos, Extract, text and .ics export; `/meeting/todos`; owner and due date (`updateTodo`, `arrangeTodos`, `todosCsv` in `meeting-tools.js`; `/todos/update`, `/todos/open`, `/todos/open.csv`) | UM: Manage action items, Give an action item an owner and a due date; `action-items`, `todos-missing` |
 | `index.html:3293-3423, 3464-3468`; `server.js:648-708, 1750-1826` | Microsoft To Do; `/msft/*`, `/open-url` | UM: Send action items to Microsoft To Do; `microsoft-to-do` |
 | `index.html:845, 1182-1280`, `main.js`; `server.js:1447-1500` | Record A/V; `/recording/*` | UM: Record screen and audio; `record-av` |
 | `index.html:1025-1056, 1282-1367, 1382-1497`; `server.js:1433-1438, 1528-1543` | History, playback, Generate transcript; `/meetings`, `/meeting/<id>`, `/meeting/transcript` | UM: Review past meetings; `history`, `generate-transcript` |

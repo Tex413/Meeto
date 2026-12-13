@@ -53,7 +53,7 @@ https.request = (options, onResponse) => {
             open_questions: ['When will the customer review take place?'],
           }))
           : system.includes('Extract action items')
-          ? '["Send the release notes by Friday","Schedule the customer review"]'
+          ? (process.env.FLOW_PROVIDER_EXTRACT || '["Send the release notes by Friday","Schedule the customer review"]')
           : system.includes('surfacing insight cards')
             ? '[{"tag":"action","title":"Release notes","body":"Send the release notes by Friday."}]'
           : system.includes('direct question')

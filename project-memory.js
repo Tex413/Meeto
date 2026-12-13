@@ -96,7 +96,10 @@ function createProjectMemory({ getDb, dbGet, saveDb }) {
       old.carried_to = { meetingId };
       from.items[at] = old;
       keep.add(ref.meetingId + ':' + at);
-      return { ...entry, carried: { meetingId: ref.meetingId, todoId: old.id === undefined ? null : old.id, index: at,
+      const inherit = {};
+      if (entry.owner === undefined && old.owner) inherit.owner = old.owner;
+      if (entry.due === undefined && old.due) inherit.due = old.due;
+      return { ...entry, ...inherit, carried: { meetingId: ref.meetingId, todoId: old.id === undefined ? null : old.id, index: at,
         title: from.row.title || 'Untitled meeting', startedAt: from.row.started_at } };
     });
     // An earlier item that was carried here but is no longer in this list becomes open there again.
@@ -146,7 +149,7 @@ function createProjectMemory({ getDb, dbGet, saveDb }) {
       previous: previous && { id: previous.id, title: previous.title || 'Untitled meeting', started_at: previous.started_at,
         recap: recapOf(previous.summary) },
       open_todos: open.map(i => ({ meetingId: i.meetingId, meetingTitle: i.meetingTitle, meetingStartedAt: i.meetingStartedAt,
-        id: i.id, index: i.index, text: i.text, carriedFrom: i.carriedFrom || null })),
+        id: i.id, index: i.index, text: i.text, owner: i.owner || '', due: i.due || '', carriedFrom: i.carriedFrom || null })),
     };
   }
 

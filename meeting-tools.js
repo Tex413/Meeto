@@ -189,15 +189,65 @@ function collectTodos(meetings, { includeDone = false, view = 'latest' } = {}) {
       const movedTo = view === 'origin' && carriedOn ? meetings.find(m => m.id === todo.carried_to.meetingId) : null;
       items.push({ meetingId: meeting.id, meetingTitle: meeting.title || 'Untitled meeting', meetingStartedAt: meeting.started_at,
         index, id: todo.id === undefined ? null : todo.id, text: todo.text, done: !!todo.done, carriedFrom,
+        owner: cleanOwner(todo.owner), due: cleanDue(todo.due), projectName: meeting.project_name || '',
         ...(movedTo ? { carriedInto: movedTo.title || 'Untitled meeting' } : {}) });
     });
   }
   return items;
 }
 
-// Returns the new todos JSON, or null when no such item exists. The item is found by id when it has one,
-// otherwise by position; the text must still match so a stale screen cannot tick the wrong item.
-function setTodoDone(todosJson, { id, index, text }, done) {
+// ── Owner and due date ──────────────────────────────────────────────────────
+// An owner is free text of up to 80 characters; a due date is a real calendar date written YYYY-MM-DD.
+// Both are optional: blank means "nobody yet" / "no date".
+const MAX_OWNER = 80;
+
+function checkOwner(value) {
+  if (value === null || value === undefined) return { value: '' };
+  if (typeof value !== 'string') return { error: 'bad_owner', message: 'The owner must be text, for example a first name. Fix it and save again.' };
+  const owner = value.replace(/\s+/g, ' ').trim();
+  if (owner.length > MAX_OWNER) return { error: 'owner_too_long', message: `That owner is ${owner.length} characters long. Keep it to ${MAX_OWNER} or fewer, for example just a name.` };
+  return { value: owner };
+}
+
+function validDate(text) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (!m) return false;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
+}
+
+function checkDue(value) {
+  if (value === null || value === undefined) return { value: '' };
+  const due = typeof value === 'string' ? value.trim() : value;
+  if (due === '') return { value: '' };
+  if (typeof due !== 'string' || !validDate(due)) {
+    return { error: 'bad_due', message: `"${String(value).slice(0, 40)}" is not a date Meeteor can use. Pick a real date from the calendar (written year-month-day, like 2026-03-31), or clear the box.` };
+  }
+  return { value: due };
+}
+
+// What a stored item may carry: anything that does not pass the checks reads as blank.
+const cleanOwner = value => { const r = checkOwner(value); return r.error ? '' : r.value; };
+const cleanDue = value => { const r = checkDue(value); return r.error ? '' : r.value; };
+
+// Cleans a whole to-do list that arrives from a page: bad owners and dates are dropped, never saved.
+function sanitizeTodoList(list) {
+  return list.map(entry => {
+    if (!entry || typeof entry !== 'object') return entry;
+    const out = { ...entry };
+    for (const [key, clean] of [['owner', cleanOwner], ['due', cleanDue]]) {
+      if (!(key in out)) continue;
+      const value = clean(out[key]);
+      if (value) out[key] = value; else delete out[key];
+    }
+    return out;
+  });
+}
+
+// Changes one item: { done?, owner?, due? }. Returns { json }, { error } (a refusal that names the fix), or null
+// when no such item exists. The item is found by id when it has one, otherwise by position; the text must
+// still match so a stale screen cannot change the wrong item.
+function updateTodo(todosJson, { id, index, text }, changes) {
   let items;
   try { items = JSON.parse(todosJson || '[]'); } catch (_) { return null; }
   if (!Array.isArray(items)) return null;
@@ -208,9 +258,76 @@ function setTodoDone(todosJson, { id, index, text }, done) {
   const current = typeof items[at] === 'string' ? { text: items[at], done: false } : items[at];
   if (!current || typeof current.text !== 'string') return null;
   if (typeof text === 'string' && text !== current.text) return null;
-  items[at] = { ...current, done: !!done };
-  return JSON.stringify(items);
+  const next = { ...current };
+  if (changes.owner !== undefined) {
+    const r = checkOwner(changes.owner); if (r.error) return { error: r };
+    if (r.value) next.owner = r.value; else delete next.owner;
+  }
+  if (changes.due !== undefined) {
+    const r = checkDue(changes.due); if (r.error) return { error: r };
+    if (r.value) next.due = r.value; else delete next.due;
+  }
+  if (changes.done !== undefined) next.done = !!changes.done;
+  items[at] = next;
+  return { json: JSON.stringify(items) };
 }
+
+// Returns the new todos JSON, or null when no such item exists.
+function setTodoDone(todosJson, ref, done) {
+  const r = updateTodo(todosJson, ref, { done });
+  return r && r.json ? r.json : null;
+}
+
+// ── Open to-dos: today, order and filters ───────────────────────────────────
+function isoDay(date) {
+  const p = n => String(n).padStart(2, '0');
+  return date.getFullYear() + '-' + p(date.getMonth() + 1) + '-' + p(date.getDate());
+}
+// The page says what day it is where the customer sits; a missing or odd value falls back to this computer's day.
+function todayFrom(value) { return typeof value === 'string' && validDate(value) ? value : isoDay(new Date()); }
+
+function daysBetween(from, to) {
+  const t = s => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };
+  return Math.round((t(to) - t(from)) / 86400000);
+}
+
+// Marks each item overdue / due soon (within 3 days), orders overdue first, then soonest due, then undated
+// (undated and ties keep the order they came in), open before done, and applies the owner and overdue filters.
+function arrangeTodos(items, { today, owner = '', overdueOnly = false } = {}) {
+  const day = todayFrom(today);
+  const marked = items.map((item, n) => {
+    const left = item.due ? daysBetween(day, item.due) : null;
+    return { item: { ...item, overdue: !item.done && left !== null && left < 0, dueSoon: !item.done && left !== null && left >= 0 && left <= 3, daysLeft: left }, n };
+  });
+  const wanted = String(owner || '').trim().toLowerCase();
+  const rank = ({ item }) => (item.done ? 3 : item.overdue ? 0 : item.due ? 1 : 2);
+  return marked
+    .filter(({ item }) => (!wanted || (wanted === '(none)' ? !item.owner : item.owner.toLowerCase() === wanted)) && (!overdueOnly || item.overdue))
+    .sort((a, b) => rank(a) - rank(b) || (a.item.due && b.item.due ? a.item.due.localeCompare(b.item.due) : 0) || a.n - b.n)
+    .map(({ item }) => item);
+}
+
+function ownersOf(items) {
+  const seen = new Map();
+  for (const item of items) if (item.owner && !seen.has(item.owner.toLowerCase())) seen.set(item.owner.toLowerCase(), item.owner);
+  return [...seen.values()].sort((a, b) => a.localeCompare(b));
+}
+
+// ── Spreadsheet download ────────────────────────────────────────────────────
+// UTF-8 with a byte-order mark so Excel reads non-English text; every cell quoted; a cell that starts like a
+// formula (= + - @, or a tab or return) gets a leading apostrophe so a spreadsheet shows it as text.
+function csvCell(value) {
+  let text = String(value === null || value === undefined ? '' : value).replace(/\r?\n/g, ' ');
+  if (/^[=+\-@\t\r]/.test(text)) text = "'" + text;
+  return '"' + text.replace(/"/g, '""') + '"';
+}
+function todosCsv(items) {
+  const rows = [['Owner', 'Due', 'Status', 'Meeting', 'Project', 'To-do'],
+    ...items.map(t => [t.owner, t.due, t.done ? 'Done' : t.overdue ? 'Overdue' : 'Open', t.meetingTitle, t.projectName, t.text])];
+  return '﻿' + rows.map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+}
+
+const ownerDueLine = todo => (!cleanOwner(todo.owner) && !cleanDue(todo.due) ? '' : ' (owner: ' + (cleanOwner(todo.owner) || 'unassigned') + ', due: ' + (cleanDue(todo.due) || 'no date') + ')');
 
 function icsEscape(value) {
   return String(value).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
@@ -230,6 +347,8 @@ function todosIcs(meeting) {
   const body = parseTodos(meeting.todos).map((todo, i) => [
     'BEGIN:VTODO', `UID:meeteor-${meeting.id}-${i}@meeteor`, 'DTSTAMP:' + stamp,
     icsFold('SUMMARY:' + icsEscape(todo.text)),
+    ...(cleanDue(todo.due) ? ['DUE;VALUE=DATE:' + cleanDue(todo.due).replace(/-/g, '')] : []),
+    ...(cleanOwner(todo.owner) ? [icsFold('DESCRIPTION:' + icsEscape('Owner: ' + cleanOwner(todo.owner)))] : []),
     todo.done ? 'STATUS:COMPLETED' : 'STATUS:NEEDS-ACTION', 'PRIORITY:5', 'END:VTODO',
   ].join('\r\n'));
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Meeteor//Tasks//1.0//EN', 'CALSCALE:GREGORIAN', ...body, 'END:VCALENDAR', ''].join('\r\n');
@@ -240,8 +359,8 @@ function todosText(meeting) {
   const todos = parseTodos(meeting.todos);
   const lines = ['MEETING ACTION ITEMS', '===================', ''];
   const open = todos.filter(todo => !todo.done), done = todos.filter(todo => todo.done);
-  if (open.length) lines.push('OPEN:', ...open.map(todo => '  [ ] ' + todo.text), '');
-  if (done.length) lines.push('COMPLETED:', ...done.map(todo => '  [x] ' + todo.text), '');
+  if (open.length) lines.push('OPEN:', ...open.map(todo => '  [ ] ' + todo.text + ownerDueLine(todo)), '');
+  if (done.length) lines.push('COMPLETED:', ...done.map(todo => '  [x] ' + todo.text + ownerDueLine(todo)), '');
   return lines.join('\r\n');
 }
 
@@ -268,7 +387,7 @@ function recapMarkdown(meeting, cards) {
   else lines.push('_No cards were saved for this meeting._');
   lines.push('', '## Action items', '');
   const todos = parseTodos(meeting.todos);
-  if (todos.length) todos.forEach(todo => lines.push((todo.done ? '- [x] ' : '- [ ] ') + mdLine(todo.text)));
+  if (todos.length) todos.forEach(todo => lines.push((todo.done ? '- [x] ' : '- [ ] ') + mdLine(todo.text) + ownerDueLine(todo)));
   else lines.push('_No action items were saved for this meeting._');
   lines.push('', '---', recap
     ? '_Recap written by AI from the saved transcript' + (recap.created_at ? ' on ' + String(recap.created_at).slice(0, 10) : '') + '. Check it against the transcript before relying on it._'
@@ -377,7 +496,7 @@ function projectTodosText(projectName, meetings) {
       const date = item.meetingStartedAt ? new Date(item.meetingStartedAt).toISOString().slice(0, 10) : 'unknown date';
       lines.push(`${item.meetingTitle} (${date})`);
     }
-    lines.push('  [ ] ' + item.text + (item.carriedInto ? ' (carried into ' + item.carriedInto + ')' : '')
+    lines.push('  [ ] ' + item.text + ownerDueLine(item) + (item.carriedInto ? ' (carried into ' + item.carriedInto + ')' : '')
       + (item.carriedFrom && item.carriedFrom.deleted ? ' (carried from a deleted meeting)' : ''));
   }
   return lines.join('\r\n') + (items.length ? '\r\n' : '');
@@ -385,7 +504,7 @@ function projectTodosText(projectName, meetings) {
 
 module.exports = {
   checkName, isInterrupted, projectTodosText, MAX_TITLE, MAX_PROJECT_NAME,
-  collectTodos, setTodoDone, todosIcs, todosText, recapMarkdown, pickSources, ASK_SYSTEM, askPrompt, citedSources, questionTerms,
+  collectTodos, setTodoDone, updateTodo, sanitizeTodoList, checkOwner, checkDue, arrangeTodos, ownersOf, todayFrom, todosCsv, MAX_OWNER, todosIcs, todosText, recapMarkdown, pickSources, ASK_SYSTEM, askPrompt, citedSources, questionTerms,
   MIN_SUMMARY_WORDS, SUMMARY_SYSTEM, searchMeetings, summaryTranscript, transcriptProblem, parseSummary,
   parseStoredSummary, fileNameFor, contentDisposition, transcriptExport,
 };

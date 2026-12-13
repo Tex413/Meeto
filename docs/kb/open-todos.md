@@ -16,5 +16,6 @@ Select **History**, then **Open to-dos**. Meeteor lists every unfinished action 
 4. To reopen an item, tick **Show completed** at the top, then untick the item.
 5. If the list says **Nothing left to do**, every saved item is done or none were saved. Action items are saved with a meeting when you extract or type them in the live [to-do list](action-items.md).
 6. Only your own meetings are listed. Deleting a meeting removes its items from the list.
-7. If a tick is not saved, a message says so and the box goes back; try again.
-8. To see just one [project](projects.md), choose it in the **Project** box in History before you select **Open to-dos**; the heading then says which project. **Download these to-dos (.txt)** saves that project's open items as one file.
+7. Each line shows its **Owner** and **Due** date and you can change them there. The list shows **Overdue** items first (with the word Overdue and a warning icon), then the soonest due date, then items with no date. Use the **Owner** box to see one person's items and **Overdue only** to see what is late. **Download spreadsheet (.csv)** saves the same list for Excel or Sheets.
+8. If a tick is not saved, a message says so and the box goes back; try again.
+9. To see just one [project](projects.md), choose it in the **Project** box in History before you select **Open to-dos**; the heading then says which project. **Download these to-dos (.txt)** saves that project's open items as one file.

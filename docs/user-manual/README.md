@@ -277,7 +277,17 @@ When you ask a question or cards are analysed, the app looks for passages relate
 1. Type in **Add action item…** and press Enter or select the plus button.
 2. To have the AI find items, select **Extract** after at least 20 words of transcript. It reads the most recent 400 words or so. After the first use the button is labelled **Extract from transcript**. Review every result. If the request fails, nothing may appear; run **Test AI**.
 3. Select an item's checkbox to mark it done. Point at an item and select **Remove** to delete it.
-4. To save the list, select **Export action items** (clipboard icon). It downloads `action-items.txt` with open and completed items. Nothing happens if the list is empty.
+4. To save the list, select **Export action items** (clipboard icon). It downloads `action-items.txt` with open and completed items, each with its owner and due date when it has one. Nothing happens if the list is empty.
+
+### Give an action item an owner and a due date
+
+Both are optional. A to-do typed with only its text works exactly as before, and nothing asks you for an owner or date.
+
+1. Under each item in the live **To-dos** panel, and in **History → meeting → To-dos**, there are two small boxes: **Owner** (free text, up to 80 characters, for example a first name) and **Due** (pick a date from the calendar, or clear the box for no date).
+2. In the live panel the change is saved as you leave the box. In History it is saved the same way; if it is refused (for example an owner longer than 80 characters) a red message under the item says why and the box goes back to what is saved.
+3. When you select **Extract**, the AI is told the date the meeting took place and asked to fill **Owner** only when someone was clearly named ("Sam will send the quote") and **Due** only when a deadline was clearly said ("by Friday" becomes that Friday's date). Anything not said is left blank, and a reply that is not a real name or a real calendar date is dropped. Check the results: Extract can still misread. **What is sent:** the same transcript excerpt as before, plus the meeting date; nothing new leaves your computer.
+4. An item whose due date has passed shows the word **Overdue** with a warning icon; one due within three days shows **Due soon** (or **Due today**).
+5. **Export to-dos**, **Export action items**, **Export .ics** (the due date and owner go into the task) and **Download recap (.md)** all include each item's owner and due date.
 
 For a recorded meeting, saved to-dos are available under **History → meeting → To-dos** after a reload. Select **Export to-dos** there to download them. The live panel starts fresh for another meeting. To-dos are not in the card CSV export. Items entered before a meeting starts have no saved meeting to belong to; export those while they are on screen.
 
@@ -331,6 +341,8 @@ Recording again in the same meeting adds a new part; earlier parts are kept, and
 1. Select **History**, then **Open to-dos**, the button with the checklist icon under the search box. To see one project only, choose it in the **Project** box first (see [Group meetings into projects](#group-meetings-into-projects)).
 2. The list shows every unfinished action item from all your saved meetings, newest meeting first. Under each item, **From** names the meeting and its date; select the name to open that meeting, then the back arrow to return.
 3. Tick the box to mark an item done. It disappears from the list and shows as done in its meeting's **To-dos** tab and in the exports.
+   Each line shows its **Owner** and **Due** boxes (edit them here too). The list puts **Overdue** items first (marked with the word Overdue and a warning icon), then the soonest due date, then items with no date. Use **Owner** at the top to see one person's items (or **No owner yet**), and tick **Overdue only** to see just what is late.
+   **Download spreadsheet (.csv)** saves the list as you see it (owner, due, status, meeting, project, to-do). It opens in Excel, Numbers or Google Sheets with accents and non-English text intact; a cell that starts with = + - or @ is saved as plain text so a spreadsheet cannot run it. Nothing is sent to an AI provider.
 4. Tick **Show completed** to list finished items too, and untick one to reopen it.
 5. If the list is empty it says **Nothing left to do** and explains how items get saved. Only your own meetings are shown. Nothing here is sent to an AI provider.
 
