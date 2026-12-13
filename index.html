@@ -841,11 +841,29 @@ html, body {
 }
 .license-input-row button:hover { background: var(--surface3); }
 
+/* ── Owner and due date on a to-do ── */
+.todo-main { flex: 1; min-width: 0; }
+.todo-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin-top: 4px; font-size: 11px; color: var(--text2); }
+.todo-item .todo-meta label, .todo-row .todo-meta label { display: inline-flex; align-items: center; gap: 4px; flex: 0 1 auto; font-size: 11px; color: var(--text2); cursor: default; text-decoration: none; }
+.todo-meta input[type=text], .todo-meta input[type=date] { font: inherit; font-size: 11px; padding: 3px 6px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); border-radius: 6px; min-width: 0; color-scheme: dark; }
+.todo-meta input[type=text] { width: 104px; max-width: 100%; }
+.todo-meta input[type=date] { width: 128px; max-width: 100%; }
+.todo-meta input:focus { outline: none; border-color: var(--accent-border); }
+.badge-overdue, .badge-soon { display: inline-flex; align-items: center; gap: 3px; font-size: 10px; font-weight: 700; padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
+.badge-overdue { background: var(--danger-bg); color: var(--danger-text); border: 1px solid var(--danger-border); }
+.badge-soon { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-border); }
+.todo-err { color: var(--danger-text); font-size: 11px; flex-basis: 100%; }
+.todo-filters { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 6px 14px 2px; font-size: 12px; color: var(--text2); }
+.todo-filters label { display: inline-flex; align-items: center; gap: 5px; }
+.todo-filters select { font: inherit; font-size: 12px; padding: 3px 6px; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; max-width: 100%; }
+.todo-row .todo-main { min-width: 0; }
+.lt-meta { display: block; color: var(--text2); font-size: 10px; }
+
 /* ── Todo panel ── */
-.todo-panel { display: flex; flex-direction: column; border-top: 1px solid var(--border); background: var(--surface); max-height: 220px; }
-.todo-hdr { display: flex; align-items: center; padding: 7px 12px; gap: 7px; border-bottom: 1px solid var(--border); cursor: pointer; user-select: none; flex-shrink: 0; }
-.todo-hdr h3 { font-size: 10px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 0.09em; flex: 1; }
-.todo-hdr .todo-count { font-size: 11px; color: var(--text3); }
+.todo-panel { display: flex; flex-direction: column; border-top: 1px solid var(--border); background: var(--surface); max-height: 260px; }
+.todo-hdr { display: flex; flex-wrap: wrap; align-items: center; padding: 7px 12px; gap: 7px; border-bottom: 1px solid var(--border); cursor: pointer; user-select: none; flex-shrink: 0; }
+.todo-hdr h3 { white-space: nowrap; font-size: 10px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 0.09em; flex: 1; }
+.todo-hdr .todo-count { white-space: nowrap; font-size: 11px; color: var(--text3); }
 .todo-body { flex: 1; overflow-y: auto; padding: 4px 8px; scrollbar-width: thin; }
 .todo-input-row { display: flex; gap: 6px; padding: 6px 8px; border-top: 1px solid var(--border); flex-shrink: 0; }
 .todo-input-row input {
@@ -936,7 +954,7 @@ html, body {
 .ps-tabs { display: none; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
 .ps-tabs .btn.active { background: var(--accent-bg); border-color: var(--accent-border); color: var(--text); }
 .ps-col.confirming .hint { display: none; }
-@media (max-width: 1100px) { .todo-panel { max-height: 140px; } .transcript { min-height: 64px; } }
+@media (max-width: 1100px) { .todo-panel { max-height: 220px; } .transcript { min-height: 64px; } }
 /* On a narrower window the four panels become tabs, so nothing is squeezed, clipped or scrolled out of sight. */
 @media (max-width: 1100px) {
   .ps-tabs { display: flex; }
@@ -1158,7 +1176,7 @@ html, body {
         <span class="todo-count" id="todoCount">0 items</span>
         <button class="todo-ai-btn" onclick="event.stopPropagation();aiExtractTodos()" title="AI: extract action items from transcript"><i class="ti ti-sparkles" aria-hidden="true"></i> Extract</button>
         <button class="todo-ai-btn" id="msftTodoBtn" onclick="event.stopPropagation();toggleMsftPanel()" title="Send to Microsoft To Do"><i class="ti ti-brand-windows" aria-hidden="true"></i> <span id="msftBtnLabel">To Do</span></button>
-        <i class="ti ti-chevron-down" id="todoChevron" aria-hidden="true" style="font-size:13px;color:var(--text3);"></i>
+        <i class="ti ti-chevron-down" id="todoChevron" aria-hidden="true" style="margin-left:auto;font-size:13px;color:var(--text3);"></i>
       </div>
       <div id="msftPanel" style="display:none;"></div>
       <div id="todoBody" class="todo-body">
@@ -1438,6 +1456,7 @@ function updateTerse(val) {
 
 // ── meeting state ─────────────────────────────────────────────
 let currentMeetingId = null;
+let meetingStartedIso = null;   // when the live meeting began, for resolving 'Friday' in Extract
 let autoSaveTimer = null;
 let currentHistMeetingId = null;
 let historyTodos = [];
@@ -1648,7 +1667,8 @@ function renderLastTime() {
   const open = stillOpenTodos();
   const list = document.getElementById('ltTodos');
   list.innerHTML = open.length
-    ? open.map((t, i) => '<label class="lt-todo"><input type="checkbox" checked data-i="' + i + '" onchange="ltTodoChanged()"><span>' + esc(t.text) + '<small>from ' + esc(t.meetingTitle) + ' · ' + fmtDay(t.meetingStartedAt) + '</small></span></label>').join('')
+    ? open.map((t, i) => '<label class="lt-todo"><input type="checkbox" checked data-i="' + i + '" onchange="ltTodoChanged()"><span>' + esc(t.text) + '<small>from ' + esc(t.meetingTitle) + ' · ' + fmtDay(t.meetingStartedAt) + '</small>'
+      + (t.owner || t.due ? '<small class="lt-meta">' + esc(ownerDueText(t)) + ' ' + dueBadge(t) + '</small>' : '') + '</span></label>').join('')
     : '<div class="ps-empty"><i class="ti ti-circle-check" aria-hidden="true"></i>' + (d.meeting_count ? 'Nothing is left open from earlier meetings.' : 'No to-dos yet.') + '</div>';
   ltTodoChanged();
   const note = document.getElementById('projectNote');
@@ -1676,6 +1696,7 @@ async function carryChosenTodos() {
     const t = open[Number(box.dataset.i)];
     if (!t) return;
     todos.push({ id: Math.max(Date.now(), ...todos.map(item => item.id + 1)), text: t.text, done: false, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      ...(t.owner ? { owner: t.owner } : {}), ...(t.due ? { due: t.due } : {}),
       carried: { meetingId: t.meetingId, todoId: t.id, index: t.index, text: t.text, title: t.meetingTitle, startedAt: t.meetingStartedAt } });
     added++;
   });
@@ -1795,6 +1816,7 @@ async function startMeeting() {
     const d = await r.json();
     if (!r.ok || !d.id) throw new Error(d.error || 'Could not start the meeting');
     currentMeetingId = d.id;
+    meetingStartedIso = new Date().toISOString();
     document.getElementById('meetingBadge').textContent = '● ' + title;
     document.getElementById('meetingBadge').className = 'meeting-badge recording';
     document.getElementById('startMeetingBtn').style.display = 'none';
@@ -1848,6 +1870,7 @@ async function endMeeting() {
     document.getElementById('endMeetingBtn').style.display = 'none';
     document.getElementById('meetingTitle').value = '';
     currentMeetingId = null;
+    meetingStartedIso = null;
     updateCaptureIndicator();
     _memoryMeetings = [];
     loadLastTime();   // this meeting is now 'last time'
@@ -2471,12 +2494,8 @@ async function loadMeetingDetail(id, title) {
     document.getElementById('histTranscript').textContent = d.meeting.transcript || '(no transcript saved)';
     try { historyTodos = JSON.parse(d.meeting.todos || '[]'); } catch (_) { historyTodos = []; }
     if (!Array.isArray(historyTodos)) historyTodos = [];
-    document.getElementById('histTodos').innerHTML = historyTodos.length
-      ? '<div class="hist-actions" style="padding:0 0 8px;border:none;"><button class="btn small" onclick="exportHistoryTodos()" title="Download the to-dos as a text file, done items under COMPLETED"><i class="ti ti-file-text" aria-hidden="true"></i> Export to-dos</button>'
-        + '<button class="btn small" onclick="downloadMeetingTodosIcs()" title="Download the to-dos as an .ics file for Outlook, done items marked completed"><i class="ti ti-calendar-down" aria-hidden="true"></i> Export .ics</button></div>'
-        + historyTodos.map((t, i) => '<label class="todo-row' + (t.done ? ' done' : '') + '"><input type="checkbox"' + (t.done ? ' checked' : '')
-          + ' aria-label="Mark done: ' + esc(t.text) + '" onchange="tickHistoryTodo(' + i + ', this.checked)"><span class="todo-text">' + esc(t.text) + '</span></label>').join('')
-      : '<p>No action items saved. Use Extract from transcript during a meeting, or type a to-do.</p>';
+    historyTodos = historyTodos.map(t => (typeof t === 'string' ? { text: t, done: false } : t || { text: '', done: false }));
+    renderHistoryTodos();
 
     // recording tab — only shown when an A/V recording exists for this meeting
     const recTab = document.getElementById('tabRecording');
@@ -2590,42 +2609,85 @@ async function openAllTodos() {
   await loadAllTodos();
 }
 
+let _todoOwner = '';
+let _todoOverdueOnly = false;
+// The filters the Open to-dos screen is showing; the same query feeds the screen and the spreadsheet download.
+function openTodosQuery(forFile) {
+  const scope = typeof _projectFilter === 'string' ? _projectFilter : '';
+  return [_todoShowDone ? 'done=1' : '', scope ? 'project=' + encodeURIComponent(scope) : '', _todoOwner ? 'owner=' + encodeURIComponent(_todoOwner) : '',
+    _todoOverdueOnly ? 'overdue=1' : '', forFile ? 'today=' + todayLocal() : ''].filter(Boolean).join('&');
+}
+function downloadTodosCsv() {
+  const link = document.createElement('a');
+  link.href = '/todos/open.csv?' + openTodosQuery(true);
+  link.download = 'open-to-dos.csv';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+function setTodoFilter(kind, value) { if (kind === 'owner') _todoOwner = value; else _todoOverdueOnly = !!value; loadAllTodos(); }
+
 async function loadAllTodos() {
   const view = document.getElementById('histTodoView');
   view.innerHTML = '<p style="padding:12px;font-size:12px;color:var(--text3);">Loading your to-dos...</p>';
   try {
-    const scope = typeof _projectFilter === 'string' ? _projectFilter : '';
-    const r = await fetch('/todos/open' + (_todoShowDone || scope ? '?' + [_todoShowDone ? 'done=1' : '', scope ? 'project=' + encodeURIComponent(scope) : ''].filter(Boolean).join('&') : ''));
+    const r = await fetch('/todos/open' + (openTodosQuery() ? '?' + openTodosQuery() : ''), { headers: { 'X-Meeteor-Today': todayLocal() } });
     const d = await r.json();
     if (!r.ok) throw new Error(d.message || 'failed');
-    renderAllTodos(d.items || []);
+    renderAllTodos(d.items || [], d);
   } catch (e) {
     view.innerHTML = '<div class="hist-empty"><i class="ti ti-alert-triangle" aria-hidden="true"></i>The to-dos could not be loaded. Check that Meeteor is still running, then press Open to-dos again.<br><button class="btn small" onclick="closeTodoView()">Back to meetings</button></div>';
   }
 }
 
-function renderAllTodos(items) {
+function renderAllTodos(items, meta) {
+  meta = meta || {};
   const view = document.getElementById('histTodoView');
   const head = '<div class="todo-view-hdr"><button class="btn small" onclick="closeTodoView()" title="Back to all meetings" aria-label="Back to all meetings"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>'
     + '<h3><i class="ti ti-checklist" aria-hidden="true"></i> Open to-dos' + (projectScopeName() ? ' <span style="font-weight:400;color:var(--text2);">in ' + esc(projectScopeName()) + '</span>' : '') + '</h3>'
     + '<label title="Also list items already ticked, so you can reopen them"><input type="checkbox" id="todoShowDone"' + (_todoShowDone ? ' checked' : '') + ' onchange="toggleShowDoneTodos(this.checked)"> Show completed</label></div>';
   const realProject = projectScopeValue() && projectScopeValue() !== 'none';
-  const download = realProject ? '<div class="todo-view-actions"><button class="btn small" onclick="downloadProjectTodos()" title="Download one text file with every open to-do in this project"><i class="ti ti-file-download" aria-hidden="true"></i> Download these to-dos (.txt)</button></div>' : '';
+  const owners = meta.owners || [];
+  const filters = '<div class="todo-filters"><label>Owner <select id="todoOwnerFilter" onchange="setTodoFilter(\'owner\', this.value)" title="Show only the to-dos of one person">'
+    + '<option value="">Everyone</option>' + owners.map(o => '<option value="' + escAttr(o) + '"' + (o.toLowerCase() === _todoOwner.toLowerCase() ? ' selected' : '') + '>' + esc(o) + '</option>').join('')
+    + (meta.has_unassigned ? '<option value="(none)"' + (_todoOwner === '(none)' ? ' selected' : '') + '>No owner yet</option>' : '') + '</select></label>'
+    + '<label title="Show only items whose due date has passed"><input type="checkbox" id="todoOverdueOnly"' + (_todoOverdueOnly ? ' checked' : '') + ' onchange="setTodoFilter(\'overdue\', this.checked)"> Overdue only</label></div>';
+  const download = '<div class="todo-view-actions">'
+    + '<button class="btn small" onclick="downloadTodosCsv()" title="Download this list (owner, due date, meeting, project, to-do) as a spreadsheet file"><i class="ti ti-table-export" aria-hidden="true"></i> Download spreadsheet (.csv)</button>'
+    + (realProject ? '<button class="btn small" onclick="downloadProjectTodos()" title="Download one text file with every open to-do in this project"><i class="ti ti-file-download" aria-hidden="true"></i> Download these to-dos (.txt)</button>' : '') + '</div>';
   if (!items.length) {
-    view.innerHTML = head + download + '<div class="hist-empty"><i class="ti ti-circle-check" aria-hidden="true"></i>'
-      + (_todoShowDone ? 'None of your saved meetings has any action items yet.' : 'Nothing left to do. Every action item in your saved meetings is done, or none were saved.')
+    view.innerHTML = head + filters + download + '<div class="hist-empty"><i class="ti ti-circle-check" aria-hidden="true"></i>'
+      + (_todoOwner || _todoOverdueOnly ? 'No to-dos match these filters. Clear the owner or untick Overdue only to see more.'
+        : _todoShowDone ? 'None of your saved meetings has any action items yet.' : 'Nothing left to do. Every action item in your saved meetings is done, or none were saved.')
       + '<br>Action items are saved with a meeting when you extract or type them in the live to-do list.</div>';
     view._items = [];
     return;
   }
-  view.innerHTML = head + download + items.map((t, i) => {
+  view.innerHTML = head + filters + download + items.map((t, i) => {
     const when = t.meetingStartedAt ? new Date(t.meetingStartedAt).toLocaleDateString() : '';
     return '<div class="todo-row' + (t.done ? ' done' : '') + '"><input type="checkbox" id="todoBox' + i + '"' + (t.done ? ' checked' : '')
       + ' aria-label="Mark done: ' + esc(t.text) + '" onchange="tickTodo(' + i + ', this.checked)">'
-      + '<div><div class="todo-text">' + esc(t.text) + '</div><div class="todo-from"><i class="ti ti-calendar" aria-hidden="true"></i> From '
+      + '<div class="todo-main"><div class="todo-text">' + esc(t.text) + '</div>' + todoMetaHtml(t, 'saveOpenTodoField', i) + '<div class="todo-from"><i class="ti ti-calendar" aria-hidden="true"></i> From '
       + '<button class="src-link" onclick="openMeetingFromTodos(' + i + ')" title="Open this meeting">' + esc(t.meetingTitle) + '</button>' + (when ? '<span>' + esc(when) + '</span>' : '') + '</div></div></div>';
   }).join('');
   view._items = items;
+}
+
+async function saveOpenTodoField(i, field, el) {
+  const t = document.getElementById('histTodoView')._items && document.getElementById('histTodoView')._items[i];
+  if (!t) return;
+  const err = el.closest ? el.closest('.todo-meta').querySelector('.todo-err') : null;
+  if (err) err.textContent = '';
+  try {
+    const r = await fetch('/todos/update', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ meetingId: t.meetingId, id: t.id, index: t.index, text: t.text, [field]: el.value }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.message || 'Meeteor did not respond. Try again.');
+    await loadAllTodos();
+  } catch (e) {
+    el.value = t[field] || '';
+    if (err) err.textContent = 'Not saved: ' + e.message;
+  }
 }
 
 function toggleShowDoneTodos(on) { _todoShowDone = !!on; loadAllTodos(); }
@@ -2739,6 +2801,38 @@ async function deleteMeeting() {
 let todos = [];
 let todoOpen = true;
 
+function escAttr(s) { return esc(String(s === null || s === undefined ? '' : s)).replace(/"/g, '&quot;'); }
+function todayLocal() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function fmtDue(due) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(due || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : ''; }
+// 'Overdue' and 'Due soon' are written words with an icon, so they do not depend on colour.
+function dueBadge(t, today) {
+  if (!t || t.done || !t.due) return '';
+  const day = today || todayLocal();
+  const left = Math.round((Date.parse(t.due + 'T00:00:00Z') - Date.parse(day + 'T00:00:00Z')) / 86400000);
+  if (left < 0) return '<span class="badge-overdue" title="This was due on ' + escAttr(fmtDue(t.due)) + '"><i class="ti ti-alert-triangle" aria-hidden="true"></i> Overdue</span>';
+  if (left <= 3) return '<span class="badge-soon" title="Due on ' + escAttr(fmtDue(t.due)) + '"><i class="ti ti-clock" aria-hidden="true"></i> ' + (left === 0 ? 'Due today' : 'Due soon') + '</span>';
+  return '';
+}
+// The two optional boxes under a to-do. `handler` is the name of the function that saves a change.
+function todoMetaHtml(t, handler, key) {
+  const what = escAttr(t.text);
+  return '<div class="todo-meta"><label>Owner <input type="text" maxlength="80" value="' + escAttr(t.owner) + '" placeholder="Who?" aria-label="Owner of: ' + what + '" title="Who will do this (optional)" onchange="' + handler + '(' + key + ', \'owner\', this)"></label>'
+    + '<label>Due <input type="date" value="' + escAttr(t.due) + '" aria-label="Due date of: ' + what + '" title="When it is due (optional). Clear the box for no date." onchange="' + handler + '(' + key + ', \'due\', this)"></label>'
+    + dueBadge(t) + '<span class="todo-err" role="alert"></span></div>';
+}
+// Owner and date as one line of words, for the recap, the exports and the Last time panel.
+function ownerDueSuffix(t) { return t.owner || t.due ? ' (' + ownerDueText(t) + ')' : ''; }
+function ownerDueText(t) { return 'owner: ' + (t.owner || 'unassigned') + ', due: ' + (t.due || 'no date'); }
+
+function setTodoField(id, field, el) {
+  const item = todos.find(t => t.id === id);
+  if (!item) return;
+  const value = String(el.value || '').trim();
+  if (value) item[field] = value; else delete item[field];
+  renderTodos();
+  saveTodosToDb();
+}
+
 function toggleTodo() {
   todoOpen = !todoOpen;
   document.getElementById('todoBody').style.display = todoOpen ? '' : 'none';
@@ -2750,11 +2844,12 @@ function todoKeydown(e) {
   if (e.key === 'Enter') { e.preventDefault(); addTodo(); }
 }
 
-function addTodo(text) {
+function addTodo(text, extra) {
   const input = document.getElementById('todoInput');
   const t = (text || input.value).trim();
   if (!t) return;
-  todos.push({ id: Math.max(Date.now(), ...todos.map(item => item.id + 1)), text: t, done: false, time: new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) });
+  todos.push({ id: Math.max(Date.now(), ...todos.map(item => item.id + 1)), text: t, done: false, time: new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),
+    ...(extra && extra.owner ? { owner: extra.owner } : {}), ...(extra && extra.due ? { due: extra.due } : {}) });
   if (!text) input.value = '';
   renderTodos();
   saveTodosToDb();
@@ -2786,9 +2881,52 @@ function renderTodos() {
   body.innerHTML = todos.map(t => `
     <div class="todo-item" id="todo-${t.id}">
       <input type="checkbox" id="chk-${t.id}" ${t.done ? 'checked' : ''} onchange="toggleTodoDone(${t.id})" />
-      <label for="chk-${t.id}" class="${t.done ? 'done' : ''}">${esc(t.text)} <span style="font-size:10px;color:var(--text3);">${t.time}</span>${carriedLabel(t)}</label>
-      <button class="del-btn" onclick="deleteTodo(${t.id})" title="Remove"><i class="ti ti-x" aria-hidden="true"></i></button>
+      <div class="todo-main"><label for="chk-${t.id}" class="${t.done ? 'done' : ''}">${esc(t.text)} <span style="font-size:10px;color:var(--text3);">${t.time}</span>${carriedLabel(t)}</label>
+      ${todoMetaHtml(t, 'setTodoField', t.id)}</div>
+      <button class="del-btn" onclick="deleteTodo(${t.id})" title="Remove" aria-label="Remove this to-do"><i class="ti ti-x" aria-hidden="true"></i></button>
     </div>`).join('');
+}
+
+// The day the meeting started (where the customer sits), which 'Friday' or 'next week' is resolved against.
+function meetingDayForExtract() {
+  const started = typeof meetingStartedIso === 'string' ? new Date(meetingStartedIso) : null;
+  if (!started || isNaN(started)) return todayLocal();
+  return started.getFullYear() + '-' + String(started.getMonth() + 1).padStart(2, '0') + '-' + String(started.getDate()).padStart(2, '0');
+}
+
+function extractSystemPrompt() {
+  const day = meetingDayForExtract();
+  const weekday = new Date(day + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long' });
+  return 'Extract action items and to-dos from this meeting transcript. Return ONLY a JSON array of objects, no markdown and no explanation. '
+    + 'Each object is {"text": "...", "owner": "...", "due": "YYYY-MM-DD"}. "text" is one clear, concise action item starting with a verb. '
+    + '"owner" is the person who said they would do it or was clearly given it, as they were named (a first name is fine); use "" when nobody was clearly named. Never guess an owner. '
+    + '"due" is a date only when a deadline was clearly said, written as YYYY-MM-DD. The meeting took place on ' + day + ' (' + weekday + '): work out words like "Friday" or "next week" from that date, taking the first such day after the meeting. Use "" when no deadline was said. Never guess a date. '
+    + 'If no clear action items exist, return []. Example: [{"text":"Send the quote to the customer","owner":"Sam","due":"' + day + '"},{"text":"Schedule the Phase 1 kickoff","owner":"","due":""}]';
+}
+
+// Reads the AI's list. Each item needs text; an owner that is not short text, or a due date that is not a real
+// calendar date, is dropped (the item is kept without it). Plain strings from an older reply still work.
+function parseExtractedTodos(json) {
+  let list;
+  try { list = JSON.parse(json); } catch (_) { return null; }
+  if (!Array.isArray(list)) return null;
+  const out = [];
+  list.forEach(entry => {
+    const raw = typeof entry === 'string' ? { text: entry } : entry;
+    if (!raw || typeof raw.text !== 'string' || !raw.text.trim()) return;
+    const item = { text: raw.text.trim(), owner: '', due: '' };
+    if (typeof raw.owner === 'string') {
+      const owner = raw.owner.replace(/\s+/g, ' ').trim();
+      if (owner && owner.length <= 80 && !/^(none|null|n\/a|unknown|unassigned|nobody|tbd)$/i.test(owner)) item.owner = owner;
+    }
+    if (typeof raw.due === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.due.trim())) {
+      const [y, m, d] = raw.due.trim().split('-').map(Number);
+      const check = new Date(Date.UTC(y, m - 1, d));
+      if (check.getUTCFullYear() === y && check.getUTCMonth() === m - 1 && check.getUTCDate() === d) item.due = raw.due.trim();
+    }
+    out.push(item);
+  });
+  return out;
 }
 
 async function aiExtractTodos() {
@@ -2803,8 +2941,8 @@ async function aiExtractTodos() {
       method: 'POST', headers: {'Content-Type':'application/json'},
       body: JSON.stringify({
         model: 'claude-sonnet-4-20250514',
-        max_tokens: 600, meeteor: projectMeeteor({ memory: false }),
-        system: 'Extract action items and to-dos from this meeting transcript. Return ONLY a JSON array of strings — each string is one clear, concise action item starting with a verb. No markdown, no explanation. If no clear action items exist, return []. Example: ["Follow up with Chad on DOI migration timeline","Send integration architecture doc to Tyler","Schedule Phase 1 kickoff for week of July 13"]',
+        max_tokens: 900, meeteor: projectMeeteor({ memory: false }),
+        system: extractSystemPrompt(),
         messages: [{ role: 'user', content: 'Transcript:\n\n' + transcript.split(' ').slice(-400).join(' ') }]
       })
     });
@@ -2813,12 +2951,12 @@ async function aiExtractTodos() {
       let raw = data.content[0].text.trim().replace(/```json|```/g,'').trim();
       const arr = raw.match(/\[[\s\S]*\]/);
       if (arr) {
-        const items = JSON.parse(arr[0]);
-        if (Array.isArray(items)) {
+        const items = parseExtractedTodos(arr[0]);
+        if (items) {
           let added = 0;
           items.forEach(item => {
-            if (typeof item === 'string' && item.trim() && !todos.find(t => t.text === item.trim())) {
-              addTodo(item.trim());
+            if (!todos.find(t => t.text === item.text)) {
+              addTodo(item.text, item);
               added++;
             }
           });
@@ -2851,6 +2989,37 @@ async function saveTodosToDb() {
       if (changed) renderTodos();
     }
   } catch(e) {}
+}
+
+function renderHistoryTodos() {
+  const today = todayLocal();
+  document.getElementById('histTodos').innerHTML = historyTodos.length
+    ? '<div class="hist-actions" style="padding:0 0 8px;border:none;"><button class="btn small" onclick="exportHistoryTodos()" title="Download the to-dos, with owner and due date, as a text file. Done items go under COMPLETED"><i class="ti ti-file-text" aria-hidden="true"></i> Export to-dos</button>'
+      + '<button class="btn small" onclick="downloadMeetingTodosIcs()" title="Download the to-dos as an .ics file for Outlook, with due dates. Done items are marked completed"><i class="ti ti-calendar-down" aria-hidden="true"></i> Export .ics</button></div>'
+      + '<p class="todo-hint" style="font-size:11px;color:var(--text3);margin:0 0 8px;">Optional: give any item an owner and a due date. Changes save as soon as you leave the box.</p>'
+      + historyTodos.map((t, i) => '<div class="todo-row' + (t.done ? ' done' : '') + '"><input type="checkbox"' + (t.done ? ' checked' : '')
+        + ' aria-label="Mark done: ' + escAttr(t.text) + '" onchange="tickHistoryTodo(' + i + ', this.checked)"><div class="todo-main"><span class="todo-text">' + esc(t.text) + '</span>'
+        + todoMetaHtml(Object.assign({}, t, { text: t.text }), 'saveHistoryTodoField', i) + '</div></div>').join('')
+    : '<p>No action items saved. Use Extract from transcript during a meeting, or type a to-do.</p>';
+}
+
+async function saveHistoryTodoField(i, field, el) {
+  const t = historyTodos[i];
+  if (!t) return;
+  const err = el.closest ? el.closest('.todo-meta').querySelector('.todo-err') : null;
+  if (err) err.textContent = '';
+  try {
+    const r = await fetch('/todos/update', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ meetingId: currentHistMeetingId, id: t.id === undefined ? null : t.id, index: i, text: t.text, [field]: el.value }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.message || 'Meeteor did not respond. Try again.');
+    if (d[field]) t[field] = d[field]; else delete t[field];
+    renderHistoryTodos();
+  } catch (e) {
+    el.value = t[field] || '';
+    if (err) err.textContent = 'Not saved: ' + e.message;
+    else alert('Not saved: ' + e.message);
+  }
 }
 
 function exportHistoryTodos() { exportTodos(historyTodos); }
@@ -2888,12 +3057,12 @@ function exportTodos(items = todos) {
   const done = items.filter(t => t.done);
   if (open.length) {
     lines.push('OPEN:');
-    open.forEach(t => lines.push('  [ ] ' + t.text + (t.time ? ' (' + t.time + ')' : '')));
+    open.forEach(t => lines.push('  [ ] ' + t.text + ownerDueSuffix(t) + (t.time ? ' (' + t.time + ')' : '')));
     lines.push('');
   }
   if (done.length) {
     lines.push('COMPLETED:');
-    done.forEach(t => lines.push('  [x] ' + t.text + (t.time ? ' (' + t.time + ')' : '')));
+    done.forEach(t => lines.push('  [x] ' + t.text + ownerDueSuffix(t) + (t.time ? ' (' + t.time + ')' : '')));
   }
   const blob = new Blob([lines.join('\n')], {type:'text/plain'});
   const a = document.createElement('a');
@@ -4866,6 +5035,8 @@ function exportTodosIcs() {
     'UID:meeteor-' + (Date.now() + i) + '@meeteor',
     'DTSTAMP:' + now,
     icsFold('SUMMARY:' + icsEscape(t.text)),
+    ...(/^\d{4}-\d{2}-\d{2}$/.test(t.due || '') ? ['DUE;VALUE=DATE:' + t.due.replace(/-/g, '')] : []),
+    ...(t.owner ? [icsFold('DESCRIPTION:' + icsEscape('Owner: ' + t.owner))] : []),
     'STATUS:NEEDS-ACTION',
     'PRIORITY:5',
     'END:VTODO'

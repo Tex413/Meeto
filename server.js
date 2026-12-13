@@ -1838,24 +1838,43 @@ const server = http.createServer(async (req, res) => {
     const includeDone = queryParams.get('done') === '1';
     const scope = projectFilterFrom(queryParams.get('project'));
     if (scope.error) return json(res, scope.error.status, scope.error.body);
-    const items = meetingTools.collectTodos(accountMeetings(userId, scope.filter), { includeDone });
-    return json(res, 200, { items });
+    const all = meetingTools.collectTodos(accountMeetings(userId, scope.filter), { includeDone });
+    const today = meetingTools.todayFrom(queryParams.get('today') || req.headers['x-meeteor-today']);
+    const items = meetingTools.arrangeTodos(all, { today, owner: queryParams.get('owner') || '', overdueOnly: queryParams.get('overdue') === '1' });
+    return json(res, 200, { items, today, owners: meetingTools.ownersOf(all), has_unassigned: all.some(i => !i.owner) });
+  }
+
+  // The same list as a spreadsheet file (opens in Excel, Numbers, Sheets). Same filters as the screen.
+  if (req.method === 'GET' && url === '/todos/open.csv') {
+    const scope = projectFilterFrom(queryParams.get('project'));
+    if (scope.error) return json(res, scope.error.status, scope.error.body);
+    const all = meetingTools.collectTodos(accountMeetings(userId, scope.filter), { includeDone: queryParams.get('done') === '1' });
+    const items = meetingTools.arrangeTodos(all, { today: queryParams.get('today'), owner: queryParams.get('owner') || '', overdueOnly: queryParams.get('overdue') === '1' });
+    res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': meetingTools.contentDisposition('open-to-dos.csv') });
+    return res.end(meetingTools.todosCsv(items));
   }
 
   if (req.method === 'POST' && url === '/todos/update') {
     let body;
     try { body = JSON.parse(await readBody(req)); } catch (_) { body = null; }
     const meetingId = Number(body && body.meetingId);
-    if (!body || !Number.isInteger(meetingId) || typeof body.done !== 'boolean') {
-      return json(res, 400, { error: 'bad_request', message: 'Say which to-do to change and whether it is done.' });
+    const changes = {};
+    if (body && body.done !== undefined) changes.done = body.done;
+    if (body && body.owner !== undefined) changes.owner = body.owner;
+    if (body && body.due !== undefined) changes.due = body.due;
+    if (!body || !Number.isInteger(meetingId) || !Object.keys(changes).length || (changes.done !== undefined && typeof changes.done !== 'boolean')) {
+      return json(res, 400, { error: 'bad_request', message: 'Say which to-do to change and what to change: done, owner or due date.' });
     }
     const meeting = dbGet('SELECT todos FROM meetings WHERE id=? AND user_id=?', [meetingId, userId]);
-    const updated = meeting && meetingTools.setTodoDone(meeting.todos, { id: body.id, index: body.index, text: body.text }, body.done);
-    if (!updated) return json(res, 404, { error: 'todo_not_found', message: 'That to-do is no longer in the meeting. Reload the list and try again.' });
+    const result = meeting && meetingTools.updateTodo(meeting.todos, { id: body.id, index: body.index, text: body.text }, changes);
+    if (result && result.error) return json(res, 400, result.error);
+    if (!result) return json(res, 404, { error: 'todo_not_found', message: 'That to-do is no longer in the meeting. Reload the list and try again.' });
+    const updated = result.json;
     db.run('UPDATE meetings SET todos=? WHERE id=? AND user_id=?', [updated, meetingId, userId]);
     projectMemory.mirrorDone(userId, meetingId, updated);   // a carried item closes (or reopens) the earlier one too
     saveDb();
-    return json(res, 200, { ok: true, done: body.done });
+    const saved = JSON.parse(updated).find(t => t && (body.id !== undefined && body.id !== null ? t.id === body.id : false)) || JSON.parse(updated)[body.index] || {};
+    return json(res, 200, { ok: true, done: !!saved.done, owner: saved.owner || '', due: saved.due || '' });
   }
 
   // ── a plain question answered from the account's saved meetings ───
@@ -1993,7 +2012,7 @@ const server = http.createServer(async (req, res) => {
     try { list = JSON.parse(stored); } catch (_) { /* stored as sent */ }
     // Carried-forward items are checked against the earlier meeting and keep it in step (project-memory.js).
     if (Array.isArray(list) && Number.isInteger(Number(body.id))) {
-      list = projectMemory.syncCarried(userId, Number(body.id), list);
+      list = projectMemory.syncCarried(userId, Number(body.id), meetingTools.sanitizeTodoList(list));
       stored = JSON.stringify(list);
     }
     db.run(`UPDATE meetings SET todos=? WHERE id=? AND user_id=${userId}`, [stored, body.id]);
