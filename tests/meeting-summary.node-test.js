@@ -41,7 +41,7 @@ test('reopening a meeting shows the saved recap with no further AI call', async 
 
   const doFetch = app.fetch(cookie);
   const calls = [];
-  const ui = browserFunctions(['esc', 'loadMeetingDetail', 'renderRecap', 'showTab', 'setGenProgress'], {
+  const ui = browserFunctions(['esc', 'loadMeetingDetail', 'renderRecap', 'showTab', 'setGenProgress', 'renderTranscriptTab', 'renderSpeakerLines', 'speakerLabel'], {
     fetch(url, options) { calls.push(url); return doFetch(url, options); },
     currentHistMeetingId: null, historyTodos: [], _genBusy: false,
   });

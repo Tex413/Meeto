@@ -39,9 +39,11 @@ test('an unfinished meeting comes back with its cards, with pins kept and delete
 
 test('the cards survive a server restart too (the app was closed)', async t => {
   const app = await server(t);
-  const cookie = await app.register();
+  let cookie = await app.register();
   const live = await liveMeeting(app, cookie, 'Crash test', [{ tag: 'general', title: 'Kept', body: 'Still here.' }]);
   await app.restart();
+  const login = await app.request('POST', '/auth/login', { email: 'flow@example.invalid', password: 'flow-password' });
+  cookie = login.headers.get('set-cookie').split(';')[0];
   const back = await app.request('GET', '/meetings/live', undefined, cookie);
   assert.equal(back.body.meeting.id, live.id);
   assert.deepEqual(back.body.cards.map(c => c.title), ['Kept']);

@@ -365,6 +365,28 @@ Recording again in the same meeting adds a new part; earlier parts are kept, and
 4. For a project, choose it in the **Project** box, then select **Draft project follow-up email**: one email with the project's open to-dos grouped by owner.
 5. Data: the meeting title, date, saved recap, decisions and open to-dos (not the transcript) go to your AI provider (OpenAI or Anthropic) with your own key. With no key, or if the AI fails, the message says what to fix and a draft built on your computer without AI is shown instead. **Copy** and **Open in mail program** send nothing to the AI provider.
 
+### Bring back a meeting after a reload
+
+1. If the page is reloaded, or Meeteor closes, during a meeting you have not ended, open Meeteor again.
+2. The live screen shows the meeting title, **End** instead of **Record**, and a note above the cards: **is still open, so Meeteor brought it back**. Its cards come back with their pins; cards you deleted stay deleted, and the transcript so far is shown.
+3. Press **Start listening** to carry on (you are asked for consent again), or **End** to save it.
+4. Only the most recent unended meeting of your account from the last 24 hours is restored; a finished or another meeting's cards never appear. Nothing is sent to an AI provider.
+
+### Name the speakers
+
+1. Open a saved meeting in **History** and select **Transcript**.
+2. Type the names in **“Me” is** and **“Others” is**, then select **Save names**. Meeteor cannot recognise voices: **Me** is what your microphone heard and **Others** is everyone else.
+3. To name one line, select the pencil beside it, type the name and press Enter.
+4. The names appear in **Download transcript**, in recaps written afterwards (select **Summarize again** for an existing one) and in the **Draft follow-up email**. Meetings saved before this feature show **saved without separate speaker lines** and cannot be named.
+5. Data: saving names sends nothing. Names reach your AI provider only inside a transcript that **Summarize** sends anyway, and as a list of people in a follow-up draft.
+
+### See a project's decisions
+
+1. In **History**, choose the project in the **Project** box and select **Decisions**.
+2. Every decision from the recaps of its meetings is listed, newest meeting first, each **From** its meeting with the date. Select a meeting title to open it.
+3. Meetings without a recap are listed under **No recap yet**. Select **Write the missing recap** to create them; each meeting's transcript goes to your AI provider, one at a time.
+4. **Download decisions (.txt)** saves the list. **All my data** also holds it. Deleting a meeting removes its decisions.
+
 ### Download all your meetings
 
 1. Select **History**, then **All my data** (beside **Open to-dos**).
@@ -518,6 +540,7 @@ This build is **not** fully local. Choosing **Whisper** keeps speech-to-text on 
 | Company research (Anthropic only, during a meeting) | Recent transcript to find names, then web searches about them | Anthropic |
 | **Test AI** | A short test message | OpenAI or Anthropic |
 | **Draft follow-up email** (meeting or project) | Meeting title and date, saved recap, decisions and open to-dos with owner and due date (project: name and open to-dos with owners). Never the transcript | OpenAI or Anthropic |
+| **Write the missing recap** (project **Decisions**), and **Summarize** after naming speakers | Each meeting's saved transcript and title, with speaker names if you saved any | OpenAI or Anthropic |
 | **Copy recap**, **All my data**, and **Copy** / **Open in mail program** in the email draft | Nothing: text is copied to your clipboard, or a file is saved to your computer | Nobody |
 | **Web Speech** mode | Microphone audio | The browser vendor's speech service |
 | **Send tasks** | Open action-item text | Microsoft |

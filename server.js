@@ -1761,7 +1761,7 @@ const server = http.createServer(async (req, res) => {
     saveDb();
     return json(res, 200, { id, name: name.value, meeting_count: 0 });
   }
-  const projectRoute = url.match(/^\/project\/(\d+)(?:\/(todos\.txt|rename|note|memory|lasttime|follow-up-email))?$/);
+  const projectRoute = url.match(/^\/project\/(\d+)(?:\/(todos\.txt|decisions\.txt|decisions|rename|note|memory|lasttime|follow-up-email))?$/);
   if (projectRoute) {
     const projectId = Number(projectRoute[1]);
     const project = dbGet('SELECT id, name FROM projects WHERE id=? AND user_id=?', [projectId, userId]);
