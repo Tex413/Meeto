@@ -14,6 +14,7 @@ const consentGate = require('./consent-gate');
 const { createStockTicker, normalizeSymbol } = require('./stock-ticker');
 const { extractText, rankDocumentChunks } = require('./document-context');
 const meetingTools = require('./meeting-tools');
+const restoreBackup = require('./restore-backup');
 const followUp = require('./follow-up-email');
 const projectMemoryLib = require('./project-memory');
 
@@ -2140,6 +2141,97 @@ const server = http.createServer(async (req, res) => {
     const file = { format: 'meeteor-all-my-data', version: 2, exported_at: new Date().toISOString(), account: user.email, meeting_count: meetings.length, projects, meetings };
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': meetingTools.contentDisposition('meeteor-all-my-data-' + file.exported_at.slice(0, 10) + '.json') });
     return res.end(JSON.stringify(file, null, 2));
+  }
+
+  // Load an "All my data" file back in. It is read on this machine only: no AI provider, no network, no key or consent
+  // step, and nothing from it is logged. Everything lands in the signed-in account whatever the file says, in one
+  // transaction, so a file that fails halfway leaves History as it was.
+  if (req.method === 'POST' && url === '/restore') {
+    const declared = Number(req.headers['content-length'] || 0);
+    const tooBig = { error: 'file_too_large', message: 'That file is larger than ' + restoreBackup.SIZE_TEXT + ', which is more than Meeteor restores at once. Choose a meeteor-all-my-data file, or download a fresh one. Nothing was changed.' };
+    if (declared > restoreBackup.MAX_BYTES) { req.resume(); return json(res, 413, tooBig); }
+    const chunks = []; let size = 0, over = false;
+    await new Promise((resolve, reject) => {
+      req.on('data', d => { size += d.length; if (size > restoreBackup.MAX_BYTES) over = true; else chunks.push(d); });
+      req.on('end', resolve); req.on('error', reject);
+    });
+    if (over) return json(res, 413, tooBig);
+    const checked = restoreBackup.check(Buffer.concat(chunks).toString('utf8').replace(/^﻿/, ''));
+    if (checked.error) return json(res, 400, { error: checked.error.code, message: checked.error.message });
+    const plan = checked.plan;
+    const keyOf = (started, transcript) => started + '\n' + String(transcript || '').trim();
+    const known = new Set();
+    const have = db.exec(`SELECT id, started_at, transcript FROM meetings WHERE user_id=${userId}`);
+    const existingId = new Map();
+    if (have.length) have[0].values.forEach(r => { known.add(keyOf(r[1], r[2])); existingId.set(keyOf(r[1], r[2]), r[0]); });
+    let added = 0, skipped = 0, projectsAdded = 0;
+    try {
+      db.run('BEGIN');
+      const projectId = new Map();
+      for (const p of plan.projects) {
+        let row = dbGet('SELECT id, note FROM projects WHERE user_id=? AND name=? COLLATE NOCASE', [userId, p.name]);
+        if (!row) {
+          db.run('INSERT INTO projects (user_id, name, created_at, note) VALUES (?,?,?,?)', [userId, p.name, p.created_at || new Date().toISOString(), p.note || null]);
+          projectsAdded++;
+          row = dbGet('SELECT id FROM projects WHERE user_id=? AND name=? COLLATE NOCASE', [userId, p.name]);
+        } else if (p.note && !row.note) {
+          db.run('UPDATE projects SET note=? WHERE id=? AND user_id=?', [p.note, row.id, userId]);
+        }
+        projectId.set(p.name.toLowerCase(), row.id);
+      }
+      const newId = new Map();    // id in the file -> id here (added or already there)
+      const created = [];
+      for (const m of plan.meetings) {
+        const key = keyOf(m.started_at, m.transcript);
+        if (known.has(key)) { skipped++; if (m.fileId !== null && existingId.has(key)) newId.set(m.fileId, existingId.get(key)); continue; }
+        const ended = m.ended_at || m.started_at;
+        db.run(`INSERT INTO meetings (user_id, title, started_at, ended_at, transcript, word_count, total_cards, context_used, todos, summary, project_id, last_saved_at, turns, speaker_names)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+          [userId, m.title, m.started_at, ended, m.transcript, meetingTools.countWords(m.transcript), m.cards.length, m.context || null, null,
+            m.recap ? JSON.stringify(m.recap) : null, m.project ? (projectId.get(m.project.toLowerCase()) || null) : null, ended,
+            m.turns.length ? JSON.stringify(m.turns) : null, m.names ? JSON.stringify(m.names) : null]);
+        const id = db.exec('SELECT last_insert_rowid()')[0].values[0][0];
+        known.add(key); existingId.set(key, id);
+        if (m.fileId !== null) newId.set(m.fileId, id);
+        created.push({ id, m });
+        added++;
+      }
+      // Cards and to-dos come last so that links between meetings can point at the new ids.
+      const stmt = db.prepare('INSERT INTO cards (meeting_id, captured_at, tag, title, body, transcript_snapshot, pinned, sources, doc_sources) VALUES (?,?,?,?,?,?,?,?,?)');
+      for (const { id, m } of created) {
+        for (const c of m.cards) {
+          const earlier = c.earlier.map(n => newId.get(n)).filter(n => n && n !== id);
+          stmt.run([id, c.captured_at, c.tag, c.title, c.body, '', c.pinned ? 1 : 0, earlier.length ? JSON.stringify(earlier) : null,
+            c.documents.length ? JSON.stringify(c.documents.map(name => ({ name }))) : null]);
+        }
+        const todos = m.todos.map(t => {
+          const out = { ...t };
+          if (out.carried && typeof out.carried === 'object') {
+            const to = out.carried.meetingId ? newId.get(out.carried.meetingId) : null;
+            out.carried = to ? { ...out.carried, meetingId: to } : { deleted: true };
+          }
+          if (out.carried_to && typeof out.carried_to === 'object') {
+            const to = out.carried_to.meetingId ? newId.get(out.carried_to.meetingId) : null;
+            if (to) out.carried_to = { meetingId: to }; else delete out.carried_to;
+          }
+          return out;
+        });
+        db.run('UPDATE meetings SET todos=? WHERE id=? AND user_id=?', [todos.length ? JSON.stringify(todos) : null, id, userId]);
+      }
+      stmt.free();
+      db.run('COMMIT');
+    } catch (e) {
+      try { db.run('ROLLBACK'); } catch (_) { /* no open transaction */ }
+      log('Restore failed:', describeError(e));
+      return json(res, 500, { error: 'restore_failed', message: 'Meeteor could not finish restoring that file, so nothing was added. Try again, or download a fresh All my data file.' });
+    }
+    saveDb();
+    const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+    const message = added === 0 && skipped > 0
+      ? 'Nothing new to add: all ' + plural(skipped, 'meeting') + ' in this file ' + (skipped === 1 ? 'is' : 'are') + ' already in History.'
+      : 'Added ' + plural(added, 'meeting') + (skipped ? '; ' + skipped + (skipped === 1 ? ' was' : ' were') + ' already in History and left as they are.' : '.')
+        + (projectsAdded ? ' ' + plural(projectsAdded, 'project') + ' added.' : '');
+    return json(res, 200, { ok: true, added, skipped, projects_added: projectsAdded, message });
   }
 
   if (req.method === 'GET' && url === '/export/csv') {

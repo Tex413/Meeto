@@ -650,6 +650,7 @@ function projectDecisionsText(projectName, result) {
 }
 
 module.exports = {
+  countWords,
   sanitizeTurns, parseTurns, parseSpeakerNames, hasSpeakerNames, checkSpeakerNames, namedTranscript, participantNames, projectDecisions, projectDecisionsText, MAX_SPEAKER_NAME,
   parseTodos, recapEmailText, docNames, checkName, isInterrupted, projectTodosText, MAX_TITLE, MAX_PROJECT_NAME,
   collectTodos, setTodoDone, updateTodo, sanitizeTodoList, checkOwner, checkDue, arrangeTodos, ownersOf, todayFrom, todosCsv, MAX_OWNER, todosIcs, todosText, recapMarkdown, pickSources, ASK_SYSTEM, askPrompt, citedSources, questionTerms,

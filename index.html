@@ -636,6 +636,12 @@ html, body {
 @media (max-width: 520px) { .history-panel { width: 100vw; } }
 .hist-tools { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; align-items: stretch; }
 .hist-tools > .btn { align-self: flex-start; }
+.hist-datarow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.hist-restore-note { font-size: 12px; line-height: 1.5; color: var(--text2); display: flex; gap: 6px; align-items: flex-start; }
+.hist-restore-note:empty { display: none; }
+.hist-restore-note i { margin-top: 2px; flex-shrink: 0; }
+.hist-restore-note.ok { color: var(--green); }
+.hist-restore-note.error { color: var(--danger-text); }
 .hist-askrow { display: flex; gap: 8px; align-items: center; }
 .hist-tools .hist-ask { flex: 1 1 auto; min-width: 0; }
 .hist-tools .hist-ask input { font-size: 13px; }
@@ -1402,7 +1408,12 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; gap: 4
       <div class="hist-hint" id="histProjectHint" style="display:none;"><i class="ti ti-folders" aria-hidden="true"></i><div><b>Group meetings into projects.</b> Press <b>New project</b>, give it a name, then open a meeting and pick the project in its <b>Project</b> box. After that you can show just that project here, and ask questions or list open to-dos for it alone.</div></div>
       <div class="hist-scope" id="histScope" aria-live="polite"></div>
       <div class="hist-tools">
-        <a class="btn small" id="histAllDataBtn" href="/export/all.json" download onclick="noteAllDataDownload()" title="Download every one of your meetings (transcript, cards, to-dos, recap, project and notes) as one backup file. It never holds your AI keys or password."><i class="ti ti-database-export" aria-hidden="true"></i> All my data</a>
+        <div class="hist-datarow">
+          <a class="btn small" id="histAllDataBtn" href="/export/all.json" download onclick="noteAllDataDownload()" title="Download every one of your meetings (transcript, cards, to-dos, recap, project and notes) as one backup file. It never holds your AI keys or password."><i class="ti ti-database-export" aria-hidden="true"></i> All my data</a>
+          <button type="button" class="btn small" id="histRestoreBtn" onclick="document.getElementById('histRestoreFile').click()" title="Load a meeteor-all-my-data file you downloaded earlier back into History. It is read on this computer only: nothing is sent to your AI provider or anywhere else, and meetings you already have are not added twice."><i class="ti ti-database-import" aria-hidden="true"></i> Restore from backup</button>
+          <input type="file" id="histRestoreFile" accept=".json,application/json" aria-label="Choose a meeteor-all-my-data file to restore" style="display:none" onchange="restoreFromBackup(this)" />
+        </div>
+        <div class="hist-restore-note" id="histRestoreNote" role="status" aria-live="polite"></div>
         <button class="btn small" id="histOpenTodosBtn" onclick="openAllTodos()" title="See every unfinished action item from all your saved meetings and tick them off"><i class="ti ti-checklist" aria-hidden="true"></i> Open to-dos</button>
         <div class="hist-askrow">
           <div class="card-search hist-ask">
@@ -2945,6 +2956,34 @@ function downloadTranscript() {
   document.body.appendChild(link);
   link.click();
   link.remove();
+}
+
+// Loads an "All my data" file back into History. The file is read here and sent only to this Meeteor on this computer.
+async function restoreFromBackup(input) {
+  const note = document.getElementById('histRestoreNote');
+  const button = document.getElementById('histRestoreBtn');
+  const file = input.files && input.files[0];
+  input.value = '';   // so choosing the same file again still runs
+  if (!file) return;
+  const say = (text, kind, icon) => { note.className = 'hist-restore-note ' + (kind || ''); note.innerHTML = '<i class="ti ' + icon + '" aria-hidden="true"></i><span>' + esc(text) + '</span>'; };
+  if (file.size > 50 * 1024 * 1024) { say('That file is larger than 50 MB, which is more than Meeteor restores at once. Choose a meeteor-all-my-data file, or download a fresh one. Nothing was changed.', 'error', 'ti-alert-triangle'); return; }
+  button.disabled = true;
+  try {
+    say('Reading ' + file.name + '...', '', 'ti-loader-2');
+    const text = await file.text();
+    say('Restoring your meetings. This stays on this computer...', '', 'ti-loader-2');
+    const r = await fetch('/restore', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: text });
+    let data = {};
+    try { data = await r.json(); } catch (_) { /* not JSON */ }
+    if (!r.ok) { say(data.message || 'Meeteor could not restore that file. Nothing was changed. Download a fresh All my data file and try again.', 'error', 'ti-alert-triangle'); return; }
+    say(data.message, 'ok', 'ti-circle-check');
+    await loadProjects();
+    await loadHistoryList();
+  } catch (e) {
+    say('Meeteor could not read that file. Nothing was changed. Choose the meeteor-all-my-data file again.', 'error', 'ti-alert-triangle');
+  } finally {
+    button.disabled = false;
+  }
 }
 
 // Puts the recap on the clipboard as plain text for an email, and says what happened either way.

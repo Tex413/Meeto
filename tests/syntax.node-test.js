@@ -17,6 +17,7 @@ const SOURCES = [
   'mcp-server.js',
   'log-redaction.js',
   'meeting-delete.js',
+  'restore-backup.js',
   'trial-cleanup.js',
   'orphan-sweep.js',
   'local-control.js',
