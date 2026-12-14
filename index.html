@@ -2925,6 +2925,7 @@ async function summarizeMeeting() {
     box.className = 'hist-recap';
     box.innerHTML = renderRecap(d.summary);
     histHasRecap = true;
+    document.getElementById('histFollowUpBtn').style.display = '';   // a recap now exists, so an email can be drafted from it
     document.getElementById('histSummarizeLabel').textContent = 'Summarize again';
   } catch (e) {
     if (id !== currentHistMeetingId) return;
