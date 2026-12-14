@@ -46,6 +46,8 @@ https.request = (options, onResponse) => {
           ? '[{"tag":"general","title":"From last time","body":"This came up in an earlier meeting.","sources":["M1"]}]'
           : asked
           ? 'Per the saved meetings: ' + (asked.match(/\[1\] Meeting "([^"]*)"/) || [])[1] + ' covers it [1].'
+          : system.includes('follow-up email')
+          ? (garbage ? 'Sure, here is an email.' : JSON.stringify({ subject: 'Follow-up: ' + ((body.messages.filter(m => m.role === 'user')[0].content.match(/^(?:Meeting|Project): (.*)$/m) || [])[1] || 'our meeting'), intro: 'Thank you all for your time. Here is what we agreed.', closing: 'Reply to me if anything is wrong or missing.' }))
           : system.includes('honest recap')
           ? (garbage ? 'Here is your recap, but not as JSON.' : JSON.stringify({
             summary: 'The team reviewed the release plan and assigned follow-ups.',

@@ -44,6 +44,7 @@ This file is an index. It is not a knowledge article.
 - [How do I download a meeting transcript?](download-transcript.md)
 - [How do I download a meeting recap as a Markdown file?](download-recap.md)
 - [How do I copy a meeting recap to paste into an email?](copy-recap.md)
+- [How do I get a follow-up email drafted after a meeting?](follow-up-email.md)
 - [How do I download all my meetings in one file as a backup?](download-all-data.md)
 - [How do I see and tick off all my open action items in one place?](open-todos.md)
 - [How do I ask a question about my past meetings?](ask-past-meetings.md)

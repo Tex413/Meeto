@@ -357,6 +357,14 @@ Recording again in the same meeting adds a new part; earlier parts are kept, and
 3. Select **Copy recap**. The message **Recap copied. Paste it into your email.** appears under the buttons.
 4. Paste into your email. The text holds the title, date, summary, decisions and the to-dos with owner and due date. Nothing is sent to an AI provider. With no recap the button says **There is no recap to copy yet. Press Summarize first.**
 
+### Draft a follow-up email
+
+1. Open a finished meeting in **History**. The **Draft follow-up email** button sits next to **Copy recap**; it shows when the meeting has a recap or an open to-do. Hover over it to read what is sent.
+2. Select **Draft follow-up email**. A box opens with a **Subject** and a **Message** you can edit. The message greets the readers, lists the decisions, then each open to-do with its owner and due date when you set them. To-dos already ticked done are left out.
+3. Change anything, then select **Copy** (subject and message go to your clipboard) or **Open in mail program** (your mail program opens with them filled in; add the recipients there). Meeteor never sends the email. If the message is too long for a mail link, the link carries the first part and the full text is copied; the message under the box says so.
+4. For a project, choose it in the **Project** box, then select **Draft project follow-up email**: one email with the project's open to-dos grouped by owner.
+5. Data: the meeting title, date, saved recap, decisions and open to-dos (not the transcript) go to your AI provider (OpenAI or Anthropic) with your own key. With no key, or if the AI fails, the message says what to fix and a draft built on your computer without AI is shown instead. **Copy** and **Open in mail program** send nothing to the AI provider.
+
 ### Download all your meetings
 
 1. Select **History**, then **All my data** (beside **Open to-dos**).
@@ -509,7 +517,8 @@ This build is **not** fully local. Choosing **Whisper** keeps speech-to-text on 
 | Live cards and answers in a project with **Use earlier meetings in this project** on (off by default, confirmed once per project) | Also the recaps and to-dos of up to five earlier meetings in that project, about 6,000 characters, and the project note (the note is sent whenever a project is chosen) | OpenAI or Anthropic |
 | Company research (Anthropic only, during a meeting) | Recent transcript to find names, then web searches about them | Anthropic |
 | **Test AI** | A short test message | OpenAI or Anthropic |
-| **Copy recap**, **All my data** | Nothing: text is copied to your clipboard, or a file is saved to your computer | Nobody |
+| **Draft follow-up email** (meeting or project) | Meeting title and date, saved recap, decisions and open to-dos with owner and due date (project: name and open to-dos with owners). Never the transcript | OpenAI or Anthropic |
+| **Copy recap**, **All my data**, and **Copy** / **Open in mail program** in the email draft | Nothing: text is copied to your clipboard, or a file is saved to your computer | Nobody |
 | **Web Speech** mode | Microphone audio | The browser vendor's speech service |
 | **Send tasks** | Open action-item text | Microsoft |
 

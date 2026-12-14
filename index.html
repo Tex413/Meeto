@@ -667,6 +667,21 @@ html, body {
 .hist-searchbar { padding: 8px 10px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
 .hist-searchbar .card-search { min-height: 34px; }
 .hist-searchbar .card-search input { font-size: 13px; }
+
+/* follow-up email draft */
+.fu-box { margin: 0; padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--surface2); flex-shrink: 0; }
+.fu-box[hidden] { display: none; }
+.fu-head { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+.fu-head i { color: var(--accent); }
+.fu-label { display: block; font-size: 11px; color: var(--text3); margin: 6px 0 2px; }
+.fu-box input[type=text], .fu-box textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; padding: 7px 9px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.fu-box textarea { min-height: 220px; max-height: 50vh; resize: vertical; line-height: 1.5; }
+.fu-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.fu-note { font-size: 12px; margin-top: 6px; color: var(--green); }
+.fu-note:empty { display: none; }
+.fu-note.error { color: var(--danger-text); }
+.fu-note.warn { color: var(--warn-text); }
+.fu-ai { font-size: 11px; color: var(--text3); margin-left: auto; font-weight: 400; }
 /* projects, rename and interrupted meetings */
 .hist-projrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; }
 .hist-projrow label, .hist-field-label { font-size: 11px; font-weight: 600; color: var(--text2); white-space: nowrap; }
@@ -1304,7 +1319,21 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; gap: 4
       <div class="hist-projrow" id="histProjectActions" style="display:none;">
         <button class="btn small" onclick="renameProject()" title="Change this project's name"><i class="ti ti-pencil" aria-hidden="true"></i> Rename project</button>
         <button class="btn small" onclick="downloadProjectTodos()" title="Download one text file with every open to-do in this project"><i class="ti ti-file-download" aria-hidden="true"></i> Download project to-dos</button>
+        <button class="btn small" id="histProjFollowUpBtn" onclick="draftFollowUp('project')" title="AI writes one follow-up email listing this project's open to-dos grouped by owner. The to-do text and owners are sent to your AI provider (OpenAI or Anthropic) with your own key."><i class="ti ti-mail" aria-hidden="true"></i> Draft project follow-up email</button>
         <button class="btn small danger" onclick="deleteProject()" title="Delete this project. Its meetings are kept and become 'No project'."><i class="ti ti-folder-x" aria-hidden="true"></i> Delete project</button>
+      </div>
+      <div class="fu-box" style="border:1px solid var(--border);border-radius:var(--radius);margin:6px 14px;" id="projFuBox" hidden>
+        <div class="fu-head"><i class="ti ti-mail" aria-hidden="true"></i> Follow-up email draft <span class="fu-ai" id="projFuWho"></span></div>
+        <label class="fu-label" for="projFuSubject">Subject</label>
+        <input type="text" id="projFuSubject" maxlength="200" autocomplete="off" />
+        <label class="fu-label" for="projFuBody">Message (you can edit anything here before you send it)</label>
+        <textarea id="projFuBody" spellcheck="true"></textarea>
+        <div class="fu-actions">
+          <button class="btn small primary" onclick="copyFollowUp('proj')" title="Copy the subject and message as text to paste into any email"><i class="ti ti-copy" aria-hidden="true"></i> Copy</button>
+          <button class="btn small" onclick="openFollowUpMail('proj')" title="Open your mail program with this subject and message filled in. Meeteor does not send the email."><i class="ti ti-mail-forward" aria-hidden="true"></i> Open in mail program</button>
+          <button class="btn small" onclick="closeFollowUp('proj')" title="Close the draft"><i class="ti ti-x" aria-hidden="true"></i> Close</button>
+        </div>
+        <div class="fu-note" id="projFuNote" role="status" aria-live="polite"></div>
       </div>
       <div class="hist-inline-form" id="histNewProjectForm" style="display:none;">
         <input type="text" id="histNewProjectName" maxlength="80" placeholder="Project name, e.g. Pricing review" aria-label="Name for the new project" onkeydown="if(event.key==='Enter'){event.preventDefault();submitNewProject('histNewProjectForm');}" autocomplete="off" />
@@ -1363,9 +1392,23 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; gap: 4
         <button class="btn small primary" id="histSummarizeBtn" onclick="summarizeMeeting()" title="Write a recap with decisions and open questions, using your own AI key"><i class="ti ti-sparkles" aria-hidden="true"></i> <span id="histSummarizeLabel">Summarize</span></button>
         <button class="btn small" id="histDownloadBtn" onclick="downloadTranscript()" title="Download the full transcript (and recap, if any) as a text file"><i class="ti ti-download" aria-hidden="true"></i> Download transcript</button>
         <button class="btn small" id="histCopyRecapBtn" onclick="copyRecap()" title="Copy the title, date, summary and to-dos as plain text, ready to paste into an email"><i class="ti ti-copy" aria-hidden="true"></i> Copy recap</button>
+        <button class="btn small" id="histFollowUpBtn" onclick="draftFollowUp('meeting')" title="AI writes a follow-up email from this meeting's saved recap, decisions and open to-dos. Only that saved text, not the transcript, is sent to your AI provider (OpenAI or Anthropic) with your own key." style="display:none;"><i class="ti ti-mail" aria-hidden="true"></i> Draft follow-up email</button>
         <button class="btn small" id="histRecapDownloadBtn" onclick="downloadRecap()" title="Download a Markdown file with the title, date, recap, key cards and action items"><i class="ti ti-file-description" aria-hidden="true"></i> Download recap (.md)</button>
       </div>
       <div class="hist-copy-note" id="histCopyNote" role="status" aria-live="polite"></div>
+      <div class="fu-box" id="histFuBox" hidden>
+        <div class="fu-head"><i class="ti ti-mail" aria-hidden="true"></i> Follow-up email draft <span class="fu-ai" id="histFuWho"></span></div>
+        <label class="fu-label" for="histFuSubject">Subject</label>
+        <input type="text" id="histFuSubject" maxlength="200" autocomplete="off" />
+        <label class="fu-label" for="histFuBody">Message (you can edit anything here before you send it)</label>
+        <textarea id="histFuBody" spellcheck="true"></textarea>
+        <div class="fu-actions">
+          <button class="btn small primary" onclick="copyFollowUp('hist')" title="Copy the subject and message as text to paste into any email"><i class="ti ti-copy" aria-hidden="true"></i> Copy</button>
+          <button class="btn small" onclick="openFollowUpMail('hist')" title="Open your mail program with this subject and message filled in. Meeteor does not send the email."><i class="ti ti-mail-forward" aria-hidden="true"></i> Open in mail program</button>
+          <button class="btn small" onclick="closeFollowUp('hist')" title="Close the draft"><i class="ti ti-x" aria-hidden="true"></i> Close</button>
+        </div>
+        <div class="fu-note" id="histFuNote" role="status" aria-live="polite"></div>
+      </div>
       <div class="hist-recap" id="histRecap" style="display:none;" aria-live="polite"></div>
       <div class="hist-tabs">
         <button class="hist-tab active" onclick="showTab('cards')" id="tabCards">Cards</button>
@@ -2327,6 +2370,7 @@ function renderProjectControls() {
 }
 
 function onProjectFilterChange() {
+  closeFollowUp('proj');
   _projectFilter = document.getElementById('histProjectFilter').value;
   document.getElementById('histAnswer').style.display = 'none';
   renderProjectControls();
@@ -2503,6 +2547,8 @@ async function loadMeetingDetail(id, title) {
   document.getElementById('histFinishError').textContent = '';
   document.getElementById('histSummarizeBtn').disabled = false;
   document.getElementById('histCopyNote').textContent = '';
+  closeFollowUp('hist');
+  document.getElementById('histFollowUpBtn').style.display = 'none';
   histHasRecap = false;
   document.getElementById('histCards').innerHTML = '<p style="font-size:12px;color:var(--text3);">Loading...</p>';
   document.getElementById('histTranscript').textContent = 'Loading...';
@@ -2551,6 +2597,9 @@ async function loadMeetingDetail(id, title) {
     }
     document.getElementById('histSummarizeLabel').textContent = recap && recap.summary ? 'Summarize again' : 'Summarize';
     histHasRecap = !!(recap && recap.summary);
+    let todoList = []; try { todoList = JSON.parse(d.meeting.todos || '[]'); } catch (_) { todoList = []; }
+    const openTodoCount = (Array.isArray(todoList) ? todoList : []).filter(t => t && !t.done && String(typeof t === 'string' ? t : t.text || '').trim()).length;
+    document.getElementById('histFollowUpBtn').style.display = !d.meeting.interrupted && (histHasRecap || openTodoCount) ? '' : 'none';
 
     // transcript tab
     document.getElementById('histTranscript').textContent = d.meeting.transcript || '(no transcript saved)';
@@ -2648,6 +2697,96 @@ function noteAllDataDownload() {
   if (!note) return;
   note.className = 'hist-copy-note ok';
   note.textContent = 'Saving meeteor-all-my-data-' + new Date().toISOString().slice(0, 10) + '.json to your Downloads folder. It holds all your meetings and no keys or passwords.';
+}
+
+// ── Follow-up email draft ─────────────────────────────────────────────────
+// 'hist' is the box under a meeting's buttons; 'proj' is the box under the project buttons.
+const FU_MAIL_LIMIT = 1800;   // many mail programs refuse longer links
+function fuEl(prefix, name) { return document.getElementById(prefix + 'Fu' + name); }
+function closeFollowUp(prefix) {
+  const box = fuEl(prefix, 'Box');
+  if (!box) return;
+  box.hidden = true;
+  fuEl(prefix, 'Note').textContent = '';
+}
+function fuSay(prefix, text, kind) { const n = fuEl(prefix, 'Note'); n.textContent = text; n.className = 'fu-note ' + (kind || ''); }
+function showFollowUp(prefix, draft, ai) {
+  fuEl(prefix, 'Subject').value = draft.subject;
+  fuEl(prefix, 'Body').value = draft.body;
+  fuEl(prefix, 'Who').textContent = ai ? 'Written by your AI from the saved recap' : 'Built here without AI';
+  fuEl(prefix, 'Box').hidden = false;
+}
+async function draftFollowUp(kind) {
+  const prefix = kind === 'project' ? 'proj' : 'hist';
+  const scope = kind === 'project' ? _projectFilter : '';
+  const id = kind === 'project' ? scope : currentHistMeetingId;
+  if (!id || id === 'none') return;
+  const button = document.getElementById(kind === 'project' ? 'histProjFollowUpBtn' : 'histFollowUpBtn');
+  const url = (kind === 'project' ? '/project/' : '/meeting/') + id + '/follow-up-email';
+  closeFollowUp(prefix);
+  fuEl(prefix, 'Box').hidden = false;
+  fuEl(prefix, 'Subject').value = '';
+  fuEl(prefix, 'Body').value = '';
+  fuEl(prefix, 'Who').textContent = '';
+  fuSay(prefix, 'Writing your draft with your AI key…', 'ok');
+  button.disabled = true;
+  try {
+    const r = await fetch(url, { method: 'POST' });
+    const d = await r.json().catch(() => ({}));
+    if (kind !== 'project' && id !== currentHistMeetingId) return;
+    if (r.ok && d.body) { showFollowUp(prefix, d, true); fuSay(prefix, 'Draft ready. Edit it, then Copy it or Open in mail program. Meeteor does not send it.', 'ok'); }
+    else if (d.fallback) { showFollowUp(prefix, d.fallback, false); fuSay(prefix, d.message || 'The AI could not write the draft.', 'warn'); }
+    else { closeFollowUp(prefix); fuSay(prefix, d.message || 'The draft could not be written. Try again.', 'error'); fuEl(prefix, 'Box').hidden = false; fuEl(prefix, 'Subject').value = ''; fuEl(prefix, 'Body').value = ''; }
+  } catch (e) {
+    closeFollowUp(prefix);
+    fuEl(prefix, 'Box').hidden = false;
+    fuSay(prefix, 'Meeteor did not respond, so no draft was written. Check that the app is still running, then try again.', 'error');
+  } finally { button.disabled = false; }
+}
+function followUpText(prefix) { return 'Subject: ' + fuEl(prefix, 'Subject').value.trim() + '\n\n' + fuEl(prefix, 'Body').value; }
+async function writeClipboard(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (_) { /* fall back below */ }
+  try {
+    const area = document.createElement('textarea');
+    area.value = text; document.body.appendChild(area); area.select();
+    const ok = !!(document.execCommand && document.execCommand('copy'));
+    area.remove();
+    return ok;
+  } catch (_) { return false; }
+}
+async function copyFollowUp(prefix) {
+  if (!fuEl(prefix, 'Body').value.trim()) { fuSay(prefix, 'There is no text to copy yet. Draft the email first.', 'error'); return; }
+  if (await writeClipboard(followUpText(prefix))) fuSay(prefix, 'Email copied (subject and message). Paste it into your mail program.', 'ok');
+  else fuSay(prefix, 'Your browser blocked copying. Select the text in the box and copy it by hand.', 'error');
+}
+// A mailto link for the subject and body; the body is cut at a line end when the whole link would be too long.
+function mailtoFor(subject, body, limit) {
+  const max = limit || FU_MAIL_LIMIT;
+  const link = text => 'mailto:?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(text);
+  if (link(body).length <= max) return { href: link(body), cut: false };
+  const note = '\n\n[Shortened: the full text was copied, paste it here.]';
+  const lines = String(body).split('\n');
+  let kept = [];
+  for (const line of lines) {
+    if (link([...kept, line].join('\n') + note).length > max) break;
+    kept.push(line);
+  }
+  let text = kept.join('\n');
+  if (!text.trim()) text = String(body).slice(0, 200);
+  while (link(text + note).length > max && text.length > 0) text = text.slice(0, -20);
+  return { href: link(text.replace(/\s+$/, '') + note), cut: true };
+}
+async function openFollowUpMail(prefix) {
+  const subject = fuEl(prefix, 'Subject').value.trim();
+  const body = fuEl(prefix, 'Body').value;
+  if (!body.trim()) { fuSay(prefix, 'There is no text to send yet. Draft the email first.', 'error'); return; }
+  const mail = mailtoFor(subject, body);
+  let copied = false;
+  if (mail.cut) copied = await writeClipboard(followUpText(prefix));
+  window.location.href = mail.href;
+  if (!mail.cut) fuSay(prefix, 'Your mail program should open with the draft. If nothing opened, use Copy and paste it.', 'ok');
+  else if (copied) fuSay(prefix, 'The message is long, so the mail program got a shortened version. The full text was copied: paste it over the message there.', 'warn');
+  else fuSay(prefix, 'The message is long, so the mail program got a shortened version, and your browser blocked copying the full text. Select the text in the box and copy it by hand.', 'warn');
 }
 let histHasRecap = false;
 async function copyRecap() {

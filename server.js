@@ -14,6 +14,7 @@ const consentGate = require('./consent-gate');
 const { createStockTicker, normalizeSymbol } = require('./stock-ticker');
 const { extractText, rankDocumentChunks } = require('./document-context');
 const meetingTools = require('./meeting-tools');
+const followUp = require('./follow-up-email');
 const projectMemoryLib = require('./project-memory');
 
 // ── Version / build ──────────────────────────────────────────
@@ -588,6 +589,25 @@ async function llmComplete(userId, { system, messages, max_tokens = 512 }) {
 
 // One completion with the user's own key and chosen model, with a reason when it fails.
 // Returns { ok: true, text } or { ok: false, status, error, message }.
+// A follow-up email draft: written by the customer's own AI from saved facts only. If the AI cannot be used,
+// the answer says what to fix and still carries a draft built here from the same facts with no AI.
+async function followUpDraft(userId, facts) {
+  if (!followUp.hasContent(facts)) {
+    return { status: 409, body: { error: 'nothing_to_email', message: 'There is nothing to put in an email yet. Press Summarize, or add a to-do, then try again.' } };
+  }
+  const local = followUp.buildDraft(facts, null);
+  const answer = await completeWithUserKey(userId, { system: followUp.FOLLOW_UP_SYSTEM, max_tokens: 500,
+    messages: [{ role: 'user', content: followUp.aiInput(facts) }] });
+  if (!answer.ok) {
+    return { status: answer.status, body: { error: answer.error, message: answer.message + ' A draft built from your saved recap and to-dos without AI is shown below.', fallback: { ...local, ai: false } } };
+  }
+  const ai = followUp.parseAiReply(answer.text);
+  if (!ai) {
+    return { status: 502, body: { error: 'draft_unreadable', message: 'The AI answered, but not in a form that could be used. Try again. A draft built without AI is shown below.', fallback: { ...local, ai: false } } };
+  }
+  return { status: 200, body: { ...followUp.buildDraft(facts, ai), ai: true } };
+}
+
 async function completeWithUserKey(userId, { system, messages, max_tokens }) {
   ensureUserSettings(userId);
   const s = dbGet(`SELECT ai_provider, ai_model, anthropic_key, openai_key FROM user_settings WHERE user_id = ${userId}`);
@@ -1734,7 +1754,7 @@ const server = http.createServer(async (req, res) => {
     saveDb();
     return json(res, 200, { id, name: name.value, meeting_count: 0 });
   }
-  const projectRoute = url.match(/^\/project\/(\d+)(?:\/(todos\.txt|rename|note|memory|lasttime))?$/);
+  const projectRoute = url.match(/^\/project\/(\d+)(?:\/(todos\.txt|rename|note|memory|lasttime|follow-up-email))?$/);
   if (projectRoute) {
     const projectId = Number(projectRoute[1]);
     const project = dbGet('SELECT id, name FROM projects WHERE id=? AND user_id=?', [projectId, userId]);
@@ -1793,6 +1813,11 @@ const server = http.createServer(async (req, res) => {
         [already ? row.memory_consent_at : new Date().toISOString(), providerNow, projectId, userId]);
       saveDb();
       return json(res, 200, { project: projectInfo() });
+    }
+    if (req.method === 'POST' && projectRoute[2] === 'follow-up-email') {
+      if (DESKTOP_MODE && !isLicensed()) return json(res, 402, { error: 'license_required' });
+      const out = await followUpDraft(userId, followUp.projectFacts(project.name, accountMeetings(userId, { projectId })));
+      return json(res, out.status, out.body);
     }
     if (req.method === 'GET' && projectRoute[2] === 'todos.txt') {
       const meetings = accountMeetings(userId, { projectId });
@@ -1937,7 +1962,7 @@ const server = http.createServer(async (req, res) => {
     });
   }
 
-  const meetingAction = req.url.split('?')[0].match(/^\/meeting\/(\d+)\/(summarize|transcript\.txt|recap\.md|recap\.txt|todos\.ics|todos\.txt)$/);
+  const meetingAction = req.url.split('?')[0].match(/^\/meeting\/(\d+)\/(summarize|follow-up-email|transcript\.txt|recap\.md|recap\.txt|todos\.ics|todos\.txt)$/);
   if (meetingAction) {
     const meetingId = parseInt(meetingAction[1]);
     const meeting = dbGet('SELECT m.id, m.title, m.started_at, m.ended_at, m.transcript, m.summary, m.todos, p.name AS project_name FROM meetings m LEFT JOIN projects p ON p.id = m.project_id WHERE m.id=? AND m.user_id=?', [meetingId, userId]);
@@ -1971,6 +1996,12 @@ const server = http.createServer(async (req, res) => {
       const tc = db.exec('SELECT title, doc_sources FROM cards WHERE meeting_id=? AND COALESCE(deleted,0)=0 ORDER BY captured_at ASC', [meetingId]);
       const cardSources = tc.length ? tc[0].values.map(r => ({ title: r[0], doc_sources: parseDocSources(r[1]) })) : [];
       return res.end(meetingTools.transcriptExport(meeting, cardSources));
+    }
+
+    if (req.method === 'POST' && meetingAction[2] === 'follow-up-email') {
+      if (DESKTOP_MODE && !isLicensed()) return json(res, 402, { error: 'license_required' });
+      const out = await followUpDraft(userId, followUp.meetingFacts(meeting));
+      return json(res, out.status, out.body);
     }
 
     if (req.method === 'POST' && meetingAction[2] === 'summarize') {
