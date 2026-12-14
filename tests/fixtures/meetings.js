@@ -6,12 +6,12 @@ const LONG_TRANSCRIPT = 'We reviewed the release plan today. Alex will send the 
   + 'Jamie will schedule the customer review next week and bring the updated delivery schedule. Nothing else was settled.';
 
 // A saved meeting with transcript, cards and to-dos, created through the product's own routes.
-async function seedMeeting(app, cookie, { title = 'Release review', transcript = LONG_TRANSCRIPT, cards = [], todos } = {}) {
+async function seedMeeting(app, cookie, { title = 'Release review', transcript = LONG_TRANSCRIPT, cards = [], todos, turns } = {}) {
   const started = await app.request('POST', '/meeting/start', { title }, cookie);
   assert.equal(started.status, 200);
   const meetingId = started.body.id;
   const words = transcript.split(/\s+/).filter(Boolean).length;
-  assert.equal((await app.request('POST', '/meeting/end', { id: meetingId, transcript, wordCount: words, totalCards: cards.length }, cookie)).status, 200);
+  assert.equal((await app.request('POST', '/meeting/end', { id: meetingId, transcript, wordCount: words, totalCards: cards.length, ...(turns ? { turns } : {}) }, cookie)).status, 200);
   let ids = [];
   if (cards.length) {
     const saved = await app.request('POST', '/card/save', { meetingId, cards }, cookie);
