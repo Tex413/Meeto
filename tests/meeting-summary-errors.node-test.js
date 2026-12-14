@@ -95,14 +95,14 @@ test('the History screen shows the message, ends the busy state and keeps no rec
   const app = await server(t);
   const cookie = await app.register();
   const { meetingId } = await seedMeeting(app, cookie);
-  const ui = browserFunctions(['esc', 'summarizeMeeting', 'renderRecap'], { fetch: app.fetch(cookie), currentHistMeetingId: meetingId });
+  const ui = browserFunctions(['esc', 'summarizeMeeting', 'renderRecap', 'setFollowUpButton'], { fetch: app.fetch(cookie), currentHistMeetingId: meetingId });
   await ui.context.summarizeMeeting();
   const box = ui.document.getElementById('histRecap');
   assert.equal(box.className, 'hist-recap error');
   assert.match(box.textContent, /No OpenAI API key is saved.*Settings/);
   assert.equal(ui.document.getElementById('histSummarizeBtn').disabled, false, 'no spinner or disabled button is left behind');
 
-  const offline = browserFunctions(['esc', 'summarizeMeeting', 'renderRecap'], {
+  const offline = browserFunctions(['esc', 'summarizeMeeting', 'renderRecap', 'setFollowUpButton'], {
     fetch: async () => { throw new Error('connect ECONNREFUSED'); }, currentHistMeetingId: meetingId });
   await offline.context.summarizeMeeting();
   assert.match(offline.document.getElementById('histRecap').textContent, /did not respond.*try again/i);

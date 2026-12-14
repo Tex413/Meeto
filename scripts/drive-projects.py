@@ -1,12 +1,12 @@
 """Drives rename, projects, the project filter, ask-in-a-project and interrupted meetings in a real browser
 (headless Edge) against the product run from source with the fake AI provider.
 Run: python scripts/drive-projects.py [width]   (starts and stops its own server on port 7613)
-Screenshots go to .finisher/ ; exits 1 when a step fails or the page logs a console error."""
+Screenshots go to docs/reports/browser-evidence/ ; exits 1 when a step fails or the page logs a console error."""
 import json, os, subprocess, sys, time, tempfile, urllib.request
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, '.finisher')
+OUT = os.path.join(ROOT, 'docs', 'reports', 'browser-evidence'); os.makedirs(OUT, exist_ok=True)
 WIDTH = int(sys.argv[1]) if len(sys.argv) > 1 else 900
 PORT = 7613
 BASE = f'http://127.0.0.1:{PORT}'
@@ -69,6 +69,10 @@ try:
         # a meeting that "crashed": started, autosaved once, never ended
         crashed = api('POST', '/meeting/start', {'title': 'Budget call (crashed)'})['body']['id']
         api('POST', '/meeting/update', {'id': crashed, 'transcript': 'We had just started the budget review when the app closed unexpectedly on us.', 'wordCount': 13, 'totalCards': 0})
+        # A second meeting that was also never ended and is newer: since a reload now brings the newest open meeting back on the live
+        # screen, this one is restored there, and the older one above is what the Interrupted banner and History flow are about.
+        newer = api('POST', '/meeting/start', {'title': 'Vendor call (still open)'})['body']['id']
+        api('POST', '/meeting/update', {'id': newer, 'transcript': 'Vendor call in progress when the page was reloaded.', 'wordCount': 9, 'totalCards': 0})
         time.sleep(2.6)
 
         page.goto(BASE + '/')
@@ -88,6 +92,9 @@ try:
         page.wait_for_timeout(1200)
         check('banner is not shown a second time', 'show' not in (page.get_attribute('#interruptedBanner', 'class') or ''))
 
+        # The reload brought the open vendor call back on the live screen; the customer ends it (asking past meetings is refused while a meeting is open without consent).
+        page.click('#endMeetingBtn')
+        page.wait_for_function('!currentMeetingId')
         page.click('#openHistoryBtn')
         page.wait_for_selector('#histNewProjectBtn')
         page.wait_for_timeout(500)
@@ -187,7 +194,7 @@ try:
         page.once('dialog', lambda d: d.accept())
         page.click('#histProjectActions button:has-text("Delete project")')
         page.wait_for_timeout(700)
-        check('after deleting the project all four meetings are listed', len(page.locator('.hist-item').all()) == 4)
+        check('after deleting the project all five meetings (the three finished ones, the finished crashed one and the restored one that was ended) are listed', len(page.locator('.hist-item').all()) == 5)
         page.screenshot(path=os.path.join(OUT, '29-after-delete-%d.png' % WIDTH))
         browser.close()
 finally:

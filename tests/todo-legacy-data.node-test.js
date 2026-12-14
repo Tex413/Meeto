@@ -66,7 +66,7 @@ test('meetings saved before owner and due date open, list, tick and export with 
 test('the History To-dos tab draws old items with empty owner and due boxes, and ticking one works', async t => {
   const { app, cookie, id } = await oldData(t);
   const doFetch = app.fetch(cookie);
-  const ui = browserFunctions(['esc', 'loadMeetingDetail', 'renderRecap', 'showTab', 'setGenProgress', 'renderTranscriptTab', 'renderSpeakerLines', 'speakerLabel', 'tickHistoryTodo'], {
+  const ui = browserFunctions(['esc', 'loadMeetingDetail', 'renderRecap', 'showTab', 'setGenProgress', 'renderTranscriptTab', 'renderSpeakerLines', 'speakerLabel', 'setFollowUpButton', 'tickHistoryTodo'], {
     fetch: (url, options) => doFetch(url, options), currentHistMeetingId: null, historyTodos: [], _genBusy: false,
   });
   await ui.context.loadMeetingDetail(id, legacy.old_meeting.title);

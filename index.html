@@ -1453,6 +1453,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; gap: 4
         <button class="btn small" id="histFollowUpBtn" onclick="draftFollowUp('meeting')" title="AI writes a follow-up email from this meeting's saved recap, decisions and open to-dos. Only that saved text, not the transcript, is sent to your AI provider (OpenAI or Anthropic) with your own key." style="display:none;"><i class="ti ti-mail" aria-hidden="true"></i> Draft follow-up email</button>
         <button class="btn small" id="histRecapDownloadBtn" onclick="downloadRecap()" title="Download a Markdown file with the title, date, recap, key cards and action items"><i class="ti ti-file-description" aria-hidden="true"></i> Download recap (.md)</button>
       </div>
+      <div class="hist-copy-note" id="histFuHint" style="display:none;color:var(--text2);"><i class="ti ti-info-circle" aria-hidden="true"></i> <b>Draft follow-up email</b> is written by AI from the saved recap and open to-dos (not the transcript) and sent to your AI provider (OpenAI or Anthropic). Copy and Open in mail program send nothing.</div>
       <div class="hist-copy-note" id="histCopyNote" role="status" aria-live="polite"></div>
       <div class="fu-box" id="histFuBox" hidden>
         <div class="fu-head"><i class="ti ti-mail" aria-hidden="true"></i> Follow-up email draft <span class="fu-ai" id="histFuWho"></span></div>
@@ -2660,7 +2661,7 @@ async function loadMeetingDetail(id, title) {
   document.getElementById('histSummarizeBtn').disabled = false;
   document.getElementById('histCopyNote').textContent = '';
   closeFollowUp('hist');
-  document.getElementById('histFollowUpBtn').style.display = 'none';
+  setFollowUpButton(false);
   histHasRecap = false;
   document.getElementById('histCards').innerHTML = '<p style="font-size:12px;color:var(--text3);">Loading...</p>';
   document.getElementById('histTranscript').textContent = 'Loading...';
@@ -2711,7 +2712,7 @@ async function loadMeetingDetail(id, title) {
     histHasRecap = !!(recap && recap.summary);
     let todoList = []; try { todoList = JSON.parse(d.meeting.todos || '[]'); } catch (_) { todoList = []; }
     const openTodoCount = (Array.isArray(todoList) ? todoList : []).filter(t => t && !t.done && String(typeof t === 'string' ? t : t.text || '').trim()).length;
-    document.getElementById('histFollowUpBtn').style.display = !d.meeting.interrupted && (histHasRecap || openTodoCount) ? '' : 'none';
+    setFollowUpButton((!d.meeting.interrupted && (histHasRecap || openTodoCount) ? '' : 'none') === '');
 
     // transcript tab
     renderTranscriptTab(d.meeting);
@@ -2925,7 +2926,7 @@ async function summarizeMeeting() {
     box.className = 'hist-recap';
     box.innerHTML = renderRecap(d.summary);
     histHasRecap = true;
-    document.getElementById('histFollowUpBtn').style.display = '';   // a recap now exists, so an email can be drafted from it
+    setFollowUpButton(true);   // a recap now exists, so an email can be drafted from it
     document.getElementById('histSummarizeLabel').textContent = 'Summarize again';
   } catch (e) {
     if (id !== currentHistMeetingId) return;
@@ -2959,6 +2960,10 @@ function noteAllDataDownload() {
 // 'hist' is the box under a meeting's buttons; 'proj' is the box under the project buttons.
 const FU_MAIL_LIMIT = 1800;   // many mail programs refuse longer links
 function fuEl(prefix, name) { return document.getElementById(prefix + 'Fu' + name); }
+function setFollowUpButton(show) {
+  document.getElementById('histFollowUpBtn').style.display = show ? '' : 'none';
+  document.getElementById('histFuHint').style.display = show ? '' : 'none';
+}
 function closeFollowUp(prefix) {
   const box = fuEl(prefix, 'Box');
   if (!box) return;

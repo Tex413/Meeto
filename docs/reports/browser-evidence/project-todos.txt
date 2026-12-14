@@ -1,0 +1,7 @@
+OPEN TO-DOS: Pricing review
+=========================
+
+Meeting Dec 4, 2:00 PM (2026-12-14)
+  [ ] Draft the annual discount terms
+Pricing kickoff (2026-12-14)
+  [ ] Update the price page

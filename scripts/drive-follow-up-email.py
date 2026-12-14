@@ -1,9 +1,9 @@
 """R10: Draft follow-up email in History, driven in headless Edge against the fake AI provider on a fresh data folder.
-Run: python scripts/drive-follow-up-email.py [width]   (own server on port 7616). Screenshots: .finisher/fu-*.png"""
+Run: python scripts/drive-follow-up-email.py [width]   (own server on port 7616). Screenshots: docs/reports/browser-evidence/fu-*.png"""
 import os, subprocess, sys, time, tempfile, urllib.request, urllib.parse
 from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, '.finisher')
+OUT = os.path.join(ROOT, 'docs', 'reports', 'browser-evidence'); os.makedirs(OUT, exist_ok=True)
 os.makedirs(OUT, exist_ok=True)
 os.makedirs(os.path.join(ROOT, 'data'), exist_ok=True)
 W = int(sys.argv[1]) if len(sys.argv) > 1 else 1200

@@ -1,7 +1,7 @@
 # Recurring-meeting flow: browser test report (1400 px wide)
 
-Run on 2026-12-13 by `python scripts/drive-continuity.py 1400` against the product run from source (`node server.js`) with the mock AI provider
-(`tests/fixtures/flow-provider-preload.js`), in headless Microsoft Edge driven by Playwright. Screenshots: `.finisher/c-*-1400.png`.
+Run on 2026-12-14 by `python scripts/drive-continuity.py 1400` against the product run from source (`node server.js`) with the mock AI provider
+(`tests/fixtures/flow-provider-preload.js`), in headless Microsoft Edge driven by Playwright. Screenshots: `docs/reports/browser-evidence/c-*-1400.png`.
 
 Stand-ins: the consent announcement needs a microphone, so the page's `mayShareMeetingText` is set to true; the spoken reply (local Piper voice) is a no-op.
 The server, database, routes, prompts sent to the provider (read from the provider log) and every control clicked are the real ones.

@@ -1,9 +1,9 @@
 """P7: search box, Summarize and Download transcript are visible and labelled; recap matches the transcript; a failure gives a fix-it sentence.
-Run: python scripts/drive-history-recap.py [width]   (own server on port 7615, fake AI provider). Screenshots in .finisher/."""
+Run: python scripts/drive-history-recap.py [width]   (own server on port 7615, fake AI provider). Screenshots in docs/reports/browser-evidence/."""
 import os, subprocess, sys, time, tempfile, urllib.request
 from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, '.finisher')
+OUT = os.path.join(ROOT, 'docs', 'reports', 'browser-evidence'); os.makedirs(OUT, exist_ok=True)
 os.makedirs(OUT, exist_ok=True)
 os.makedirs(os.path.join(ROOT, 'data'), exist_ok=True)
 W = int(sys.argv[1]) if len(sys.argv) > 1 else 900

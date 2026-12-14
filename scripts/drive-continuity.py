@@ -2,14 +2,14 @@
 mock AI provider: create a project, meeting 1 with to-dos, meeting 2 with Last time, carry-forward and project memory,
 a labelled answer, memory off, and deletion.
 Run: python scripts/drive-continuity.py [width]   (starts and stops its own server on port 7614)
-Screenshots go to .finisher/ ; the report is written to docs/reports/project-continuity-<width>.md ; exits 1 on a failed step.
+Screenshots go to docs/reports/browser-evidence/ ; the report is written to docs/reports/project-continuity-<width>.md ; exits 1 on a failed step.
 Stand-ins, stated plainly: the consent announcement needs a microphone, so the page's consent test is replaced by
 `mayShareMeetingText = () => true`, and the spoken reply (local Piper voice) is replaced by a no-op. Everything else is the real page and server."""
 import json, os, subprocess, sys, time, tempfile, urllib.request, datetime
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, '.finisher')
+OUT = os.path.join(ROOT, 'docs', 'reports', 'browser-evidence'); os.makedirs(OUT, exist_ok=True)
 WIDTH = int(sys.argv[1]) if len(sys.argv) > 1 else 1400
 PORT = 7614
 BASE = f'http://127.0.0.1:{PORT}'
@@ -256,7 +256,7 @@ finally:
 today = datetime.date.today().isoformat()
 lines = ['# Recurring-meeting flow: browser test report (%d px wide)' % WIDTH, '',
          f'Run on {today} by `python scripts/drive-continuity.py {WIDTH}` against the product run from source (`node server.js`) with the mock AI provider',
-         '(`tests/fixtures/flow-provider-preload.js`), in headless Microsoft Edge driven by Playwright. Screenshots: `.finisher/c-*-%d.png`.' % WIDTH, '',
+         '(`tests/fixtures/flow-provider-preload.js`), in headless Microsoft Edge driven by Playwright. Screenshots: `docs/reports/browser-evidence/c-*-%d.png`.' % WIDTH, '',
          'Stand-ins: the consent announcement needs a microphone, so the page\'s `mayShareMeetingText` is set to true; the spoken reply (local Piper voice) is a no-op.',
          'The server, database, routes, prompts sent to the provider (read from the provider log) and every control clicked are the real ones.', '',
          '## Steps', ''] + [('- [x] ' if ok else '- [ ] **FAILED** ') + name for ok, name in steps] + ['',

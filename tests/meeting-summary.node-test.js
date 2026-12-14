@@ -41,7 +41,7 @@ test('reopening a meeting shows the saved recap with no further AI call', async 
 
   const doFetch = app.fetch(cookie);
   const calls = [];
-  const ui = browserFunctions(['esc', 'loadMeetingDetail', 'renderRecap', 'showTab', 'setGenProgress', 'renderTranscriptTab', 'renderSpeakerLines', 'speakerLabel'], {
+  const ui = browserFunctions(['esc', 'loadMeetingDetail', 'renderRecap', 'showTab', 'setGenProgress', 'renderTranscriptTab', 'renderSpeakerLines', 'speakerLabel', 'setFollowUpButton'], {
     fetch(url, options) { calls.push(url); return doFetch(url, options); },
     currentHistMeetingId: null, historyTodos: [], _genBusy: false,
   });
@@ -61,7 +61,7 @@ test('the Summarize button shows the recap sections in the History screen', asyn
   const cookie = await app.register();
   await useKey(app, cookie, 'openai', 'sk-flow-valid');
   const { meetingId } = await seedMeeting(app, cookie, { transcript: LONG_TRANSCRIPT });
-  const ui = browserFunctions(['esc', 'summarizeMeeting', 'renderRecap'], { fetch: app.fetch(cookie), currentHistMeetingId: meetingId });
+  const ui = browserFunctions(['esc', 'summarizeMeeting', 'renderRecap', 'setFollowUpButton'], { fetch: app.fetch(cookie), currentHistMeetingId: meetingId });
   await ui.context.summarizeMeeting();
   const box = ui.document.getElementById('histRecap');
   assert.equal(box.className, 'hist-recap');

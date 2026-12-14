@@ -1,9 +1,9 @@
 """P1: checklist, document source label, Copy recap and All my data in a real browser at a narrow width.
-Run: python scripts/drive-new-screens.py [width]  (own server on port 7617, fake AI provider). Screenshots: .finisher/ns-*.png"""
+Run: python scripts/drive-new-screens.py [width]  (own server on port 7617, fake AI provider). Screenshots: docs/reports/browser-evidence/ns-*.png"""
 import os, subprocess, sys, time, tempfile, urllib.request, base64, json
 from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, '.finisher')
+OUT = os.path.join(ROOT, 'docs', 'reports', 'browser-evidence'); os.makedirs(OUT, exist_ok=True)
 os.makedirs(os.path.join(ROOT, 'data'), exist_ok=True)
 W = int(sys.argv[1]) if len(sys.argv) > 1 else 800
 PORT = 7617

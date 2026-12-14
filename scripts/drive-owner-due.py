@@ -1,12 +1,12 @@
 """Drives owner and due date in a real browser (headless Edge): the live To-dos panel, Extract, History -> To-dos tab,
 Open to-dos (order, filters, Overdue word, CSV download), at a narrow and a wide window.
 Run: python scripts/drive-owner-due.py [width ...]   (starts and stops its own server on port 7614, fake AI provider)
-Screenshots go to .finisher/ ; exits 1 when a step fails or the page logs a console error."""
+Screenshots go to docs/reports/browser-evidence/ ; exits 1 when a step fails or the page logs a console error."""
 import json, os, subprocess, sys, time, tempfile, urllib.request, datetime
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, '.finisher')
+OUT = os.path.join(ROOT, 'docs', 'reports', 'browser-evidence'); os.makedirs(OUT, exist_ok=True)
 WIDTHS = [int(a) for a in sys.argv[1:]] or [700, 1200]
 PORT = 7614
 BASE = f'http://127.0.0.1:{PORT}'
