@@ -7,7 +7,7 @@ applies_to: History, Restore from backup, sign-in screen
 ---
 
 ## Short answer
-Open **History**, select **Restore from backup** and choose the `meeteor-all-my-data-(date).json` file you downloaded with **All my data**. Your meetings come back with their titles, dates, transcripts, recaps, to-dos (owner and due date), cards (pinned state and document names), speaker names, projects, project notes and decisions. Restoring is read on your own computer only: nothing is sent to an AI provider or anywhere else, and it needs no AI key.
+Open **History**, select **Restore from backup** and choose the `meeteor-all-my-data-(date).json` file you downloaded with **All my data**. Your meetings come back with their titles, dates, transcripts, recaps, to-dos (owner and due date), cards (pinned state and document names), speaker names, projects, project notes and decisions. Your browser uploads the file to the Meeteor server you are signed in to (your own computer for the desktop app or a local install; your administrator's server for a hosted one) and it is saved in your account there. Nothing is sent to an AI provider or any other address, and no AI key is needed.
 
 ## Steps
 1. **On your old computer, or before you uninstall:** open **History**, select **All my data** and keep the downloaded file somewhere safe (see [download all my data](download-all-data.md)). You cannot restore a backup you never made.
@@ -27,4 +27,5 @@ A file is refused, with a message in red beside the button and nothing changed i
 - **The project memory switch.** Every project comes back with **Use earlier meetings in this project** off; turn it on again and confirm ([recurring meetings](recurring-meetings.md)).
 - **Meetings you deleted before making the backup, and deleted cards.** They are not in the file.
 - Restored meetings get new internal numbers and always go into the account you are signed in to, whatever account name the file says. A meeting that was never ended when you made the backup comes back as finished, with the text it had. A file made by an older Meeteor restores without speaker lines.
+- Document names on restored cards are labels only. They reach a provider only as already described for cards, when you use an AI feature on that meeting.
 - A restored meeting is not sent to an AI provider until you ask for something that does that, such as **Summarize** ([data privacy](data-privacy.md)). The file is not encrypted and holds everything said in your meetings, so keep it safe.

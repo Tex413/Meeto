@@ -2143,7 +2143,7 @@ const server = http.createServer(async (req, res) => {
     return res.end(JSON.stringify(file, null, 2));
   }
 
-  // Load an "All my data" file back in. It is read on this machine only: no AI provider, no network, no key or consent
+  // Load an "All my data" file back in. It goes only to this server: no AI provider, no outside address, no key or consent
   // step, and nothing from it is logged. Everything lands in the signed-in account whatever the file says, in one
   // transaction, so a file that fails halfway leaves History as it was.
   if (req.method === 'POST' && url === '/restore') {

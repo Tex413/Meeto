@@ -1410,7 +1410,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; gap: 4
       <div class="hist-tools">
         <div class="hist-datarow">
           <a class="btn small" id="histAllDataBtn" href="/export/all.json" download onclick="noteAllDataDownload()" title="Download every one of your meetings (transcript, cards, to-dos, recap, project and notes) as one backup file. It never holds your AI keys or password."><i class="ti ti-database-export" aria-hidden="true"></i> All my data</a>
-          <button type="button" class="btn small" id="histRestoreBtn" onclick="document.getElementById('histRestoreFile').click()" title="Load a meeteor-all-my-data file you downloaded earlier back into History. It is read on this computer only: nothing is sent to your AI provider or anywhere else, and meetings you already have are not added twice."><i class="ti ti-database-import" aria-hidden="true"></i> Restore from backup</button>
+          <button type="button" class="btn small" id="histRestoreBtn" onclick="document.getElementById('histRestoreFile').click()" title="Load a meeteor-all-my-data file you downloaded earlier back into History. The file goes to your Meeteor server only (your own computer on the desktop app); nothing is sent to your AI provider, and meetings you already have are not added twice."><i class="ti ti-database-import" aria-hidden="true"></i> Restore from backup</button>
           <input type="file" id="histRestoreFile" accept=".json,application/json" aria-label="Choose a meeteor-all-my-data file to restore" style="display:none" onchange="restoreFromBackup(this)" />
         </div>
         <div class="hist-restore-note" id="histRestoreNote" role="status" aria-live="polite"></div>
@@ -2958,7 +2958,7 @@ function downloadTranscript() {
   link.remove();
 }
 
-// Loads an "All my data" file back into History. The file is read here and sent only to this Meeteor on this computer.
+// Loads an "All my data" file back into History. The file is sent only to this Meeteor server, never to an AI provider.
 async function restoreFromBackup(input) {
   const note = document.getElementById('histRestoreNote');
   const button = document.getElementById('histRestoreBtn');
@@ -2971,7 +2971,7 @@ async function restoreFromBackup(input) {
   try {
     say('Reading ' + file.name + '...', '', 'ti-loader-2');
     const text = await file.text();
-    say('Restoring your meetings. This stays on this computer...', '', 'ti-loader-2');
+    say('Restoring your meetings. Sending the file to Meeteor, not to an AI provider...', '', 'ti-loader-2');
     const r = await fetch('/restore', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: text });
     let data = {};
     try { data = await r.json(); } catch (_) { /* not JSON */ }

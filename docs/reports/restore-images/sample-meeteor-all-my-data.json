@@ -1,7 +1,7 @@
 {
   "format": "meeteor-all-my-data",
   "version": 2,
-  "exported_at": "2026-12-14T08:09:04.476Z",
+  "exported_at": "2026-12-14T08:27:04.418Z",
   "account": "oldpc@example.invalid",
   "meeting_count": 3,
   "projects": [
@@ -9,13 +9,13 @@
       "id": 1,
       "name": "Launch",
       "note": "Launch notes for Alex.",
-      "created_at": "2026-12-14T08:09:04.091Z",
+      "created_at": "2026-12-14T08:27:03.325Z",
       "decisions": [
         {
           "text": "Alex will send the release notes by Friday.",
           "meeting_id": 1,
           "meeting_title": "Release review",
-          "started_at": "2026-12-14T08:09:04.291Z"
+          "started_at": "2026-12-14T08:27:03.527Z"
         }
       ]
     }
@@ -24,8 +24,8 @@
     {
       "id": 3,
       "title": "<img src=x onerror=alert(1)><script>alert(2)</script>",
-      "started_at": "2026-12-14T08:09:04.447Z",
-      "ended_at": "2026-12-14T08:09:04.459Z",
+      "started_at": "2026-12-14T08:27:04.245Z",
+      "ended_at": "2026-12-14T08:27:04.393Z",
       "word_count": 21,
       "project": null,
       "context": "",
@@ -43,8 +43,8 @@
     {
       "id": 2,
       "title": "Budget talk",
-      "started_at": "2026-12-14T08:09:04.407Z",
-      "ended_at": "2026-12-14T08:09:04.427Z",
+      "started_at": "2026-12-14T08:27:04.175Z",
+      "ended_at": "2026-12-14T08:27:04.213Z",
       "word_count": 19,
       "project": null,
       "context": "",
@@ -62,8 +62,8 @@
     {
       "id": 1,
       "title": "Release review",
-      "started_at": "2026-12-14T08:09:04.291Z",
-      "ended_at": "2026-12-14T08:09:04.305Z",
+      "started_at": "2026-12-14T08:27:03.527Z",
+      "ended_at": "2026-12-14T08:27:03.581Z",
       "word_count": 32,
       "project": "Launch",
       "context": "",
@@ -77,7 +77,7 @@
           "When will the customer review take place?"
         ],
         "truncated": false,
-        "created_at": "2026-12-14T08:09:04.393Z"
+        "created_at": "2026-12-14T08:27:04.090Z"
       },
       "todos": [
         {
@@ -90,7 +90,7 @@
       ],
       "cards": [
         {
-          "captured_at": "2026-12-14T08:09:04.320Z",
+          "captured_at": "2026-12-14T08:27:03.603Z",
           "tag": "general",
           "title": "Licence fee",
           "body": "Forty thousand per site.",
@@ -101,7 +101,7 @@
           "earlier_meeting_ids": []
         },
         {
-          "captured_at": "2026-12-14T08:09:04.320Z",
+          "captured_at": "2026-12-14T08:27:03.604Z",
           "tag": "general",
           "title": "Coffee",
           "body": "Not from a document.",
