@@ -153,7 +153,7 @@ test('Web Speech final result arrives before End closes consent and saves, witho
     listening: false, window: { SpeechRecognition: Recognition },
     async initAudioGraph() {}, startCountdown() {},
     autoSaveTimer: null, _meetingEnded: false, cardCount: 0,
-    async saveTodosToDb() {},
+    async saveTodosToDb() {}, liveTurns: () => [],
     async fetch(url, options) {
       assert.equal(url, '/meeting/end');
       assert.equal(ui.state.live, false, 'consent closes only after the final result');

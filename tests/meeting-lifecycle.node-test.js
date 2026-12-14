@@ -14,13 +14,13 @@ test('meeting UI starts, autosaves, extracts tasks, ends and reviews durable tra
   let captureEnded = false;
   const ui = browserFunctions([
     'esc', 'startMeeting', 'autoSave', 'endMeeting', 'addTodo', 'renderTodos',
-    'saveTodosToDb', 'aiExtractTodos', 'exportTodos', 'exportTodosIcs', 'icsEscape', 'icsFold',
-    'loadHistoryList', 'loadMeetingDetail', 'renderRecap', 'showTab', 'setGenProgress', 'exportHistoryTodos',
+    'liveTurns', 'saveTodosToDb', 'aiExtractTodos', 'exportTodos', 'exportTodosIcs', 'icsEscape', 'icsFold',
+    'loadHistoryList', 'loadMeetingDetail', 'renderRecap', 'showTab', 'setGenProgress', 'renderTranscriptTab', 'renderSpeakerLines', 'speakerLabel', 'exportHistoryTodos',
   ], {
     fetch(url, options) { const result = doFetch(url, options); if (url === '/meeting/todos') writes.push(result); return result; },
     setInterval: () => 1, clearInterval() {},
     currentMeetingId: null, autoSaveTimer: null, _meetingEnded: false,
-    transcript_final: '', cardCount: 0, todos: [], historyTodos: [], currentHistMeetingId: null, _genBusy: false,
+    turnChunks: [], turnSpeakers: [], turnTimestamps: [], transcript_final: '', cardCount: 0, todos: [], historyTodos: [], currentHistMeetingId: null, _genBusy: false,
     clearAll() {}, updateCaptureIndicator() {}, stopListen: async () => {}, openPaywall() { assert.fail('unexpected paywall'); },
     consent: { end() { captureEnded = true; } },
     mayShareMeetingText: () => true,
@@ -74,7 +74,7 @@ test('meeting UI starts, autosaves, extracts tasks, ends and reviews durable tra
   await ui.context.loadHistoryList();
   assert.match(ui.document.getElementById('histList').children[0].innerHTML, /Release review/);
   await ui.context.loadMeetingDetail(meetingId, 'Release review');
-  assert.equal(ui.document.getElementById('histTranscript').textContent, TRANSCRIPT);
+  assert.ok(ui.document.getElementById('histTranscript').innerHTML.includes(TRANSCRIPT), 'the saved transcript is shown in the Transcript tab');
   assert.match(ui.document.getElementById('histCards').children[0].innerHTML, /Release notes/);
   assert.match(ui.document.getElementById('histTodos').innerHTML, /Send the release notes by Friday/);
   ui.context.exportHistoryTodos();
@@ -94,7 +94,7 @@ test('End waits for the captured speech tail before closing consent and saving i
   let finishCapture;
   const drained = new Promise(resolve => { finishCapture = resolve; });
   const ui = browserFunctions(['endMeeting'], {
-    currentMeetingId: 42, autoSaveTimer: null, _meetingEnded: false, _meetingEnding: false,
+    liveTurns: () => [], currentMeetingId: 42, autoSaveTimer: null, _meetingEnded: false, _meetingEnding: false,
     transcript_final: 'The release is ready.', cardCount: 0,
     wordCount: value => value.trim().split(/\s+/).length,
     clearInterval() {}, updateCaptureIndicator() {},
