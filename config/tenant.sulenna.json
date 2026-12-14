@@ -8,7 +8,7 @@
   "branding": {
     "agentName": "Meeteor Help",
     "avatarUrl": "",
-    "accentColor": "#3b82f6",
+    "accentColor": "#2563eb",
     "welcomeMessage": "I am an automated assistant. Ask how to use Meeteor, fix a problem, or check its limits.",
     "suggestedQuestions": [
       "How do I get started with Meeteor?",
