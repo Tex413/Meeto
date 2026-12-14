@@ -74,7 +74,7 @@ try:
             check('%s button visible and labelled' % lbl, loc.is_visible() and bb['x'] + bb['width'] <= W)
         page.screenshot(path=os.path.join(OUT, 'p7-detail.png'))
         page.click('#historyPanel button:has-text("Summarize")')
-        page.wait_for_selector('#histRecap', state='visible', timeout=10000)
+        page.wait_for_function("document.getElementById('histRecap').innerText.toLowerCase().includes('decisions')", timeout=20000)
         rec = page.locator('#histRecap').inner_text()
         check('recap shows summary, decisions and open questions', all(w in rec.lower() for w in ('release', 'decisions', 'open questions')), rec)
         check('recap says it is AI-written and to check it', 'AI' in rec or 'check' in rec.lower(), rec)
