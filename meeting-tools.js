@@ -161,7 +161,7 @@ function transcriptExport(meeting, cards = []) {
     drawn.forEach(card => lines.push('- ' + mdLine(card.title || 'Card') + ' (from document: ' + docNames(card).join(', ') + ')'));
     lines.push('');
   }
-  lines.push('TRANSCRIPT', '==========', (meeting.transcript || '').trim() || '(no transcript saved)', '');
+  lines.push('TRANSCRIPT', '==========', namedTranscript(meeting).trim() || '(no transcript saved)', '');
   return lines.join('\r\n');
 }
 
@@ -530,7 +530,127 @@ function projectTodosText(projectName, meetings) {
   return lines.join('\r\n') + (items.length ? '\r\n' : '');
 }
 
+// ── Speaker names (typed by the customer; Meeteor never recognises voices) ───
+
+const MAX_SPEAKER_NAME = 40;
+const MAX_TURNS = 5000;
+const MAX_TURN_CHARS = 8000;
+
+// The saved speaker turns: [{ who: 'me' | 'others', text, time }]. Anything else is dropped.
+function sanitizeTurns(list) {
+  if (!Array.isArray(list)) return [];
+  return list.slice(0, MAX_TURNS).map(t => ({
+    who: t && t.who === 'me' ? 'me' : 'others',
+    text: String(t && t.text !== undefined && t.text !== null ? t.text : '').replace(/\s+/g, ' ').trim().slice(0, MAX_TURN_CHARS),
+    time: String(t && t.time ? t.time : '').slice(0, 20),
+  })).filter(t => t.text);
+}
+
+function parseTurns(stored) {
+  if (!stored) return [];
+  try { return sanitizeTurns(JSON.parse(stored)); } catch (_) { return []; }
+}
+
+// Always { me, others, lines } even for a meeting saved before this feature (no names, no turns).
+function parseSpeakerNames(stored) {
+  const empty = { me: '', others: '', lines: {} };
+  if (!stored) return empty;
+  let data; try { data = JSON.parse(stored); } catch (_) { return empty; }
+  if (!data || typeof data !== 'object') return empty;
+  const name = v => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, MAX_SPEAKER_NAME) : '');
+  const lines = {};
+  if (data.lines && typeof data.lines === 'object') {
+    for (const [k, v] of Object.entries(data.lines)) if (/^\d+$/.test(k) && name(v)) lines[k] = name(v);
+  }
+  return { me: name(data.me), others: name(data.others), lines };
+}
+
+function hasSpeakerNames(names) {
+  return !!(names && (names.me || names.others || Object.keys(names.lines || {}).length));
+}
+
+// Checks what the customer typed. Empty means "back to the default". Returns { value } or { error, message }.
+function checkSpeakerNames(body, turnCount) {
+  if (!body || typeof body !== 'object') return { error: 'bad_request', message: 'Send the speaker names as me, others and lines.' };
+  const out = { me: '', others: '', lines: {} };
+  const one = (raw, what) => {
+    const text = String(raw === undefined || raw === null ? '' : raw).replace(/\s+/g, ' ').trim();
+    if (text.length > MAX_SPEAKER_NAME) return { error: 'name_too_long', message: what + ' is too long (' + text.length + ' characters). Keep each name to ' + MAX_SPEAKER_NAME + ' characters or fewer.' };
+    if (/[\u0000-\u001f]/.test(text)) return { error: 'name_invalid', message: what + ' has a character that cannot be used. Type a plain name.' };
+    return { value: text };
+  };
+  for (const key of ['me', 'others']) {
+    const r = one(body[key], key === 'me' ? 'The name for "Me"' : 'The name for "Others"');
+    if (r.error) return r;
+    out[key] = r.value;
+  }
+  const lines = body.lines && typeof body.lines === 'object' ? body.lines : {};
+  for (const [k, v] of Object.entries(lines)) {
+    if (!/^\d+$/.test(k) || Number(k) >= turnCount) return { error: 'line_not_found', message: 'One of the lines you named is not in this transcript. Reopen the meeting and try again.' };
+    const r = one(v, 'A line name');
+    if (r.error) return r;
+    if (r.value) out.lines[k] = r.value;
+  }
+  return { value: out };
+}
+
+function turnSpeaker(names, turn, index) {
+  return names.lines[String(index)] || (turn.who === 'me' ? names.me || 'Me' : names.others || 'Others');
+}
+
+// The transcript with real names, when names were saved and the meeting kept its speaker turns.
+// Otherwise exactly the saved transcript, as before.
+function namedTranscript(meeting) {
+  const names = parseSpeakerNames(meeting && meeting.speaker_names);
+  const turns = parseTurns(meeting && meeting.turns);
+  if (!hasSpeakerNames(names) || !turns.length) return (meeting && meeting.transcript) || '';
+  return turns.map((t, i) => turnSpeaker(names, t, i) + ': ' + t.text).join('\n');
+}
+
+// The names the customer typed, once each, in the order they speak (never the defaults "Me"/"Others").
+function participantNames(meeting) {
+  const names = parseSpeakerNames(meeting && meeting.speaker_names);
+  const turns = parseTurns(meeting && meeting.turns);
+  if (!hasSpeakerNames(names) || !turns.length) return [];
+  const seen = [];
+  turns.forEach((t, i) => {
+    const typed = names.lines[String(i)] || (t.who === 'me' ? names.me : names.others);
+    if (typed && !seen.includes(typed)) seen.push(typed);
+  });
+  return seen;
+}
+
+// Every decision in the recaps of these meetings, newest meeting first, and the meetings that have no recap yet.
+function projectDecisions(meetings) {
+  const sorted = meetings.slice().sort((a, b) => String(b.started_at || '').localeCompare(String(a.started_at || '')) || b.id - a.id);
+  const decisions = [], noRecap = [];
+  for (const m of sorted) {
+    const recap = parseStoredSummary(m.summary);
+    const title = m.title || 'Untitled meeting';
+    if (!recap) { noRecap.push({ meeting_id: m.id, meeting_title: title, started_at: m.started_at, reason: m.ended_at ? 'no_recap' : 'not_ended' }); continue; }
+    (Array.isArray(recap.decisions) ? recap.decisions : []).forEach(text => decisions.push({ text, meeting_id: m.id, meeting_title: title, started_at: m.started_at }));
+  }
+  return { decisions, no_recap: noRecap, meeting_count: sorted.length };
+}
+
+function projectDecisionsText(projectName, result) {
+  const lines = ['DECISIONS: ' + projectName, '='.repeat(11 + projectName.length), ''];
+  if (!result.decisions.length) lines.push('No decisions recorded in this project yet.', '');
+  let current = null;
+  for (const d of result.decisions) {
+    if (d.meeting_id !== current) {
+      current = d.meeting_id;
+      const date = d.started_at && !isNaN(new Date(d.started_at)) ? new Date(d.started_at).toISOString().slice(0, 10) : 'unknown date';
+      lines.push(d.meeting_title + ' (' + date + ')');
+    }
+    lines.push('  - ' + d.text);
+  }
+  if (result.no_recap.length) lines.push('', 'No recap yet: ' + result.no_recap.map(m => m.meeting_title).join('; '));
+  return lines.join('\r\n') + '\r\n';
+}
+
 module.exports = {
+  sanitizeTurns, parseTurns, parseSpeakerNames, hasSpeakerNames, checkSpeakerNames, namedTranscript, participantNames, projectDecisions, projectDecisionsText, MAX_SPEAKER_NAME,
   parseTodos, recapEmailText, docNames, checkName, isInterrupted, projectTodosText, MAX_TITLE, MAX_PROJECT_NAME,
   collectTodos, setTodoDone, updateTodo, sanitizeTodoList, checkOwner, checkDue, arrangeTodos, ownersOf, todayFrom, todosCsv, MAX_OWNER, todosIcs, todosText, recapMarkdown, pickSources, ASK_SYSTEM, askPrompt, citedSources, questionTerms,
   MIN_SUMMARY_WORDS, SUMMARY_SYSTEM, searchMeetings, summaryTranscript, transcriptProblem, parseSummary,

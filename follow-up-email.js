@@ -42,6 +42,7 @@ function meetingFacts(meeting) {
   return {
     title: clean(meeting.title) || 'Untitled meeting',
     date: dayOf(meeting.started_at),
+    participants: meetingTools.participantNames(meeting).map(clean).filter(Boolean),
     summary: recap ? clean(recap.summary) : '',
     decisions: recap ? list(recap.decisions) : [],
     todos: openTodos(meeting.todos),
@@ -72,6 +73,7 @@ function aiInput(facts) {
     for (const g of facts.groups) { lines.push((g.owner || 'No owner yet') + ':'); g.todos.forEach(t => lines.push(todoLine(t, false))); }
   } else {
     if (facts.date) lines.push('Date: ' + facts.date);
+    if ((facts.participants || []).length) lines.push('People named in the meeting: ' + facts.participants.join(', '));
     if (facts.summary) lines.push('Recap: ' + facts.summary);
     if (facts.decisions.length) lines.push('Decisions:', ...facts.decisions.map(d => '- ' + d));
     if (facts.todos.length) lines.push('Open to-dos:', ...facts.todos.map(t => todoLine(t)));
@@ -96,6 +98,7 @@ function buildDraft(facts, ai) {
   if (ai) lines.push(ai.intro, '');
   else if (facts.project) lines.push('Here are the open to-dos for ' + facts.title + '.', '');
   else lines.push('Thanks for meeting' + (facts.date ? ' on ' + facts.date : '') + '. Here is a recap of ' + facts.title + '.', '');
+  if (!facts.project && (facts.participants || []).length) lines.push('People in the meeting: ' + facts.participants.join(', '), '');
   if (!facts.project && facts.summary && !ai) lines.push(facts.summary, '');
   if (!facts.project && facts.decisions.length) lines.push('Decisions:', ...facts.decisions.map(d => '- ' + d), '');
   if (facts.project) {

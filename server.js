@@ -206,6 +206,9 @@ async function initDb() {
   migrate('ALTER TABLE cards ADD COLUMN sources TEXT');
   // Uploaded documents a card drew on: [{id,name}] checked against the account's own documents when the card was saved.
   migrate('ALTER TABLE cards ADD COLUMN doc_sources TEXT');
+  // Speaker turns ([{who,text,time}]) and the names the customer typed for them ({me,others,lines}). NULL for meetings saved earlier.
+  migrate('ALTER TABLE meetings ADD COLUMN turns TEXT');
+  migrate('ALTER TABLE meetings ADD COLUMN speaker_names TEXT');
   // When the provider last answered a Test AI call for the saved key; cleared when the key, provider or model changes.
   migrate('ALTER TABLE user_settings ADD COLUMN ai_tested_at TEXT');
   migrate('ALTER TABLE user_settings ADD COLUMN eia_api_key TEXT');
@@ -240,6 +243,8 @@ async function initDb() {
 // A meeting that was never ended counts as interrupted once the live page has not saved for this long
 // (it saves every 15 seconds; a hidden browser tab can be slowed to once a minute).
 const LIVE_WINDOW_MS = (Number(process.env.MEETEOR_LIVE_WINDOW_SECONDS) > 0 ? Number(process.env.MEETEOR_LIVE_WINDOW_SECONDS) : 180) * 1000;
+// A meeting never ended is brought back on the live screen after a reload for this long after its last save.
+const LIVE_RESUME_MS = 24 * 60 * 60 * 1000;
 
 function saveDb() {
   fs.writeFileSync(DB_FILE, Buffer.from(db.export()));
@@ -1580,8 +1585,9 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'POST' && url === '/meeting/update') {
     const body = JSON.parse(await readBody(req));
-    db.run(`UPDATE meetings SET transcript=?, word_count=?, total_cards=?, last_saved_at=? WHERE id=? AND user_id=${userId} AND ended_at IS NULL`,
-      [body.transcript || '', body.wordCount || 0, body.totalCards || 0, new Date().toISOString(), body.id]);
+    const turnsJson = Array.isArray(body.turns) ? JSON.stringify(meetingTools.sanitizeTurns(body.turns)) : null;
+    db.run(`UPDATE meetings SET transcript=?, word_count=?, total_cards=?, last_saved_at=?, turns=COALESCE(?, turns) WHERE id=? AND user_id=${userId} AND ended_at IS NULL`,
+      [body.transcript || '', body.wordCount || 0, body.totalCards || 0, new Date().toISOString(), turnsJson, body.id]);
     saveDb(); return json(res, 200, { ok: true });
   }
 
@@ -1589,15 +1595,16 @@ const server = http.createServer(async (req, res) => {
   // does NOT touch total_cards/ended_at so it won't clobber existing meeting data).
   if (req.method === 'POST' && url === '/meeting/transcript') {
     const body = JSON.parse(await readBody(req));
-    db.run(`UPDATE meetings SET transcript=?, word_count=?, summary=NULL WHERE id=? AND user_id=${userId}`,
+    db.run(`UPDATE meetings SET transcript=?, word_count=?, summary=NULL, turns=NULL, speaker_names=NULL WHERE id=? AND user_id=${userId}`,
       [body.transcript || '', body.wordCount || 0, body.id]);
     saveDb(); return json(res, 200, { ok: true });
   }
 
   if (req.method === 'POST' && url === '/meeting/end') {
     const body = JSON.parse(await readBody(req));
-    db.run(`UPDATE meetings SET transcript=?, word_count=?, total_cards=?, ended_at=? WHERE id=? AND user_id=${userId}`,
-      [body.transcript || '', body.wordCount || 0, body.totalCards || 0, new Date().toISOString(), body.id]);
+    const endTurns = Array.isArray(body.turns) ? JSON.stringify(meetingTools.sanitizeTurns(body.turns)) : null;
+    db.run(`UPDATE meetings SET transcript=?, word_count=?, total_cards=?, ended_at=?, turns=COALESCE(?, turns) WHERE id=? AND user_id=${userId}`,
+      [body.transcript || '', body.wordCount || 0, body.totalCards || 0, new Date().toISOString(), endTurns, body.id]);
     consents.close(Number(body.id) || 0, userId, 'meeting_ended');   // consent never outlives its meeting
     saveDb(); return json(res, 200, { ok: true });
   }
@@ -1819,6 +1826,14 @@ const server = http.createServer(async (req, res) => {
       const out = await followUpDraft(userId, followUp.projectFacts(project.name, accountMeetings(userId, { projectId })));
       return json(res, out.status, out.body);
     }
+    if (req.method === 'GET' && projectRoute[2] === 'decisions') {
+      return json(res, 200, { project: { id: project.id, name: project.name }, ...meetingTools.projectDecisions(accountMeetings(userId, { projectId })) });
+    }
+    if (req.method === 'GET' && projectRoute[2] === 'decisions.txt') {
+      const out = meetingTools.projectDecisions(accountMeetings(userId, { projectId }));
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Content-Disposition': meetingTools.contentDisposition(meetingTools.fileNameFor(project.name, '.txt', ' - decisions')) });
+      return res.end(meetingTools.projectDecisionsText(project.name, out));
+    }
     if (req.method === 'GET' && projectRoute[2] === 'todos.txt') {
       const meetings = accountMeetings(userId, { projectId });
       res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Content-Disposition': meetingTools.contentDisposition(meetingTools.fileNameFor(project.name, '.txt', ' - open to-dos')) });
@@ -1965,7 +1980,7 @@ const server = http.createServer(async (req, res) => {
   const meetingAction = req.url.split('?')[0].match(/^\/meeting\/(\d+)\/(summarize|follow-up-email|transcript\.txt|recap\.md|recap\.txt|todos\.ics|todos\.txt)$/);
   if (meetingAction) {
     const meetingId = parseInt(meetingAction[1]);
-    const meeting = dbGet('SELECT m.id, m.title, m.started_at, m.ended_at, m.transcript, m.summary, m.todos, p.name AS project_name FROM meetings m LEFT JOIN projects p ON p.id = m.project_id WHERE m.id=? AND m.user_id=?', [meetingId, userId]);
+    const meeting = dbGet('SELECT m.id, m.title, m.started_at, m.ended_at, m.transcript, m.summary, m.todos, m.turns, m.speaker_names, p.name AS project_name FROM meetings m LEFT JOIN projects p ON p.id = m.project_id WHERE m.id=? AND m.user_id=?', [meetingId, userId]);
     if (!meeting) return json(res, 404, { error: 'Not found' });
 
     if (req.method === 'GET' && meetingAction[2] === 'recap.md') {
@@ -2008,7 +2023,7 @@ const server = http.createServer(async (req, res) => {
       if (DESKTOP_MODE && !isLicensed()) return json(res, 402, { error: 'license_required' });
       const problem = meetingTools.transcriptProblem(meeting.transcript);
       if (problem) return json(res, 400, problem);
-      const { text: transcript, truncated } = meetingTools.summaryTranscript(meeting.transcript);
+      const { text: transcript, truncated } = meetingTools.summaryTranscript(meetingTools.namedTranscript(meeting));
       const answer = await completeWithUserKey(userId, {
         system: meetingTools.SUMMARY_SYSTEM, max_tokens: 1200,
         messages: [{ role: 'user', content: 'Meeting title: ' + (meeting.title || 'Untitled') + '\n\nTranscript:\n\n' + transcript }],
@@ -2023,6 +2038,39 @@ const server = http.createServer(async (req, res) => {
       saveDb();
       return json(res, 200, { summary: saved });
     }
+  }
+
+  // Names for the speakers of a saved transcript, typed by the customer. Nothing here recognises a voice.
+  const speakerRoute = url.match(/^\/meeting\/(\d+)\/speakers$/);
+  if (speakerRoute && req.method === 'POST') {
+    const meetingId = Number(speakerRoute[1]);
+    const row = dbGet('SELECT id, turns FROM meetings WHERE id=? AND user_id=?', [meetingId, userId]);
+    if (!row) return json(res, 404, { error: 'not_found', message: 'That meeting was not found in your account.' });
+    let body; try { body = JSON.parse(await readBody(req)); } catch (_) { body = null; }
+    const turns = meetingTools.parseTurns(row.turns);
+    if (!turns.length) return json(res, 409, { error: 'no_speaker_lines', message: 'This meeting was saved without separate speaker lines, so there is nobody to name. Meetings recorded from now on keep them.' });
+    const checked = meetingTools.checkSpeakerNames(body, turns.length);
+    if (checked.error) return json(res, 400, checked);
+    const names = checked.value;
+    const stored = meetingTools.hasSpeakerNames(names) ? JSON.stringify(names) : null;
+    db.run('UPDATE meetings SET speaker_names=? WHERE id=? AND user_id=?', [stored, meetingId, userId]);
+    saveDb();
+    return json(res, 200, { speakers: names });
+  }
+
+  // The meeting still open on this account (never ended), with its saved cards, so a reload can bring the live screen back.
+  if (req.method === 'GET' && url === '/meetings/live') {
+    const since = new Date(Date.now() - LIVE_RESUME_MS).toISOString();
+    const row = dbGet('SELECT id, title, started_at, transcript, turns, project_id, context_used FROM meetings WHERE user_id=? AND ended_at IS NULL AND COALESCE(last_saved_at, started_at) >= ? ORDER BY started_at DESC, id DESC LIMIT 1', [userId, since]);
+    if (!row) return json(res, 200, { meeting: null });
+    const c = db.exec('SELECT id, tag, title, body, pinned, sources, doc_sources FROM cards WHERE meeting_id=? AND COALESCE(deleted,0)=0 ORDER BY captured_at ASC, id ASC', [row.id]);
+    const cards = c.length ? c[0].values.map(r => {
+      let earlier = []; try { earlier = JSON.parse(r[5] || '[]'); } catch (_) { /* none */ }
+      const sources = earlier.map(sid => dbGet('SELECT id, title, started_at FROM meetings WHERE id=? AND user_id=?', [Number(sid), userId])).filter(Boolean)
+        .map(m => ({ id: m.id, title: m.title || 'Untitled meeting', started_at: m.started_at }));
+      return { id: r[0], tag: r[1], title: r[2], body: r[3], pinned: !!r[4], sources, doc_sources: parseDocSources(r[6]) };
+    }) : [];
+    return json(res, 200, { meeting: { id: row.id, title: row.title, started_at: row.started_at, transcript: row.transcript || '', turns: meetingTools.parseTurns(row.turns), project_id: row.project_id, context: row.context_used || '' }, cards });
   }
 
   if (req.method === 'GET' && url === '/meetings') {
@@ -2046,6 +2094,9 @@ const server = http.createServer(async (req, res) => {
     const filedIn = meeting.project_id ? dbGet('SELECT name FROM projects WHERE id=? AND user_id=?', [meeting.project_id, userId]) : null;
     meeting.project_name = filedIn ? filedIn.name : null;
     meeting.interrupted = meetingTools.isInterrupted(meeting, LIVE_WINDOW_MS);
+    meeting.turn_list = meetingTools.parseTurns(meeting.turns);
+    meeting.speakers = meetingTools.parseSpeakerNames(meeting.speaker_names);
+    delete meeting.turns; delete meeting.speaker_names;
     const cardCols = c.length ? c[0].columns : [];
     const cards = c.length ? c[0].values.map(r => { const card = {}; cardCols.forEach((col, i) => card[col] = r[i]); return card; }) : [];
     // Which earlier meetings a card drew on, by title and date; a meeting that was deleted since is simply gone.
@@ -2067,7 +2118,7 @@ const server = http.createServer(async (req, res) => {
 
   // Everything this account holds about its meetings, as one file. Never keys, password hashes or license data.
   if (req.method === 'GET' && url === '/export/all.json') {
-    const m = db.exec(`SELECT m.id, m.title, m.started_at, m.ended_at, m.transcript, m.summary, m.todos, m.context_used, m.project_id, m.word_count FROM meetings m WHERE m.user_id=${userId} ORDER BY m.started_at DESC, m.id DESC`);
+    const m = db.exec(`SELECT m.id, m.title, m.started_at, m.ended_at, m.transcript, m.summary, m.todos, m.context_used, m.project_id, m.word_count, m.turns, m.speaker_names FROM meetings m WHERE m.user_id=${userId} ORDER BY m.started_at DESC, m.id DESC`);
     const c = db.exec(`SELECT c.meeting_id, c.captured_at, c.tag, c.title, c.body, c.pinned, c.doc_sources, c.sources FROM cards c WHERE COALESCE(c.deleted,0)=0 AND c.meeting_id IN (SELECT id FROM meetings WHERE user_id=${userId}) ORDER BY c.meeting_id, c.captured_at, c.id`);
     const p = db.exec(`SELECT id, name, note, created_at FROM projects WHERE user_id=${userId} ORDER BY name COLLATE NOCASE`);
     const projects = p.length ? p[0].values.map(r => ({ id: r[0], name: r[1], note: r[2] || '', created_at: r[3] })) : [];
@@ -2081,9 +2132,12 @@ const server = http.createServer(async (req, res) => {
     const meetings = m.length ? m[0].values.map(r => {
       let todos = []; try { todos = meetingTools.parseTodos(r[6]); } catch (_) { /* none */ }
       return { id: r[0], title: r[1] || '', started_at: r[2], ended_at: r[3], word_count: r[9] || 0, project: r[8] != null ? (projectName.get(r[8]) || null) : null, context: r[7] || '',
-        transcript: r[4] || '', recap: meetingTools.parseStoredSummary(r[5]), todos, cards: cardsBy.get(r[0]) || [] };
+        transcript: r[4] || '', recap: meetingTools.parseStoredSummary(r[5]), todos, cards: cardsBy.get(r[0]) || [],
+        speaker_lines: meetingTools.parseTurns(r[10]), speaker_names: meetingTools.parseSpeakerNames(r[11]) };
     }) : [];
-    const file = { format: 'meeteor-all-my-data', version: 1, exported_at: new Date().toISOString(), account: user.email, meeting_count: meetings.length, projects, meetings };
+    // Each project lists the decisions from its meetings' recaps, newest first.
+    projects.forEach(pr => { pr.decisions = meetingTools.projectDecisions(meetings.filter(mm => mm.project === pr.name).map(mm => ({ id: mm.id, title: mm.title, started_at: mm.started_at, ended_at: mm.ended_at, summary: mm.recap ? JSON.stringify(mm.recap) : null }))).decisions; });
+    const file = { format: 'meeteor-all-my-data', version: 2, exported_at: new Date().toISOString(), account: user.email, meeting_count: meetings.length, projects, meetings };
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': meetingTools.contentDisposition('meeteor-all-my-data-' + file.exported_at.slice(0, 10) + '.json') });
     return res.end(JSON.stringify(file, null, 2));
   }
