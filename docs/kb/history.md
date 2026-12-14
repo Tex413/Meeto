@@ -16,3 +16,4 @@ Open **History**. Search all meetings from the box at the top, or choose a meeti
 4. If a **Recording** tab is shown in the desktop app, open it to play the recording. If the meeting has several parts, choose one there.
 5. Use the back arrow for the list, or the close button for the live screen.
 6. History keeps saved meeting items for review. Nothing from a past meeting carries into the next one.
+- **Restore from backup** sits beside **All my data**: it loads a file you downloaded earlier back into History, without sending anything anywhere ([restore my meetings from a backup](restore-backup.md)).

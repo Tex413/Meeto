@@ -2427,7 +2427,7 @@ async function loadHistoryList() {
           ? '<div class="hist-empty"><i class="ti ti-folder" aria-hidden="true"></i>No meetings in this project yet.<br>Open a meeting from All meetings and pick this project in its <b>Project</b> box.</div>'
           : scope === 'none'
             ? '<div class="hist-empty"><i class="ti ti-folder-check" aria-hidden="true"></i>Every saved meeting is already in a project.</div>'
-            : '<div class="hist-empty"><i class="ti ti-history" aria-hidden="true"></i>No saved meetings yet.<br>Start a session and click End &amp; save.</div>';
+            : '<div class="hist-empty"><i class="ti ti-history" aria-hidden="true"></i>No saved meetings yet.<br>Start a session and click End &amp; save, or press <b>Restore from backup</b> above to load a file from All my data.</div>';
       return;
     }
     list.innerHTML = '';

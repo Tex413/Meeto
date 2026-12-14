@@ -176,7 +176,7 @@ After an upgrade that changes a screen, command or limitation, update the help f
 
 ## Backup and restore
 
-Each customer can also save their own meetings from **History** with **All my data**: one JSON file with transcripts, cards, to-dos, recaps, projects and notes, but never keys, passwords or license data. It is a personal copy for reading, not a restorable backup of the server; back up the data directory as below.
+Each customer can also save their own meetings from **History** with **All my data**: one JSON file with transcripts, cards, to-dos, recaps, projects and notes, but never keys, passwords or license data. A customer can load that file back from **History > Restore from backup** into their own account (new PC, reinstall or fresh account); see the help article "How do I restore my meetings from a backup?". It restores meetings, projects and notes only, never recordings, uploaded documents, consent records, keys or licenses, so it does not replace backing up the data directory as below.
 
 The data directory (`DATA_DIR`) contains:
 

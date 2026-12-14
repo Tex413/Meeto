@@ -49,6 +49,7 @@ This file is an index. It is not a knowledge article.
 - [How do I put real names on who said what in a transcript?](name-speakers.md)
 - [How do I see every decision made across a project's meetings?](project-decisions.md)
 - [How do I download all my meetings in one file as a backup?](download-all-data.md)
+- [How do I restore my meetings from a backup?](restore-backup.md)
 - [How do I see and tick off all my open action items in one place?](open-todos.md)
 - [How do I ask a question about my past meetings?](ask-past-meetings.md)
 - [How do I group my meetings into projects?](projects.md)

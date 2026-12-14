@@ -393,6 +393,18 @@ Recording again in the same meeting adds a new part; earlier parts are kept, and
 2. Your browser saves `meeteor-all-my-data-<date>.json`: every saved meeting with transcript, cards, to-dos, recap, project and project note, plus your project notes. Deleted meetings and cards are left out, and it never holds API keys, your password or license details.
 3. The file is not encrypted. Nothing is sent to an AI provider.
 
+### Restore your meetings from a backup
+
+Use this on a new PC, after a reinstall, or in a fresh account. You need the `meeteor-all-my-data-<date>.json` file you saved earlier with **All my data**.
+
+1. Install and start Meeteor on the new PC. Web app: create an account and sign in. Desktop app: activate your license if asked. Copy the backup file onto this computer. You do not need an AI key or the consent step to restore.
+2. Select **History**. Beside **All my data** select **Restore from backup** and choose the file.
+3. Beside the button you see progress, then a result line such as **Added 3 meetings. 1 project added.** The meetings appear in the list with their dates, recaps, to-dos (owner and due date), cards (pinned state and document names), speaker names and projects.
+4. Restoring the same file again adds nothing: the line says **Nothing new to add: all 3 meetings in this file are already in History.** A meeting counts as already there when its start time and transcript match.
+5. A file that is not JSON, is another product's, is from a newer Meeteor, is cut off, or is over 50 MB is refused with a red message that says what to do, and nothing changes.
+6. Not restored: recordings, the uploaded documents themselves (cards keep the file name only), consent records, AI keys, your password, license details and the project memory switch (it comes back off).
+7. Nothing is sent to an AI provider or any other address, and no meeting text is logged. Restored meetings go to a provider only when you later use an AI feature on them.
+
 ### Ask your past meetings
 
 1. Select **History**. Under the search box, type a plain question in **Ask your past meetings**, for example `what did we decide about pricing?`.
@@ -541,6 +553,7 @@ This build is **not** fully local. Choosing **Whisper** keeps speech-to-text on 
 | **Test AI** | A short test message | OpenAI or Anthropic |
 | **Draft follow-up email** (meeting or project) | Meeting title and date, saved recap, decisions and open to-dos with owner and due date (project: name and open to-dos with owners). Never the transcript | OpenAI or Anthropic |
 | **Write the missing recap** (project **Decisions**), and **Summarize** after naming speakers | Each meeting's saved transcript and title, with speaker names if you saved any | OpenAI or Anthropic |
+| **Restore from backup** | Nothing: the file is read in your browser and saved into your account on this Meeteor | Nobody |
 | **Copy recap**, **All my data**, and **Copy** / **Open in mail program** in the email draft | Nothing: text is copied to your clipboard, or a file is saved to your computer | Nobody |
 | **Web Speech** mode | Microphone audio | The browser vendor's speech service |
 | **Send tasks** | Open action-item text | Microsoft |
