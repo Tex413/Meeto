@@ -1,7 +1,7 @@
 """Drives the live-screen restore, the History speaker editor and the project decisions panel in a real browser
 (headless Edge) against the product run from source with the mock AI provider.
 Run: python scripts/drive-speakers-decisions.py [width]   (starts and stops its own server on port 7615)
-Screenshots: .finisher/s-*-<width>.png ; report: docs/reports/speakers-decisions-<width>.md ; exits 1 on a failed step.
+Screenshots: docs/reports/speakers-decisions-images/s-*-<width>.png (committed) ; report: docs/reports/speakers-decisions-<width>.md ; exits 1 on a failed step.
 Stand-ins, stated plainly: the consent announcement and microphone are not available headless, so the page's consent test is
 `mayShareMeetingText = () => true`, and spoken text is fed through the page's own pushTurn()/addCards() (what the microphone and the
 AI would call). Everything else - server, database, routes, History screen, every button pressed - is the real product."""
@@ -9,7 +9,8 @@ import json, os, subprocess, sys, time, tempfile, urllib.request, datetime
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, '.finisher')
+OUT = os.path.join(ROOT, 'docs', 'reports', 'speakers-decisions-images')
+os.makedirs(OUT, exist_ok=True)
 WIDTH = int(sys.argv[1]) if len(sys.argv) > 1 else 1400
 PORT = 7615
 BASE = f'http://127.0.0.1:{PORT}'
@@ -204,7 +205,7 @@ finally:
 today = datetime.date.today().isoformat()
 lines = ['# Restore, speaker names and project decisions: browser test report (%d px wide)' % WIDTH, '',
          f'Run on {today} by `python scripts/drive-speakers-decisions.py {WIDTH}` against the product run from source (`node server.js`) with the mock AI provider',
-         '(`tests/fixtures/flow-provider-preload.js`), in headless Microsoft Edge driven by Playwright. Screenshots: `.finisher/s-*-%d.png`.' % WIDTH, '',
+         '(`tests/fixtures/flow-provider-preload.js`), in headless Microsoft Edge driven by Playwright. Screenshots (committed): `docs/reports/speakers-decisions-images/s-*-%d.png`.' % WIDTH, '',
          'Stand-ins: no microphone or consent announcement headless, so `mayShareMeetingText` is set to true and the spoken lines and cards are fed through the page\'s own',
          '`pushTurn()` and `addCards()`. The server, database, routes, prompts sent to the provider (read from the provider log) and every control clicked are the real ones.', '',
          '## Steps', ''] + [('- [x] ' if ok else '- [ ] **FAILED** ') + name for ok, name in steps] + ['',

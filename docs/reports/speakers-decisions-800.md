@@ -1,7 +1,7 @@
 # Restore, speaker names and project decisions: browser test report (800 px wide)
 
 Run on 2026-12-14 by `python scripts/drive-speakers-decisions.py 800` against the product run from source (`node server.js`) with the mock AI provider
-(`tests/fixtures/flow-provider-preload.js`), in headless Microsoft Edge driven by Playwright. Screenshots: `.finisher/s-*-800.png`.
+(`tests/fixtures/flow-provider-preload.js`), in headless Microsoft Edge driven by Playwright. Screenshots (committed): `docs/reports/speakers-decisions-images/s-*-800.png`.
 
 Stand-ins: no microphone or consent announcement headless, so `mayShareMeetingText` is set to true and the spoken lines and cards are fed through the page's own
 `pushTurn()` and `addCards()`. The server, database, routes, prompts sent to the provider (read from the provider log) and every control clicked are the real ones.
