@@ -408,7 +408,7 @@ The app also contacts outside services without meeting content: market data (EIA
 - **Consent:** the announcement wording is not approved by counsel, and the record is the host's statement, not proof. The room camera is turned off.
 - **AI backends:** only OpenAI and Anthropic. LM Studio, Claude Code and Codex cannot be selected.
 - **Local use:** meeting text can leave your network, as listed above.
-- **Sources:** cards and spoken answers do not reliably name their sources.
+- **Sources:** spoken answers are told to name an uploaded document they use, but may not; cards do not name sources.
 - **Spoken voice:** needs a one-time voice download from the internet before the first spoken answer.
 - **Asking:** voice only. No typed questions.
 - **Speakers:** no speaker identification. **Others only** does not keep your words out of cards.
