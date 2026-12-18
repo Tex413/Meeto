@@ -57,7 +57,19 @@ function send(port, method, url, { headers = {}, body } = {}) {
 }
 
 // Starts the real server.js against an isolated data directory and stops it when the test ends.
-async function startServer(t, { dataDir, env = {} }) {
+// Test files run in parallel, so another file can take the probed port before the server binds it:
+// retry on a fresh port when that is why the server exited.
+async function startServer(t, options) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await launchServer(t, options);
+    } catch (err) {
+      if (attempt >= 3 || !String(err.message).includes('EADDRINUSE')) throw err;
+    }
+  }
+}
+
+async function launchServer(t, { dataDir, env = {} }) {
   const port = await freePort();
   const childEnv = { ...process.env };
   for (const name of INHERITED_SETTINGS) delete childEnv[name];
