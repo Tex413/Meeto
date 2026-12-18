@@ -15,5 +15,5 @@ While the app is listening, say the wake word (default **Craig**) and your quest
 3. Say the wake word followed by your question, without a long pause.
 4. Wait for the spoken answer and its **board member** card.
 5. Pause at least 8 seconds before your next question; one run into the same stretch of speech can be ignored.
-6. Verify the answer. It does not reliably name its source.
+6. Verify the answer. When it uses an uploaded document for a fact, the AI is told to name that document in the answer, but this is an instruction, not a guarantee. An answer from general knowledge, the transcript or company research may name nothing, and the board member card does not list sources.
 7. To silence an answer, select **Mute voice** in the bottom-right corner. **Stop** stops only the microphone.
