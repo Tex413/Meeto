@@ -78,26 +78,19 @@ If no email arrives, ask your administrator. A server without mail settings does
 - When the trial time is used up, you cannot start a new meeting record, transcribe with Whisper, or upload documents.
 - **Warning: trial data is deleted.** About 7 days after your trial time runs out, if the account is still on the trial, the server deletes its meetings, cards, cached research, recordings and documents. This cannot be undone from the app. Copy anything you need, or activate a license, before then.
 
-### Activate a license in the web app
+### What works without a key
 
-1. Select the trial badge on the toolbar. A dialog headed **Your free trial has ended** opens. It has that heading even if you still have time left.
-2. Under **Already have a license key?**, paste your key.
-3. Select **Activate**. The trial badge disappears.
+- **Desktop app:** a packaged desktop app without a valid key shows **Activate Meetintel** and nothing else. Meetings, transcription, insight cards and documents need a key. Nothing is lost: your data stays on your computer and works again once you activate.
+- **Web demo:** the trial above works without a key. A license key is for the desktop app only; the web app does not take one.
 
 ### Activate the desktop app
 
-1. Start the desktop app. A packaged build without a valid license shows **Activate Meetintel**.
-2. Paste your key into **License key**.
-3. Select **Activate**, or press Ctrl+Enter. The key is checked on your computer, and the main screen loads.
+1. Buy the desktop app from the Bandera Pass Labs store. The store gives you a license key (it begins with `VB-`) and the download, `verbatimely-setup.exe`.
+2. Run `verbatimely-setup.exe` and start the app. A packaged build without a valid license shows **Activate Meetintel**.
+3. Paste your key into **License key**. You can also paste the text of a `.license` file.
+4. Select **Activate**, or press Ctrl+Enter. The key is checked on your computer, with no internet needed, and the main screen loads. It is checked again every time the app starts.
 
-### Buy a license
-
-1. In the trial dialog, select **See pricing**. You can also open `/landing` on your server and go to **Pricing**.
-2. Select **Get annual plan** or **Get lifetime license** and complete checkout. If checkout is not set up on that server, a message says so and nothing is charged.
-3. On the **Payment confirmed!** page, select **Copy key** and store the key somewhere safe. The app does not email the key.
-4. Activate it as described above.
-
-The success page says the key will not be shown again, and its instructions mention **Settings → License**. There is no License section in Settings: use the trial dialog or the desktop activation screen. The activation screen mentions a "purchase email", but the app does not send one. If the page shows **Key unavailable**, contact your administrator or support with your payment receipt.
+If the key is refused, the screen says why in plain words: a key for another product, a mistyped or altered key, an expired key, or a key whose updates ended before this build. Copy the whole key again and try once more.
 
 Do not include a license key in a support message.
 

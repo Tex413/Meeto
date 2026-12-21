@@ -33,7 +33,7 @@ This inventory maps the source to customer help. A route used only by a screen i
 | `server.js:942-965` | Vendor assets, `/auth/status`, `/version` | Internal; Admin: Install, Upgrade |
 | Outbound calls in `index.html`, `server.js`, `inference-worker.js` | Data flows | UM: What leaves your computer; `data-privacy` |
 | Install, configuration, data layout: `Dockerfile`, `docker-compose.yml`, `package.json`, `server.js:19-43, 310-344`, `log-redaction.js` | Install, configure, upgrade, back up | Admin guide |
-| `Meeto.vbs`, `scripts/*.js`, `tools/sign-license.js` | Developer and owner utilities | `Meeto.vbs` (a developer launcher for Electron) and `scripts/` are not customer features; the signing tool is in Admin: Licensing and checkout |
+| `Meeto.vbs`, `scripts/*.js` | Developer and owner utilities | `Meeto.vbs` (a developer launcher for Electron) and `scripts/` are not customer features |
 
 ## Absent from this build
 
