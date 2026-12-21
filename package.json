@@ -86,7 +86,7 @@
       ]
     },
     "nsis": {
-      "artifactName": "verbatimely-setup.exe",
+      "artifactName": "meetintel-setup.exe",
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true
