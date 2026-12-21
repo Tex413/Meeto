@@ -1401,42 +1401,9 @@
 
   <!-- PRICING -->
   <section class="pricing-section" id="pricing">
-    <h2>Simple, honest pricing.</h2>
-    <p>One app. Your machine. Your data. Pick the plan that fits.</p>
-    <div class="pricing-grid">
-
-      <div class="pricing-card">
-        <div class="pricing-plan">Annual</div>
-        <div class="pricing-price"><span>$</span>29<span style="font-size:1.4rem;vertical-align:baseline;">.95</span></div>
-        <div class="pricing-cadence">per year — renews automatically</div>
-        <ul class="pricing-features">
-          <li>Full Meetintel app for Windows</li>
-          <li>All current features included</li>
-          <li>All updates during subscription</li>
-          <li>Bring your own Claude API key</li>
-          <li>Local processing — no cloud</li>
-        </ul>
-        <button class="pricing-cta secondary" onclick="checkout('annual')">Get annual plan</button>
-      </div>
-
-      <div class="pricing-card featured">
-        <div class="pricing-badge">Best value</div>
-        <div class="pricing-plan">Lifetime</div>
-        <div class="pricing-price"><span>$</span>119</div>
-        <div class="pricing-cadence">one-time payment — yours forever</div>
-        <ul class="pricing-features">
-          <li>Full Meetintel app for Windows</li>
-          <li>All current &amp; future features</li>
-          <li>Lifetime updates included</li>
-          <li>Bring your own Claude API key</li>
-          <li>Local processing — no cloud</li>
-          <li>Priority support</li>
-        </ul>
-        <button class="pricing-cta primary" onclick="checkout('lifetime')">Get lifetime license</button>
-      </div>
-
-    </div>
-    <p class="pricing-guarantee">🔒 Secure checkout &nbsp;·&nbsp; License key delivered instantly &nbsp;·&nbsp; 14-day money-back guarantee</p>
+    <h2>Buy once, run it on your machine.</h2>
+    <p>The price is not announced yet. Your purchase from the Bandera Pass Labs store will include a license key and the Windows installer.</p>
+    <p class="pricing-guarantee">🔒 License key checked offline on your machine &nbsp;·&nbsp; Your data stays local</p>
   </section>
 
   <!-- DOWNLOAD CTA -->
@@ -1444,9 +1411,9 @@
     <h2>Stop losing the thread.</h2>
     <p>Walk out of every meeting knowing exactly what was said, what was decided, and what happens next.</p>
     <a href="#pricing" class="btn-primary" style="font-size:1.05rem; padding:18px 40px; position:relative;">
-      See pricing &amp; download
+      How to buy
     </a>
-    <p class="cta-note">Bring your own Claude API key (anthropic.com). No recurring fees on the lifetime plan.</p>
+    <p class="cta-note">Bring your own Claude API key (anthropic.com). </p>
   </section>
 
   <!-- FOOTER -->
@@ -1472,15 +1439,6 @@
   </footer>
 
   <script>
-    async function checkout(plan) {
-      const r = await fetch('/checkout/create', {
-        method: 'POST', headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({ plan })
-      }).then(r => r.json()).catch(() => ({}));
-      if (r.url) window.location.href = r.url;
-      else alert(r.error || 'Checkout unavailable — please try again.');
-    }
-
     // Mic visualizer bars
     const vizBar = document.getElementById('vizBar');
     if (vizBar) {

@@ -12,7 +12,8 @@
     "desktop": "electron main.js",
     "dist": "electron-builder --win",
     "dist:dir": "electron-builder --win --dir",
-    "build": "node --check server.js && node --check license.js &&node --check main.js && node --check preload.js && node --check inference-worker.js && node --check mcp-server.js && node --check log-redaction.js && node --check meeting-delete.js && node --check trial-cleanup.js && node --check orphan-sweep.js && node --check local-control.js && node --check speech-mute.js && node --check consent-gate.js && node --check consent-client.js && node --check consent-prompt.js && node --check stock-ticker.js && node --check scripts/kb-sync.js && node --check scripts/kb-check-local.js",
+    "installer": "electron-builder --win nsis",
+    "build": "node --check server.js && node --check license.js && node --check main.js && node --check preload.js && node --check inference-worker.js && node --check mcp-server.js && node --check log-redaction.js && node --check meeting-delete.js && node --check trial-cleanup.js && node --check orphan-sweep.js && node --check local-control.js && node --check speech-mute.js && node --check consent-gate.js && node --check consent-client.js && node --check consent-prompt.js && node --check stock-ticker.js && node --check scripts/kb-sync.js && node --check scripts/kb-check-local.js",
     "test": "node --test tests/*.node-test.js",
     "kb:sync": "node scripts/kb-sync.js",
     "kb:check": "node scripts/kb-check-local.js",
@@ -71,6 +72,7 @@
       "!node_modules/onnxruntime-node/bin/napi-v3/win32/arm64/**"
     ],
     "asarUnpack": [
+      "vendor/softboss-license/**",
       "**/*.node",
       "node_modules/onnxruntime-node/**",
       "node_modules/sharp/**",
@@ -84,6 +86,7 @@
       ]
     },
     "nsis": {
+      "artifactName": "verbatimely-setup.exe",
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true

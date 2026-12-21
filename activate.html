@@ -29,15 +29,16 @@
   <div class="card">
     <div class="logo">☄️</div>
     <h1>Activate Meetintel</h1>
-    <p class="sub">Paste the license key from your purchase email to unlock the desktop app. Everything runs locally on this machine — no account needed.</p>
+    <p class="sub">Paste the license key from your purchase, or choose its .license file, to unlock the desktop app. It is checked on this machine, so it works offline. Everything runs locally on this machine — no account needed.</p>
 
     <label for="key">License key</label>
-    <textarea id="key" placeholder="MEETINTEL2-..." autofocus spellcheck="false"></textarea>
+    <textarea id="key" placeholder="Paste your license key, or choose your .license file below" autofocus spellcheck="false"></textarea>
+    <input type="file" id="file" accept=".license,.txt" aria-label="Choose a .license file">
     <button id="btn" onclick="activate()">Activate</button>
     <div id="msg" class="msg"></div>
 
     <div class="foot">
-      No license yet? <a href="https://meetintel.io/#pricing" target="_blank" rel="noopener">Buy Meetintel</a>
+      No license yet? <a href="https://banderapasslabs.com" target="_blank" rel="noopener">Buy from Bandera Pass Labs</a>
       &nbsp;·&nbsp; Want to try first? <a href="https://meetintel.io" target="_blank" rel="noopener">Use the free web demo</a>.
     </div>
   </div>
@@ -60,6 +61,11 @@
       else { show('err', d.error || 'Activation failed.'); $('btn').disabled = false; }
     } catch(e) { show('err', 'Could not reach the app. Try again.'); $('btn').disabled = false; }
   }
+  // A .license file is read as text; the app strips its # notes when it checks the key.
+  $('file').addEventListener('change', async e => {
+    const f = e.target.files[0];
+    if (f && f.size < 20000) $('key').value = await f.text();
+  });
   $('key').addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') activate(); });
 </script>
 </body>
