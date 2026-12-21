@@ -18,7 +18,8 @@ function freePort() {
   return new Promise((resolve, reject) => {
     const probe = net.createServer();
     probe.on('error', reject);
-    probe.listen(0, '127.0.0.1', () => {
+    // Probe the address server.js listens on: a port free on loopback alone can still be taken.
+    probe.listen(0, '0.0.0.0', () => {
       const { port } = probe.address();
       probe.close(() => resolve(port));
     });
@@ -57,11 +58,23 @@ function send(port, method, url, { headers = {}, body } = {}) {
 }
 
 // Starts the real server.js against an isolated data directory and stops it when the test ends.
-async function startServer(t, { dataDir, env = {} }) {
-  const port = await freePort();
+async function startServer(t, options) {
+  // Another test can take the port between the probe and the listen; only that failure is retried.
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await launch(t, options);
+    } catch (err) {
+      if (attempt === 3 || !err.message.includes('EADDRINUSE')) throw err;
+      options = { ...options, env: { ...options.env, PORT: undefined } };
+    }
+  }
+}
+
+async function launch(t, { dataDir, env = {} }) {
+  const port = Number(env.PORT) || await freePort();
   const childEnv = { ...process.env };
   for (const name of INHERITED_SETTINGS) delete childEnv[name];
-  Object.assign(childEnv, { DATA_DIR: dataDir, PORT: String(port) }, env);
+  Object.assign(childEnv, env, { DATA_DIR: env.DATA_DIR || dataDir, PORT: String(port) });
   const child = spawn(process.execPath, ['--require', PRELOAD, path.join(ROOT, 'server.js')], { env: childEnv });
   let output = '';
   const exited = new Promise(resolve => child.on('exit', resolve));
