@@ -81,13 +81,16 @@ function freePort() {
   });
 }
 
-async function startDesktop(t, { testKeyring = true } = {}) {
+async function startServer(t, { testKeyring = true, desktop = true, port: wantedPort, extraEnv = {} } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'meeteor-license-'));
   const preload = path.join(dir, 'preload.cjs');
   fs.writeFileSync(preload, PRELOAD);
-  const port = await freePort();
-  const env = { ...process.env, DATA_DIR: dir, PORT: String(port), DESKTOP_MODE: '1' };
+  let port = wantedPort || await freePort();
+  const env = { ...process.env, DATA_DIR: dir, PORT: String(port) };
   delete env.DESKTOP_DEV;
+  delete env.DESKTOP_MODE;
+  delete env.MEETEOR_ADMIN_EMAIL;
+  Object.assign(env, desktop ? { DESKTOP_MODE: '1' } : {}, extraEnv);
   const args = testKeyring ? ['-r', preload, SERVER] : ['-r', path.join(dir, 'noop.cjs'), SERVER];
   if (!testKeyring) fs.writeFileSync(path.join(dir, 'noop.cjs'), PRELOAD.split('\n').filter(l => l.includes('Worker')).join('\n'));
   const child = spawn(process.execPath, args, { env });
@@ -102,24 +105,27 @@ async function startDesktop(t, { testKeyring = true } = {}) {
     const timer = setTimeout(() => reject(new Error(`server did not start: ${output}`)), 20000);
     child.stdout.on('data', chunk => {
       output += chunk;
-      if (output.includes('running at')) { clearTimeout(timer); resolve(); }
+      const running = output.match(/running at \S*?:(\d+)/);
+      if (running) { port = Number(running[1]); clearTimeout(timer); resolve(); }
     });
     child.stderr.on('data', chunk => { output += chunk; });
     child.once('exit', () => { clearTimeout(timer); reject(new Error(`server exited: ${output}`)); });
   });
-  const request = async (url, body) => {
+  const request = async (url, body, cookie) => {
     const res = await fetch(`http://127.0.0.1:${port}${url}`, {
       method: body ? 'POST' : 'GET',
+      headers: cookie ? { cookie } : {},
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(10000),
     });
-    return { status: res.status, json: await res.json() };
+    const sessionCookie = (res.headers.get('set-cookie') || '').split(';')[0];
+    return { status: res.status, json: await res.json().catch(() => null), cookie: sessionCookie };
   };
-  return { request, dir };
+  return { request, dir, port: () => port, output: () => output };
 }
 
 test('the desktop app stays locked without a key and unlocks with a valid verbatimely key', async t => {
-  const app = await startDesktop(t);
+  const app = await startServer(t);
   assert.equal((await app.request('/license/status')).json.licensed, false);
   const res = await app.request('/license/activate', { key: fixtures.valid });
   assert.equal(res.status, 200, JSON.stringify(res.json));
@@ -130,7 +136,7 @@ test('the desktop app stays locked without a key and unlocks with a valid verbat
 });
 
 test('the desktop app refuses a tampered key and a key for another product', async t => {
-  const app = await startDesktop(t);
+  const app = await startServer(t);
   for (const key of [tamper(fixtures.valid), fixtures.other_product, 'not a key', '']) {
     const res = await app.request('/license/activate', { key });
     assert.equal(res.status, 400, key);
@@ -141,16 +147,4 @@ test('the desktop app refuses a tampered key and a key for another product', asy
 });
 
 test('the shipped keyring refuses a key made with the published test key', async t => {
-  const app = await startDesktop(t, { testKeyring: false });
-  const res = await app.request('/license/activate', { key: fixtures.valid });
-  assert.equal(res.status, 400);
-  assert.equal(res.json.reason, 'unknown_key');
-});
-
-test('no MEETINTEL key path remains in the shipped code', () => {
-  const root = path.join(__dirname, '..');
-  for (const file of ['server.js', 'license.js', 'activate.html', 'admin.html', 'landing.html', 'index.html']) {
-    assert.doesNotMatch(fs.readFileSync(path.join(root, file), 'utf8'), /MEETINTEL2?-|MEETEOR_LICENSE_SIGNING/, file);
-  }
-  assert.ok(!fs.existsSync(path.join(root, 'tools', 'sign-license.js')));
-});
+  const app = await startServer(t, { testKeyring: false

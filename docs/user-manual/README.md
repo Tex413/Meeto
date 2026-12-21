@@ -85,8 +85,8 @@ If no email arrives, ask your administrator. A server without mail settings does
 
 ### Activate the desktop app
 
-1. Buy the desktop app from the Bandera Pass Labs store. The store gives you a license key (it begins with `VB-`) and the download, `verbatimely-setup.exe`.
-2. Run `verbatimely-setup.exe` and start the app. A packaged build without a valid license shows **Activate Meetintel**.
+1. Buy the desktop app from the Bandera Pass Labs store. The store gives you a license key (it begins with `VB-`) and the download, `meetintel-setup.exe`.
+2. Run `meetintel-setup.exe` and start the app. A packaged build without a valid license shows **Activate Meetintel**.
 3. Paste your key into **License key**. You can also paste the text of a `.license` file.
 4. Select **Activate**, or press Ctrl+Enter. The key is checked on your computer, with no internet needed, and the main screen loads. It is checked again every time the app starts.
 

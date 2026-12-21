@@ -44,7 +44,7 @@ The optional `tunnel` profile starts `cloudflared` (`docker compose --profile tu
 ### Desktop app
 
 - `npm run desktop` starts the Electron app from source. An unpackaged build skips the license check and opens developer tools; use it only for testing.
-- `npm run installer` builds the Windows installer, `dist/verbatimely-setup.exe`. Run `npm ci --ignore-scripts` first.
+- `npm run installer` builds the Windows installer, `dist/meetintel-setup.exe`. Run `npm ci --ignore-scripts` first.
 - A packaged app shows the activation screen until a valid license key is saved.
 - The local server uses port 7433 unless `PORT` is set. If another program already uses `127.0.0.1` on that port, the app shows an error and quits; it does not close that program. Opening the app a second time focuses the running window.
 - Data is in a `data` folder under Electron's `userData` directory for the app. The `Database ready:` line in `meetintel.log` shows the path.
@@ -112,7 +112,7 @@ The server exposes `POST /api/local/start-recording`, `POST /api/local/stop-reco
 
 ### Licensing
 
-- The desktop app uses softBoss license format 1 keys (`VB-...`), issued by the Bandera Pass Labs store at purchase. This app only verifies them: it holds the public key `k2026` (in `license.js`) and the product id `verbatimely`, and checks the key offline at activation and at every start-up. No private key belongs on this server or in this repository.
+- The desktop app uses softBoss license format 1 keys (`VB-...`), issued by the Bandera Pass Labs store at purchase. This app only verifies them: it holds the public key `k2026` (in `license.js`) and this product's license id (`PRODUCT` in `license.js`), and checks the key offline at activation and at every start-up. No private key belongs on this server or in this repository.
 - The verifier is `vendor/softboss-license/softboss-license.mjs` (from softBoss-next `sdk/licensing`). Keys for another product, altered keys, expired keys and keys whose updates ended before this build (`BUILD_DATE` in `server.js`) are refused with a plain message.
 - The key is stored in `DATA_DIR/license.key`. **Admin console → Verify Key** checks a pasted key and shows the result.
 - This app no longer issues keys, creates checkout sessions or lists license plans; selling and delivery are done by the store. Test keys are in `tests/fixtures` (made with the published test key; the shipped keyring refuses them).
@@ -132,7 +132,7 @@ The server writes `DATA_DIR/meetintel.log` and standard output. It does not writ
 
 1. Sign in with the administrator account and open `/admin`.
 2. **Overview:** check **Server running**, the counts for meetings and cards and documents, database size, uptime, and whether **Stripe** is ready.
-3. **License Keys:** paste a key under **Verify Key** and select **Verify** to see whether it is valid for Verbatimely and why not if it is not. The console no longer generates keys.
+3. **License Keys:** paste a key under **Verify Key** and select **Verify** to see whether it is valid for this product and why not if it is not. The console no longer generates keys.
 4. **Users:** review email, tier, trial time used and join date.
    - **Reset pwd** asks you to type a new password of at least 6 characters and **sets it immediately**. It does not send an email. Give the password to the user privately and ask them to change it with **Forgot password?**
    - **Pending Password Resets** appears when users have unexpired reset links. Use **Copy** to deliver a link through an approved private channel, only after confirming who is asking.
