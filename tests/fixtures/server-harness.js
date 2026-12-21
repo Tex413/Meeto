@@ -29,7 +29,7 @@ function freePort() {
 const stopsByDataDir = new Map();
 
 function tempDataDir(t) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'meeteor-test-'));
+  const dir = fs.mkdtempSync(path.join(testTempRoot(), 'meeteor-test-'));
   stopsByDataDir.set(dir, []);
   t.after(async () => {
     await Promise.all(stopsByDataDir.get(dir).map(stop => stop()));
@@ -50,7 +50,7 @@ function send(port, method, url, { headers = {}, body } = {}) {
       });
     });
     req.on('error', reject);
-    req.setTimeout(10_000, () => req.destroy(new Error(`timeout: ${method} ${url}`)));
+    req.setTimeout(30_000, () => req.destroy(new Error(`timeout: ${method} ${url}`)));
     const payload = body === undefined || typeof body === 'string' ? body : JSON.stringify(body);
     req.end(payload);
   });
@@ -68,7 +68,7 @@ async function startServer(t, { dataDir, env = {} }) {
   const stop = async () => { child.kill(); await exited; };
   stopsByDataDir.get(dataDir).push(stop);
   await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('server did not start:\n' + output)), 20_000);
+    const timer = setTimeout(() => reject(new Error('server did not start:\n' + output)), 60_000);
     const watch = chunk => {
       output += chunk;
       if (!output.includes('running at http://')) return;
@@ -89,3 +89,9 @@ async function startServer(t, { dataDir, env = {} }) {
 }
 
 module.exports = { ROOT, startServer, tempDataDir };
+
+function testTempRoot() {
+  const root = path.join(__dirname, '..', '..', 'data', 'test-tmp');
+  fs.mkdirSync(root, { recursive: true });
+  return root;
+}

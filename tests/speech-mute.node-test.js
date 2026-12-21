@@ -151,13 +151,18 @@ test('the page control stops the page\'s own speakAnswer and keeps it silent', a
   assert.equal(page.match(/id="voiceMuteBtn"/g).length, 1);
   assert.ok(page.indexOf('<script src="/speech-mute.js">') < page.indexOf('createSpokenAudio({'));
   const wiring = page.slice(page.indexOf('const spokenAudio ='), page.indexOf('// LLM refine pass'));
+  const synthesis = page.slice(page.indexOf('async function synthesizeSpeech('), page.indexOf('// Pre-warm:', page.indexOf('async function synthesizeSpeech(')));
+  let sessionOptions;
 
   const elements = new Map();
   const element = () => ({ attributes: {}, classes: new Set(), setAttribute(k, v) { this.attributes[k] = v; },
     get classList() { return { toggle: (n, on) => (on ? this.classes.add(n) : this.classes.delete(n)) }; } });
   const clips = [];
   const context = vm.createContext({
-    getPiper: async () => ({ predict: async () => 'wav' }),
+    getPiper: async () => ({ WASM_BASE: 'https://assets.invalid/piper', TtsSession: {
+      create: async options => { sessionOptions = options; return { predict: async () => 'wav' }; }
+    } }),
+    location: { origin: 'http://localhost:7432' },
     PIPER_VOICE: 'voice',
     Audio: function Audio() { const clip = fakeClip(); clips.push(clip); return clip; },
     URL: { createObjectURL: () => 'blob:wav', revokeObjectURL: () => {} },
@@ -173,10 +178,11 @@ test('the page control stops the page\'s own speakAnswer and keeps it silent', a
     },
   });
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'speech-mute.js'), 'utf8'), context);
-  vm.runInContext(`var _speaking = false;\n${wiring}`, context);
+  vm.runInContext(`var _speaking = false; var _piperSession = null;\n${synthesis}\n${wiring}`, context);
 
   await context.speakAnswer('hello');
   assert.equal(context._speaking, true);
+  assert.equal(sessionOptions.wasmPaths.onnxWasm, 'http://localhost:7432/vendor/onnx/');
 
   context.toggleVoiceMute();
   assert.equal(clips[0].paused, 1);
