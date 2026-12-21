@@ -7,7 +7,7 @@ applies_to: Consent before capture dialog, capture bar
 ---
 
 ## Short answer
-Nothing captures until consent is recorded for the current meeting. The app announces that it is an AI and what it will capture, and the host confirms that everyone present agreed. The wording is a draft that **no lawyer has approved**, and the record is the host's statement, not proof that anyone consented.
+Normal meeting capture waits until consent is recorded for the current meeting. An A/V announcement clip can capture the notice and answers before confirmation, as described below. The app announces that it is an AI and what it will capture, and the host confirms that everyone present agreed. The wording is a draft that **no lawyer has approved**, and the record is the host's statement, not proof that anyone consented.
 
 ## Steps
 1. Select **Start listening** or **Record A/V**. A meeting is created if none is active, and **Consent before capture** opens.

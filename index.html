@@ -4,7 +4,7 @@
 <script type="importmap">{"imports":{"onnxruntime-web/wasm":"/vendor/piper-ort-shim.js"}}</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Meetintel</title>
+<title>Meeteor</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
 <style>
 :root {
@@ -52,7 +52,7 @@ html, body {
 }
 
 /* ── App grid ── */
-.app { display: grid; grid-template-columns: 1fr; grid-template-rows: auto auto auto auto 1fr; height: 100vh; }
+.app { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto 1fr; height: 100vh; }
 .main-area { display: flex; overflow: hidden; height: 100%; }
 
 /* ── Topbar ── */
@@ -69,6 +69,8 @@ html, body {
   flex-shrink: 0;
 }
 
+/* On a narrower window the toolbar wraps onto a second row instead of pushing History, Settings and the rest off screen. */
+@media (max-width: 1700px) { .topbar { flex-wrap: wrap; height: auto; min-height: 48px; padding-top: 6px; padding-bottom: 6px; row-gap: 6px; } }
 .tb-brand { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .brand-icon {
   width: 26px; height: 26px;
@@ -125,6 +127,9 @@ html, body {
 .btn.danger { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger-text); }
 .btn.danger:hover { background: rgba(239,68,68,0.16); }
 .btn.small { font-size: 11px; padding: 4px 9px; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.btn.primary:hover { filter: brightness(1.1); background: var(--accent); }
+.btn:disabled { opacity: 0.55; cursor: default; }
 
 #listenBtn {
   font-size: 12px; padding: 6px 13px;
@@ -609,12 +614,83 @@ html, body {
   box-shadow: -8px 0 48px rgba(0,0,0,0.5);
 }
 .history-panel.open { display: flex; }
+@media (max-width: 520px) { .history-panel { width: 100vw; } }
+.hist-tools { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; align-items: stretch; }
+.hist-tools > .btn { align-self: flex-start; }
+.hist-askrow { display: flex; gap: 8px; align-items: center; }
+.hist-tools .hist-ask { flex: 1 1 auto; min-width: 0; }
+.hist-tools .hist-ask input { font-size: 13px; }
+.hist-answer { padding: 10px 14px; border-bottom: 1px solid var(--border); font-size: 12px; line-height: 1.6; background: var(--accent-bg); max-height: 40vh; overflow-y: auto; flex-shrink: 0; }
+.hist-answer h4 { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent); margin: 8px 0 3px; }
+.hist-answer h4:first-child { margin-top: 0; }
+.hist-answer p { margin: 0; color: var(--text); }
+.hist-answer.busy { color: var(--text3); }
+.hist-answer.notice { background: var(--warn-bg); color: var(--warn-text); }
+.hist-answer.error { background: var(--danger-bg); color: var(--danger-text); }
+.hist-answer ul { margin: 0; padding: 0; list-style: none; }
+.hist-answer .src-link, .todo-from .src-link { background: none; border: none; color: var(--blue); cursor: pointer; font: inherit; padding: 2px 0; text-align: left; text-decoration: underline; }
+.hist-answer .src-date { color: var(--text3); margin-left: 6px; }
+.hist-answer .answer-note { font-size: 10px; color: var(--text3); margin-top: 8px; }
+.todo-view-hdr { display: flex; align-items: center; gap: 10px; padding: 4px 4px 8px; font-size: 12px; color: var(--text2); flex-wrap: wrap; }
+.todo-view-hdr h3 { font-size: 13px; color: var(--text); flex: 1 1 auto; }
+.todo-view-hdr label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+.todo-row { display: flex; gap: 10px; align-items: flex-start; padding: 9px 10px; border: 1px solid var(--border); background: var(--surface2); border-radius: var(--radius); margin-bottom: 6px; }
+.todo-row input[type=checkbox] { margin-top: 3px; width: 15px; height: 15px; accent-color: var(--green); cursor: pointer; flex-shrink: 0; }
+.todo-row.done .todo-text { text-decoration: line-through; color: var(--text3); }
+.todo-text { font-size: 13px; color: var(--text); overflow-wrap: anywhere; }
+.todo-from { font-size: 11px; color: var(--text3); margin-top: 3px; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
 .hist-hdr {
   display: flex; align-items: center; padding: 13px 16px;
   border-bottom: 1px solid var(--border); gap: 10px;
   background: rgba(10,13,20,0.5);
 }
 .hist-hdr h2 { font-size: 14px; font-weight: 700; flex: 1; letter-spacing: -0.02em; }
+.hist-searchbar { padding: 8px 10px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+.hist-searchbar .card-search { min-height: 34px; }
+.hist-searchbar .card-search input { font-size: 13px; }
+/* projects, rename and interrupted meetings */
+.hist-projrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; }
+.hist-projrow label, .hist-field-label { font-size: 11px; font-weight: 600; color: var(--text2); white-space: nowrap; }
+.hist-projrow .mic-select, .hist-meta-row .mic-select { max-width: 200px; min-width: 120px; flex: 1 1 140px; margin: 0; }
+.hist-scope { font-size: 11px; color: var(--text3); margin-top: 8px; line-height: 1.4; }
+.hist-scope b { color: var(--text2); font-weight: 600; }
+.hist-hint { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; padding: 8px 10px; font-size: 11px; line-height: 1.5; color: var(--text2); background: var(--accent-bg); border: 1px solid var(--accent-border); border-radius: var(--radius); }
+.hist-hint i { color: var(--accent); font-size: 15px; margin-top: 1px; }
+.hist-inline-form { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin-top: 8px; }
+.hist-inline-form input[type=text] { flex: 1 1 160px; min-width: 0; font-size: 12px; padding: 5px 9px; border-radius: var(--radius); border: 1px solid var(--border2); background: var(--surface2); color: var(--text); font-family: inherit; }
+.hist-inline-form input[type=text]:focus { outline: none; border-color: var(--accent-border); box-shadow: 0 0 0 3px var(--accent-bg); }
+.hist-form-error { flex-basis: 100%; font-size: 11px; color: var(--danger-text); line-height: 1.4; }
+.hist-meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 14px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+.hist-interrupted { margin: 0; padding: 10px 14px; font-size: 12px; line-height: 1.5; color: var(--warn-text); background: var(--warn-bg); border-bottom: 1px solid var(--warn-border); flex-shrink: 0; }
+.hist-interrupted .btn { margin-top: 6px; }
+.badge-interrupted { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; padding: 1px 7px; border-radius: 99px; color: var(--warn-text); background: var(--warn-bg); border: 1px solid var(--warn-border); }
+.badge-project { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 600; padding: 1px 7px; border-radius: 99px; color: var(--blue); background: var(--blue-bg); border: 1px solid var(--accent-border); max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hist-item-title .badge-interrupted, .hist-item-title .badge-project { margin-left: 6px; vertical-align: 1px; }
+.interrupted-banner { position: fixed; top: 110px; left: 50%; transform: translateX(-50%); z-index: 1600; width: min(560px, calc(100vw - 24px)); display: none; gap: 10px; align-items: flex-start; padding: 12px 14px; font-size: 13px; line-height: 1.5; color: var(--text); background: var(--surface2); border: 1px solid var(--warn-border); border-radius: var(--radius-lg); box-shadow: 0 8px 30px rgba(0,0,0,0.45); }
+.interrupted-banner.show { display: flex; }
+.interrupted-banner > i { color: var(--warn-text); font-size: 20px; margin-top: 1px; }
+.interrupted-banner .ib-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.todo-view-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 6px 14px; font-size: 11px; color: var(--text2); }
+.hist-snippet { font-size: 11px; color: var(--text2); line-height: 1.5; margin-top: 5px; }
+.hist-snippet mark { background: rgba(250,204,21,0.25); color: var(--text); border-radius: 3px; padding: 0 2px; }
+.hist-snippet-field { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); margin-right: 5px; }
+.hist-empty { padding: 28px 16px; text-align: center; color: var(--text3); font-size: 12px; line-height: 1.6; }
+.hist-empty i { display: block; font-size: 30px; margin-bottom: 8px; color: var(--text3); opacity: 0.7; }
+.hist-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+.hist-recap { padding: 10px 14px; border-bottom: 1px solid var(--border); max-height: 38vh; overflow-y: auto; font-size: 12px; line-height: 1.6; background: var(--accent-bg); flex-shrink: 0; }
+.hist-recap h4 { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent); margin: 8px 0 3px; }
+.hist-recap h4:first-child { margin-top: 0; }
+.hist-recap ul { margin: 0; padding-left: 18px; color: var(--text2); }
+.hist-recap p { margin: 0; color: var(--text2); }
+.hist-recap .recap-none { color: var(--text3); font-style: italic; }
+.hist-recap .recap-note { font-size: 10px; color: var(--text3); margin-top: 8px; }
+.hist-recap.error { color: var(--danger-text); background: var(--danger-bg); }
+.hist-recap.busy { color: var(--text3); }
+.ask-row { display: flex; align-items: center; gap: 8px; padding: 8px 178px 8px 12px; border-top: 1px solid var(--border); flex-shrink: 0; background: rgba(10,13,20,0.35); }
+.ask-row .card-search { min-height: 34px; }
+.ask-row .card-search input { font-size: 13px; }
+.ask-notice { font-size: 11px; color: var(--warn-text); padding: 0 12px 6px; display: none; }
+.ask-notice.show { display: block; }
 .hist-list { flex: 1; overflow-y: auto; padding: 8px; scrollbar-width: thin; }
 .hist-item {
   padding: 10px 12px; border-radius: var(--radius);
@@ -765,11 +841,29 @@ html, body {
 }
 .license-input-row button:hover { background: var(--surface3); }
 
+/* ── Owner and due date on a to-do ── */
+.todo-main { flex: 1; min-width: 0; }
+.todo-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin-top: 4px; font-size: 11px; color: var(--text2); }
+.todo-item .todo-meta label, .todo-row .todo-meta label { display: inline-flex; align-items: center; gap: 4px; flex: 0 1 auto; font-size: 11px; color: var(--text2); cursor: default; text-decoration: none; }
+.todo-meta input[type=text], .todo-meta input[type=date] { font: inherit; font-size: 11px; padding: 3px 6px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); border-radius: 6px; min-width: 0; color-scheme: dark; }
+.todo-meta input[type=text] { width: 104px; max-width: 100%; }
+.todo-meta input[type=date] { width: 128px; max-width: 100%; }
+.todo-meta input:focus { outline: none; border-color: var(--accent-border); }
+.badge-overdue, .badge-soon { display: inline-flex; align-items: center; gap: 3px; font-size: 10px; font-weight: 700; padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
+.badge-overdue { background: var(--danger-bg); color: var(--danger-text); border: 1px solid var(--danger-border); }
+.badge-soon { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-border); }
+.todo-err { color: var(--danger-text); font-size: 11px; flex-basis: 100%; }
+.todo-filters { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 6px 14px 2px; font-size: 12px; color: var(--text2); }
+.todo-filters label { display: inline-flex; align-items: center; gap: 5px; }
+.todo-filters select { font: inherit; font-size: 12px; padding: 3px 6px; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; max-width: 100%; }
+.todo-row .todo-main { min-width: 0; }
+.lt-meta { display: block; color: var(--text2); font-size: 10px; }
+
 /* ── Todo panel ── */
-.todo-panel { display: flex; flex-direction: column; border-top: 1px solid var(--border); background: var(--surface); max-height: 220px; }
-.todo-hdr { display: flex; align-items: center; padding: 7px 12px; gap: 7px; border-bottom: 1px solid var(--border); cursor: pointer; user-select: none; flex-shrink: 0; }
-.todo-hdr h3 { font-size: 10px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 0.09em; flex: 1; }
-.todo-hdr .todo-count { font-size: 11px; color: var(--text3); }
+.todo-panel { display: flex; flex-direction: column; border-top: 1px solid var(--border); background: var(--surface); max-height: 260px; }
+.todo-hdr { display: flex; flex-wrap: wrap; align-items: center; padding: 7px 12px; gap: 7px; border-bottom: 1px solid var(--border); cursor: pointer; user-select: none; flex-shrink: 0; }
+.todo-hdr h3 { white-space: nowrap; font-size: 10px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 0.09em; flex: 1; }
+.todo-hdr .todo-count { white-space: nowrap; font-size: 11px; color: var(--text3); }
 .todo-body { flex: 1; overflow-y: auto; padding: 4px 8px; scrollbar-width: thin; }
 .todo-input-row { display: flex; gap: 6px; padding: 6px 8px; border-top: 1px solid var(--border); flex-shrink: 0; }
 .todo-input-row input {
@@ -848,20 +942,73 @@ html, body {
 .msft-btn.secondary { background: var(--surface2); color: var(--text2); border-color: var(--border2); font-weight: 400; }
 .msft-btn.secondary:hover { background: var(--surface3); }
 .msft-select { font-size: 12px; padding: 4px 7px; border-radius: var(--radius); border: 1px solid var(--border2); background: var(--surface); color: var(--text); width: 100%; margin: 5px 0; font-family: inherit; outline: none; }
+
+/* Recurring meetings: project picker, Last time, carry-forward and project memory. */
+.live-project { width: 150px; min-width: 110px; flex: 0 1 150px; cursor: pointer; }
+.project-strip { background: var(--surface); border-bottom: 1px solid var(--border); padding: 8px 14px; flex-shrink: 0; }
+.ps-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--text2); }
+.ps-head strong { color: var(--text); font-size: 13px; }
+.ps-head .ps-sub { color: var(--text3); flex: 1; min-width: 120px; }
+.ps-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); grid-auto-flow: dense; gap: 10px 14px; margin-top: 8px; max-height: 44vh; overflow-y: auto; }
+.ps-memory { grid-column: span 2; }
+.ps-tabs { display: none; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.ps-tabs .btn.active { background: var(--accent-bg); border-color: var(--accent-border); color: var(--text); }
+.ps-col.confirming .hint { display: none; }
+@media (max-width: 1100px) { .todo-panel { max-height: 220px; } .transcript { min-height: 64px; } }
+/* On a narrower window the four panels become tabs, so nothing is squeezed, clipped or scrolled out of sight. */
+@media (max-width: 1100px) {
+  .ps-tabs { display: flex; }
+  .ps-body { display: block; max-height: 235px; }
+  .ps-body .ps-col { display: none; }
+  .ps-body .ps-col.active { display: block; }
+}
+.ps-body.collapsed { display: none; }
+.ps-col { background: var(--surface2); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 9px 11px; font-size: 12px; color: var(--text2); min-width: 0; }
+.ps-col h4 { margin: 0 0 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text3); display: flex; align-items: center; gap: 5px; }
+.ps-col .hint { font-size: 11px; color: var(--text3); margin: 5px 0 0; line-height: 1.45; }
+.ps-col textarea { width: 100%; min-height: 54px; resize: vertical; box-sizing: border-box; font-family: inherit; font-size: 12px; padding: 6px 8px; border-radius: var(--radius); border: 1px solid var(--border2); background: var(--surface); color: var(--text); }
+.ps-empty { text-align: center; color: var(--text3); padding: 6px 4px; line-height: 1.5; }
+.ps-empty i { font-size: 22px; display: block; margin-bottom: 3px; opacity: 0.7; }
+.lt-title { color: var(--text); font-weight: 600; font-size: 13px; }
+.lt-date { color: var(--text3); font-size: 11px; margin-bottom: 4px; }
+.lt-recap { line-height: 1.5; }
+.lt-recap ul { margin: 3px 0 0 16px; padding: 0; }
+.lt-todo { display: flex; gap: 6px; align-items: flex-start; padding: 3px 0; cursor: pointer; line-height: 1.4; }
+.lt-todo input { margin-top: 2px; accent-color: var(--green); }
+.lt-todo small { display: block; color: var(--text3); font-size: 10px; }
+.ps-memory label.mem-opt { display: flex; gap: 7px; align-items: flex-start; color: var(--text); font-weight: 600; cursor: pointer; }
+.mem-confirm { display: none; margin-top: 7px; padding: 8px 9px; border: 1px solid var(--accent-border); background: var(--accent-bg); border-radius: var(--radius); color: var(--text); line-height: 1.45; }
+.mem-confirm .row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.mem-used { margin-top: 6px; color: var(--text2); line-height: 1.5; }
+.mem-used a, .card-source a { color: var(--accent); cursor: pointer; text-decoration: underline; }
+.card-source { margin-top: 8px; font-size: 11px; color: var(--text3); display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+.todo-carried { font-size: 10px; color: var(--accent); display: block; }
 </style>
 </head>
 <body>
+<div class="interrupted-banner" id="interruptedBanner" role="alert" aria-live="assertive">
+  <i class="ti ti-alert-triangle" aria-hidden="true"></i>
+  <div>
+    <div id="interruptedBannerText"></div>
+    <div class="ib-actions">
+      <button class="btn small primary" onclick="openInterruptedInHistory()"><i class="ti ti-history" aria-hidden="true"></i> Open in History</button>
+      <button class="btn small" onclick="dismissInterruptedBanner()">Dismiss</button>
+    </div>
+  </div>
+</div>
 <div class="app">
   <div class="topbar">
     <!-- Brand -->
     <div class="tb-brand">
       <div class="brand-icon">☄️</div>
-      <span class="brand-name">Meetintel</span>
+      <span class="brand-name">Meeteor</span>
     </div>
     <div class="topbar-sep"></div>
     <!-- Session -->
     <span id="meetingBadge" class="meeting-badge">No session</span>
     <input type="text" id="meetingTitle" class="session-title-input" placeholder="Session title..." />
+    <select id="liveProject" class="session-title-input live-project" aria-label="Project for this meeting" title="File this meeting in a project. Choose one before you press Record to see what was left open last time." onchange="onLiveProjectChange()"><option value="">No project</option></select>
+    <button class="btn small" onclick="newLiveProject()" title="Make a new project" aria-label="Make a new project"><i class="ti ti-folder-plus" aria-hidden="true"></i></button>
     <button class="btn small" onclick="startMeeting()" id="startMeetingBtn"><i class="ti ti-player-record" aria-hidden="true"></i> Record</button>
     <button class="btn small danger" onclick="endMeeting()" id="endMeetingBtn" style="display:none;"><i class="ti ti-player-stop" aria-hidden="true"></i> End</button>
     <!-- Spacer -->
@@ -881,7 +1028,7 @@ html, body {
     <!-- Actions -->
     <span id="trialBadge" class="trial-badge" onclick="openPaywall()" style="display:none"></span>
     <button class="btn small" onclick="exportTodos()" title="Export action items"><i class="ti ti-clipboard-list" aria-hidden="true"></i></button>
-    <button class="btn small" onclick="openHistory()" title="History"><i class="ti ti-history" aria-hidden="true"></i></button>
+    <button class="btn small" onclick="openHistory()" title="Saved meetings: search, projects, open to-dos, ask past meetings" id="openHistoryBtn"><i class="ti ti-history" aria-hidden="true"></i> History</button>
     <a class="export-btn" href="/export/csv" target="_blank" title="Export CSV"><i class="ti ti-download" aria-hidden="true"></i></a>
     <button class="btn small" onclick="clearAll()" title="Clear all"><i class="ti ti-trash" aria-hidden="true"></i></button>
     <button class="btn small" onclick="testAI()" title="Test AI connection" id="testAIBtn"><i class="ti ti-plug" aria-hidden="true"></i> Test AI</button>
@@ -909,11 +1056,52 @@ html, body {
 
   <div class="key-bar" id="keyBar" style="display:none"></div>
 
+  <div class="project-strip" id="projectStrip" style="display:none">
+    <div class="ps-head">
+      <i class="ti ti-folder" aria-hidden="true"></i><strong id="psName">Project</strong>
+      <span class="ps-sub" id="psSummary"></span>
+      <button class="btn small" id="psToggle" onclick="toggleProjectStrip()" aria-expanded="true" title="Show or hide Last time, to-dos, the note and project memory"><i class="ti ti-chevron-up" id="psChevron" aria-hidden="true"></i> <span id="psToggleText">Hide</span></button>
+    </div>
+    <div class="ps-tabs" id="psTabs" role="tablist" aria-label="Project panels">
+      <button class="btn small active" role="tab" data-tab="previous" onclick="setPsTab('previous')"><i class="ti ti-history" aria-hidden="true"></i> Last time</button>
+      <button class="btn small" role="tab" data-tab="open" onclick="setPsTab('open')"><i class="ti ti-checklist" aria-hidden="true"></i> <span id="psTabOpen">Still open</span></button>
+      <button class="btn small" role="tab" data-tab="note" onclick="setPsTab('note')"><i class="ti ti-notes" aria-hidden="true"></i> Project note</button>
+      <button class="btn small" role="tab" data-tab="memory" onclick="setPsTab('memory')"><i class="ti ti-brain" aria-hidden="true"></i> <span id="psTabMemory">Project memory</span></button>
+    </div>
+    <div class="ps-body" id="lastTimePanel">
+      <section class="ps-col active" data-tab="previous" aria-label="Last time">
+        <h4><i class="ti ti-history" aria-hidden="true"></i> Last time</h4>
+        <div id="ltPrevious"></div>
+      </section>
+      <section class="ps-col" data-tab="open" aria-label="Still open from earlier meetings">
+        <h4><i class="ti ti-checklist" aria-hidden="true"></i> Still open</h4>
+        <div id="ltTodos"></div>
+        <button class="btn small" id="ltCarryBtn" onclick="carryChosenTodos()" disabled title="Copy the ticked to-dos into this meeting. Ticking one off here also closes it in the earlier meeting."><i class="ti ti-arrow-forward-up" aria-hidden="true"></i> Carry chosen into this meeting</button>
+      </section>
+      <section class="ps-col" data-tab="note" aria-label="Project note">
+        <h4><i class="ti ti-notes" aria-hidden="true"></i> Project note</h4>
+        <textarea id="projectNote" maxlength="1000" placeholder="Purpose, people, jargon. For example: Weekly pricing sync with Alex and Jamie. TTM means time to market."></textarea>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:5px;"><button class="btn small" onclick="saveProjectNote()"><i class="ti ti-device-floppy" aria-hidden="true"></i> Save note</button><span id="noteStatus" class="hint" role="status"></span></div>
+        <p class="hint">Used like the Context box: it is sent to your AI provider with live cards and answers.</p>
+      </section>
+      <section class="ps-col ps-memory" data-tab="memory" id="memoryCol" aria-label="Project memory">
+        <h4><i class="ti ti-brain" aria-hidden="true"></i> Project memory</h4>
+        <label class="mem-opt"><input type="checkbox" id="memoryToggle" onchange="onMemoryToggle(this)"> <span>Use earlier meetings in this project</span></label>
+        <p class="hint" id="memoryHint">Off by default. When on, recaps and to-dos from this project's earlier meetings (at most 5, about 6,000 characters) are sent to your AI provider with each live card and spoken answer, so Meeteor can say what you decided last time. Nothing from other projects or unfiled meetings is sent.</p>
+        <div class="mem-confirm" id="memoryConfirm" role="alertdialog" aria-label="Confirm project memory">
+          Earlier meeting text will be sent to <strong id="memoryProvider">your AI provider</strong>: recaps and to-dos from this project's earlier meetings, with each live card and spoken answer. Their privacy terms apply. You confirm this once for this project and can turn it off at any time.
+          <div class="row"><button class="btn small primary" onclick="confirmProjectMemory()">Yes, use earlier meetings</button><button class="btn small" onclick="cancelProjectMemory()">Keep it off</button></div>
+        </div>
+        <div class="mem-used" id="memoryUsed" aria-live="polite"></div>
+      </section>
+    </div>
+  </div>
+
   <div class="controls-bar">
     <div class="ctrl-group">
-      <label title="Web Speech: fast, cloud-based (Google). Whisper: accurate, fully local."><i class="ti ti-device-audio-tape" aria-hidden="true"></i> STT</label>
+      <label title="Web Speech uses browser cloud recognition. Whisper transcribes on the server; AI insights still use your selected provider."><i class="ti ti-device-audio-tape" aria-hidden="true"></i> STT</label>
       <button class="mode-btn" id="btnWebSpeech" onclick="setSttMode('webspeech')" title="Web Speech API — requires Chrome browser with Google speech keys. Does NOT work in Electron.">Web Speech <span style="font-weight:400;opacity:0.7">Chrome only</span></button>
-      <button class="mode-btn active" id="btnWhisper" onclick="setSttMode('whisper')" title="Whisper local AI — accurate, fully private, works offline, ~2-4s delay per chunk">Whisper <span style="font-weight:400;opacity:0.7">accurate·local</span></button>
+      <button class="mode-btn active" id="btnWhisper" onclick="setSttMode('whisper')" title="Whisper transcribes on the server after a model download; insight cards and transcript cleanup use your cloud AI provider">Whisper <span style="font-weight:400;opacity:0.7">server STT</span></button>
     </div>
     <div class="ctrl-sep"></div>
     <div class="ctrl-group">
@@ -988,7 +1176,7 @@ html, body {
         <span class="todo-count" id="todoCount">0 items</span>
         <button class="todo-ai-btn" onclick="event.stopPropagation();aiExtractTodos()" title="AI: extract action items from transcript"><i class="ti ti-sparkles" aria-hidden="true"></i> Extract</button>
         <button class="todo-ai-btn" id="msftTodoBtn" onclick="event.stopPropagation();toggleMsftPanel()" title="Send to Microsoft To Do"><i class="ti ti-brand-windows" aria-hidden="true"></i> <span id="msftBtnLabel">To Do</span></button>
-        <i class="ti ti-chevron-down" id="todoChevron" aria-hidden="true" style="font-size:13px;color:var(--text3);"></i>
+        <i class="ti ti-chevron-down" id="todoChevron" aria-hidden="true" style="margin-left:auto;font-size:13px;color:var(--text3);"></i>
       </div>
       <div id="msftPanel" style="display:none;"></div>
       <div id="todoBody" class="todo-body">
@@ -1051,6 +1239,14 @@ html, body {
       <div class="cards" id="cards">
         <div class="ph-cards"><i class="ti ti-brain" aria-hidden="true"></i>Add your context, start listening, and insight cards will surface here as topics are detected.</div>
       </div>
+      <div class="ask-notice" id="askNotice" role="status"></div>
+      <div class="ask-row">
+        <div class="card-search">
+          <i class="ti ti-message-question" aria-hidden="true"></i>
+          <input type="text" id="askInput" placeholder="Can't speak? Type a question for the board member and press Enter" aria-label="Type a question for the board member" onkeydown="askKeydown(event)" autocomplete="off" />
+        </div>
+        <button class="btn small primary" id="askBtn" onclick="submitTypedQuestion()" title="Ask the board member (Enter)"><i class="ti ti-send" aria-hidden="true"></i> Ask</button>
+      </div>
     </div>
     </div>
   </div>
@@ -1061,20 +1257,90 @@ html, body {
       <h2><i class="ti ti-history" aria-hidden="true"></i> Meeting history</h2>
       <button class="btn small" onclick="closeHistory()"><i class="ti ti-x" aria-hidden="true"></i></button>
     </div>
+    <div class="hist-searchbar" id="histSearchBar">
+      <div class="card-search">
+        <i class="ti ti-search" aria-hidden="true"></i>
+        <input type="text" id="histSearchInput" placeholder="Search all meetings: titles, transcripts, cards, to-dos" aria-label="Search all saved meetings" oninput="histSearchInput()" onkeydown="if(event.key==='Escape')clearHistSearch()" autocomplete="off" />
+        <button class="card-search-clear" id="histSearchClear" onclick="clearHistSearch()" style="display:none;" title="Clear search and show all meetings" aria-label="Clear search"><i class="ti ti-x" aria-hidden="true"></i></button>
+      </div>
+      <div class="hist-projrow" id="histProjectRow">
+        <label for="histProjectFilter">Project</label>
+        <select id="histProjectFilter" class="mic-select" onchange="onProjectFilterChange()" title="Show only the meetings in one project. Search, Open to-dos and Ask then use just those meetings.">
+          <option value="">All meetings</option>
+        </select>
+        <button class="btn small" id="histNewProjectBtn" onclick="toggleNewProjectForm('histNewProjectForm')" title="Make a new project to group meetings"><i class="ti ti-folder-plus" aria-hidden="true"></i> New project</button>
+      </div>
+      <div class="hist-projrow" id="histProjectActions" style="display:none;">
+        <button class="btn small" onclick="renameProject()" title="Change this project's name"><i class="ti ti-pencil" aria-hidden="true"></i> Rename project</button>
+        <button class="btn small" onclick="downloadProjectTodos()" title="Download one text file with every open to-do in this project"><i class="ti ti-file-download" aria-hidden="true"></i> Download project to-dos</button>
+        <button class="btn small danger" onclick="deleteProject()" title="Delete this project. Its meetings are kept and become 'No project'."><i class="ti ti-folder-x" aria-hidden="true"></i> Delete project</button>
+      </div>
+      <div class="hist-inline-form" id="histNewProjectForm" style="display:none;">
+        <input type="text" id="histNewProjectName" maxlength="80" placeholder="Project name, e.g. Pricing review" aria-label="Name for the new project" onkeydown="if(event.key==='Enter'){event.preventDefault();submitNewProject('histNewProjectForm');}" autocomplete="off" />
+        <button class="btn small primary" onclick="submitNewProject('histNewProjectForm')"><i class="ti ti-check" aria-hidden="true"></i> Create project</button>
+        <button class="btn small" onclick="toggleNewProjectForm('histNewProjectForm')">Cancel</button>
+        <div class="hist-form-error" id="histNewProjectFormError" role="alert"></div>
+      </div>
+      <div class="hist-hint" id="histProjectHint" style="display:none;"><i class="ti ti-folders" aria-hidden="true"></i><div><b>Group meetings into projects.</b> Press <b>New project</b>, give it a name, then open a meeting and pick the project in its <b>Project</b> box. After that you can show just that project here, and ask questions or list open to-dos for it alone.</div></div>
+      <div class="hist-scope" id="histScope" aria-live="polite"></div>
+      <div class="hist-tools">
+        <button class="btn small" id="histOpenTodosBtn" onclick="openAllTodos()" title="See every unfinished action item from all your saved meetings and tick them off"><i class="ti ti-checklist" aria-hidden="true"></i> Open to-dos</button>
+        <div class="hist-askrow">
+          <div class="card-search hist-ask">
+            <i class="ti ti-message-question" aria-hidden="true"></i>
+            <input type="text" id="histAskInput" placeholder="Ask your past meetings: what did we decide about pricing?" aria-label="Ask a question about your past meetings" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();askPastMeetings();}" autocomplete="off" />
+          </div>
+          <button class="btn small primary" id="histAskBtn" onclick="askPastMeetings()" title="Answer from your saved meetings using your own AI key. The question and short excerpts of matching meetings are sent to your AI provider."><i class="ti ti-send" aria-hidden="true"></i> Ask</button>
+        </div>
+      </div>
+    </div>
+    <div class="hist-answer" id="histAnswer" style="display:none;" aria-live="polite"></div>
+    <div id="histTodoView" class="hist-list" style="display:none;"></div>
     <div id="histList" class="hist-list"></div>
     <div id="histDetail" class="hist-detail">
       <div class="hist-detail-hdr">
-        <button class="btn small" onclick="backToList()"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>
+        <button class="btn small" onclick="backToList()" title="Back to all meetings" aria-label="Back to all meetings"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>
         <h3 id="histDetailTitle"></h3>
-        <button class="btn small danger" onclick="deleteMeeting()"><i class="ti ti-trash" aria-hidden="true"></i></button>
+        <button class="btn small" id="histRenameBtn" onclick="startRenameMeeting()" title="Change this meeting's title"><i class="ti ti-pencil" aria-hidden="true"></i> Rename</button>
+        <button class="btn small danger" onclick="deleteMeeting()" title="Delete this meeting" aria-label="Delete this meeting"><i class="ti ti-trash" aria-hidden="true"></i></button>
       </div>
+      <div class="hist-inline-form" id="histRenameForm" style="display:none;margin:0;padding:8px 14px;border-bottom:1px solid var(--border);">
+        <input type="text" id="histRenameInput" maxlength="200" aria-label="New title for this meeting" onkeydown="if(event.key==='Enter'){event.preventDefault();saveMeetingTitle();}else if(event.key==='Escape'){cancelRenameMeeting();}" autocomplete="off" />
+        <button class="btn small primary" onclick="saveMeetingTitle()"><i class="ti ti-check" aria-hidden="true"></i> Save title</button>
+        <button class="btn small" onclick="cancelRenameMeeting()">Cancel</button>
+        <div class="hist-form-error" id="histRenameError" role="alert"></div>
+      </div>
+      <div class="hist-interrupted" id="histInterrupted" style="display:none;" role="status">
+        <b><i class="ti ti-alert-triangle" aria-hidden="true"></i> Interrupted.</b> This meeting was never ended: the app was closed or crashed. The text below is what was saved at the last autosave, so the end may be missing.
+        <div><button class="btn small primary" id="histFinishBtn" onclick="finishInterruptedMeeting()" title="Mark this meeting as ended at its last autosave, so you can summarize, export and ask about it like any other"><i class="ti ti-flag-check" aria-hidden="true"></i> Finish this meeting</button></div>
+        <div class="hist-form-error" id="histFinishError" role="alert"></div>
+      </div>
+      <div class="hist-meta-row">
+        <label class="hist-field-label" for="histMeetingProject">Project</label>
+        <select id="histMeetingProject" class="mic-select" onchange="fileMeetingInProject(this.value)" title="Put this meeting in a project, move it, or choose 'No project' to take it out"><option value="">No project</option></select>
+        <button class="btn small" onclick="toggleNewProjectForm('histDetailNewProjectForm')" title="Make a new project and put this meeting in it"><i class="ti ti-folder-plus" aria-hidden="true"></i> New project</button>
+        <div class="hist-inline-form" id="histDetailNewProjectForm" style="display:none;flex-basis:100%;margin:0;">
+          <input type="text" id="histDetailNewProjectName" maxlength="80" placeholder="Project name" aria-label="Name for the new project" onkeydown="if(event.key==='Enter'){event.preventDefault();submitNewProject('histDetailNewProjectForm');}" autocomplete="off" />
+          <button class="btn small primary" onclick="submitNewProject('histDetailNewProjectForm')"><i class="ti ti-check" aria-hidden="true"></i> Create and file here</button>
+          <button class="btn small" onclick="toggleNewProjectForm('histDetailNewProjectForm')">Cancel</button>
+          <div class="hist-form-error" id="histDetailNewProjectFormError" role="alert"></div>
+        </div>
+      </div>
+      <div class="hist-actions">
+        <button class="btn small primary" id="histSummarizeBtn" onclick="summarizeMeeting()" title="Write a recap with decisions and open questions, using your own AI key"><i class="ti ti-sparkles" aria-hidden="true"></i> <span id="histSummarizeLabel">Summarize</span></button>
+        <button class="btn small" id="histDownloadBtn" onclick="downloadTranscript()" title="Download the full transcript (and recap, if any) as a text file"><i class="ti ti-download" aria-hidden="true"></i> Download transcript</button>
+        <button class="btn small" id="histRecapDownloadBtn" onclick="downloadRecap()" title="Download a Markdown file with the title, date, recap, key cards and action items"><i class="ti ti-file-description" aria-hidden="true"></i> Download recap (.md)</button>
+      </div>
+      <div class="hist-recap" id="histRecap" style="display:none;" aria-live="polite"></div>
       <div class="hist-tabs">
         <button class="hist-tab active" onclick="showTab('cards')" id="tabCards">Cards</button>
         <button class="hist-tab" onclick="showTab('transcript')" id="tabTranscript">Transcript</button>
+        <button class="hist-tab" onclick="showTab('todos')" id="tabTodos">To-dos</button>
         <button class="hist-tab" onclick="showTab('recording')" id="tabRecording" style="display:none;">Recording</button>
       </div>
       <div class="hist-tab-content" id="histCards"></div>
       <div class="hist-tab-content" id="histTranscript" style="display:none;white-space:pre-wrap;font-size:12px;color:var(--text2);"></div>
+      <div class="hist-tab-content" id="histTodos" style="display:none;"></div>
       <div class="hist-tab-content" id="histRecording" style="display:none;">
         <select id="histPart" class="mic-select" style="display:none;margin-bottom:8px;" onchange="showRecordingPart(this.value)" aria-label="Recording part"></select>
         <video id="histVideo" controls preload="metadata" style="width:100%;border-radius:8px;background:#000;"></video>
@@ -1190,8 +1456,10 @@ function updateTerse(val) {
 
 // ── meeting state ─────────────────────────────────────────────
 let currentMeetingId = null;
+let meetingStartedIso = null;   // when the live meeting began, for resolving 'Friday' in Extract
 let autoSaveTimer = null;
 let currentHistMeetingId = null;
+let historyTodos = [];
 let _meetingEnded = false;
 
 // ── meeting consent (rules: consent-client.js, server: consent-gate.js) ──
@@ -1206,7 +1474,7 @@ async function consentFetch(url, body) {
 
 // The announcement is the AI's voice too: the instant mute silences it, and the host then reads it aloud.
 const consentSpeaker = ConsentPrompt.createSpeaker({
-  synthesize: async text => (await getPiper()).predict({ text, voiceId: PIPER_VOICE }),
+  synthesize: text => synthesizeSpeech(text),
   setSpeaking: on => { _speaking = on; setPresenceState(on ? 'speaking' : listening ? 'listening' : 'idle'); },
   isMuted: () => spokenAudio.isMuted()
 });
@@ -1299,7 +1567,241 @@ function updateCaptureIndicator() {
   document.documentElement.style.setProperty('--capture-clearance', clearance + 'px');
 }
 
+// ── Recurring meetings: project picker, Last time, carry-forward, project memory ──
+let _lastTime = null, _memoryMeetings = [];
+function liveProjectId() { const v = document.getElementById('liveProject').value; return v ? Number(v) : null; }
+function fmtDay(iso) { const d = iso ? new Date(iso) : null; return d && !isNaN(d) ? d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : 'unknown date'; }
+
+async function loadLiveProjects(selectId) {
+  try {
+    const r = await fetch('/projects');
+    const d = await r.json();
+    const sel = document.getElementById('liveProject');
+    const keep = selectId !== undefined ? String(selectId) : sel.value;
+    sel.innerHTML = '<option value="">No project</option>' + (d.projects || []).map(p => '<option value="' + p.id + '">' + esc(p.name) + '</option>').join('');
+    sel.value = [...sel.options].some(o => o.value === keep) ? keep : '';
+    await loadLastTime();
+  } catch (e) { /* the picker stays as it was */ }
+}
+
+async function newLiveProject() {
+  const name = prompt('Name the new project (for example, Weekly pricing sync):');
+  if (!name || !name.trim()) return;
+  try {
+    const r = await fetch('/projects', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
+    const d = await r.json();
+    if (!r.ok) { alert(d.message || 'The project was not made. Try another name.'); return; }
+    await loadLiveProjects(d.id);
+    if (currentMeetingId) await onLiveProjectChange();
+  } catch (e) { alert('The project was not made: Meeteor did not respond. Try again.'); }
+}
+
+async function onLiveProjectChange() {
+  _memoryMeetings = [];
+  if (currentMeetingId) {   // the running meeting moves with the picker
+    try {
+      const r = await fetch('/meeting/' + currentMeetingId + '/project', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ projectId: liveProjectId() }) });
+      if (!r.ok) alert('The running meeting could not be moved to that project. You can file it from History afterwards.');
+    } catch (e) { alert('The running meeting could not be moved: Meeteor did not respond. You can file it from History afterwards.'); }
+  }
+  setStripOpen(true);
+  await loadLastTime();
+}
+
+function setStripOpen(open) {
+  document.getElementById('lastTimePanel').classList.toggle('collapsed', !open);
+  document.getElementById('psToggle').setAttribute('aria-expanded', String(open));
+  document.getElementById('psToggleText').textContent = open ? 'Hide' : 'Show Last time and memory';
+  document.getElementById('psChevron').className = open ? 'ti ti-chevron-up' : 'ti ti-chevron-down';
+}
+function setPsTab(name) {
+  document.querySelectorAll('#psTabs .btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('#lastTimePanel .ps-col').forEach(c => c.classList.toggle('active', c.dataset.tab === name));
+}
+function toggleProjectStrip() { setStripOpen(document.getElementById('lastTimePanel').classList.contains('collapsed')); }
+
+async function loadLastTime() {
+  const strip = document.getElementById('projectStrip');
+  const id = liveProjectId();
+  if (!id) { strip.style.display = 'none'; _lastTime = null; return; }
+  strip.style.display = '';
+  try {
+    const r = await fetch('/project/' + id + '/lasttime?live=' + (currentMeetingId || 0));
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.message || 'failed');
+    if (liveProjectId() !== id) return;
+    _lastTime = d;
+    renderLastTime();
+  } catch (e) {
+    _lastTime = null;
+    document.getElementById('ltPrevious').innerHTML = '<div class="ps-empty"><i class="ti ti-plug-off" aria-hidden="true"></i>Could not load this project\'s earlier meetings. Check your connection, then pick the project again.</div>';
+  }
+}
+
+function carriedKey(meetingId, todoId, index) { return meetingId + ':' + (todoId === null || todoId === undefined ? 'i' + index : todoId); }
+function stillOpenTodos() {
+  if (!_lastTime) return [];
+  const staged = new Set(todos.filter(t => t.carried && t.carried.meetingId).map(t => carriedKey(t.carried.meetingId, t.carried.todoId, t.carried.index)));
+  return _lastTime.open_todos.filter(t => !staged.has(carriedKey(t.meetingId, t.id, t.index)));
+}
+
+function renderLastTime() {
+  const d = _lastTime;
+  if (!d) return;
+  document.getElementById('psName').textContent = d.project.name;
+  const prev = d.previous;
+  const box = document.getElementById('ltPrevious');
+  if (!prev) {
+    box.innerHTML = '<div class="ps-empty"><i class="ti ti-calendar-plus" aria-hidden="true"></i>No earlier meetings in this project yet. Record this one and it will be here next time.</div>';
+  } else {
+    let recap;
+    if (prev.recap) {
+      const list = (items, label) => items.length ? '<div><strong>' + label + '</strong><ul>' + items.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></div>' : '';
+      recap = '<div class="lt-recap">' + esc(prev.recap.summary) + list(prev.recap.decisions, 'Decisions') + list(prev.recap.open_questions, 'Open questions') + '</div>';
+    } else {
+      recap = '<div class="lt-recap" style="color:var(--text3)">No recap was written for this meeting. Open it in History and press Summarize to get one.</div>';
+    }
+    box.innerHTML = '<div class="lt-title">' + esc(prev.title) + '</div><div class="lt-date">' + fmtDay(prev.started_at) + '</div>' + recap
+      + '<div style="margin-top:6px"><a style="color:var(--accent);cursor:pointer;text-decoration:underline" onclick="openSourceMeeting(' + prev.id + ')">Open this meeting</a></div>';
+  }
+  const open = stillOpenTodos();
+  const list = document.getElementById('ltTodos');
+  list.innerHTML = open.length
+    ? open.map((t, i) => '<label class="lt-todo"><input type="checkbox" checked data-i="' + i + '" onchange="ltTodoChanged()"><span>' + esc(t.text) + '<small>from ' + esc(t.meetingTitle) + ' · ' + fmtDay(t.meetingStartedAt) + '</small>'
+      + (t.owner || t.due ? '<small class="lt-meta">' + esc(ownerDueText(t)) + ' ' + dueBadge(t) + '</small>' : '') + '</span></label>').join('')
+    : '<div class="ps-empty"><i class="ti ti-circle-check" aria-hidden="true"></i>' + (d.meeting_count ? 'Nothing is left open from earlier meetings.' : 'No to-dos yet.') + '</div>';
+  ltTodoChanged();
+  const note = document.getElementById('projectNote');
+  if (document.activeElement !== note) note.value = d.project.note || '';
+  const mem = d.project.memory;
+  document.getElementById('memoryToggle').checked = !!mem.enabled;
+  document.getElementById('memoryProvider').textContent = mem.provider_label || 'your AI provider';
+  renderMemoryUsed();
+  document.getElementById('psTabOpen').textContent = 'Still open (' + open.length + ')';
+  document.getElementById('psTabMemory').textContent = 'Memory ' + (mem.enabled ? 'on' : 'off');
+  document.getElementById('psSummary').textContent = (d.meeting_count ? d.meeting_count + ' earlier meeting' + (d.meeting_count === 1 ? '' : 's') : 'no earlier meetings')
+    + ' · ' + (open.length ? open.length + ' to-do' + (open.length === 1 ? '' : 's') + ' still open' : 'nothing open')
+    + ' · memory ' + (mem.enabled ? 'on' : 'off');
+}
+
+function ltTodoChanged() {
+  document.getElementById('ltCarryBtn').disabled = !document.querySelector('#ltTodos input:checked');
+}
+
+async function carryChosenTodos() {
+  if (_meetingEnded && !currentMeetingId) { _meetingEnded = false; clearAll(); }   // the last meeting's leftovers must not ride along
+  const open = stillOpenTodos();
+  let added = 0;
+  document.querySelectorAll('#ltTodos input:checked').forEach(box => {
+    const t = open[Number(box.dataset.i)];
+    if (!t) return;
+    todos.push({ id: Math.max(Date.now(), ...todos.map(item => item.id + 1)), text: t.text, done: false, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      ...(t.owner ? { owner: t.owner } : {}), ...(t.due ? { due: t.due } : {}),
+      carried: { meetingId: t.meetingId, todoId: t.id, index: t.index, text: t.text, title: t.meetingTitle, startedAt: t.meetingStartedAt } });
+    added++;
+  });
+  if (!added) return;
+  renderTodos();
+  if (!todoOpen) toggleTodo();
+  await saveTodosToDb();
+  await loadLastTime();
+}
+
+function carriedLabel(t) {
+  if (!t.carried) return '';
+  if (t.carried.deleted || !t.carried.meetingId) return '<span class="todo-carried">carried from a deleted meeting</span>';
+  return '<span class="todo-carried">carried from "' + esc(t.carried.title || 'an earlier meeting') + '"' + (t.carried.startedAt ? ' · ' + fmtDay(t.carried.startedAt) : '') + '</span>';
+}
+
+async function saveProjectNote() {
+  const id = liveProjectId();
+  if (!id) return;
+  const status = document.getElementById('noteStatus');
+  try {
+    const r = await fetch('/project/' + id + '/note', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note: document.getElementById('projectNote').value }) });
+    const d = await r.json();
+    status.textContent = r.ok ? 'Saved.' : (d.message || 'The note was not saved. Try again.');
+    if (r.ok && _lastTime) _lastTime.project.note = d.note;
+  } catch (e) { status.textContent = 'The note was not saved: Meeteor did not respond. Try again.'; }
+}
+
+async function setProjectMemory(id, enabled, confirmed) {
+  try {
+    const r = await fetch('/project/' + id + '/memory', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled, confirm: confirmed }) });
+    const d = await r.json();
+    if (!r.ok) { alert(d.message || 'Project memory could not be changed. Try again.'); document.getElementById('memoryToggle').checked = false; return false; }
+    if (_lastTime) _lastTime.project = d.project;
+    renderLastTime();
+    return true;
+  } catch (e) { alert('Project memory could not be changed: Meeteor did not respond. Try again.'); return false; }
+}
+async function onMemoryToggle(box) {
+  const id = liveProjectId();
+  if (!id || !_lastTime) { box.checked = false; return; }
+  document.getElementById('memoryConfirm').style.display = 'none';
+  document.getElementById('memoryCol').classList.remove('confirming');
+  if (!box.checked) { _memoryMeetings = []; await setProjectMemory(id, false, false); return; }
+  if (_lastTime.project.memory.consented) { await setProjectMemory(id, true, false); return; }
+  if (!_lastTime.project.memory.provider_label) { box.checked = false; alert('No AI key is saved yet, so there is nothing to send earlier meetings to. Open Settings, add your key, then turn this on.'); return; }
+  box.checked = false;   // stays off until the customer confirms
+  document.getElementById('memoryProvider').textContent = _lastTime.project.memory.provider_label;
+  const confirmBox = document.getElementById('memoryConfirm');
+  setPsTab('memory');
+  document.getElementById('memoryCol').classList.add('confirming');
+  confirmBox.style.display = 'block';
+  confirmBox.scrollIntoView({ block: 'nearest' });   // the warning must be on screen before the customer decides
+}
+async function confirmProjectMemory() {
+  const id = liveProjectId();
+  if (!id) return;
+  if (await setProjectMemory(id, true, true)) { document.getElementById('memoryConfirm').style.display = 'none'; document.getElementById('memoryCol').classList.remove('confirming'); }
+}
+function cancelProjectMemory() { document.getElementById('memoryCol').classList.remove('confirming'); document.getElementById('memoryConfirm').style.display = 'none'; document.getElementById('memoryToggle').checked = false; }
+
+function renderMemoryUsed() {
+  const el = document.getElementById('memoryUsed');
+  const on = _lastTime && _lastTime.project.memory.enabled;
+  if (!on) { el.textContent = ''; return; }
+  el.innerHTML = _memoryMeetings.length
+    ? 'Sent with the last card or answer: ' + _memoryMeetings.map(m => '<a onclick="openSourceMeeting(' + m.id + ')">' + esc(m.title) + ' (' + fmtDay(m.started_at) + ')</a>').join(', ') + '.'
+    : 'On. Each live card and answer will say which earlier meetings were sent.';
+}
+function noteMemory(meta) {
+  if (!meta || !meta.memory) return;
+  _memoryMeetings = meta.memory.used ? meta.memory.meetings : [];
+  renderMemoryUsed();
+}
+// What the live page asks of /proxy for this project. The server decides whether earlier meetings are sent.
+function projectMeeteor(extra) {
+  const id = liveProjectId();
+  if (!id) return undefined;
+  return Object.assign({ projectId: id, meetingId: currentMeetingId || 0, memory: !!(_lastTime && _lastTime.project.memory.enabled) }, extra || {});
+}
+function sourcesFromAnswer(text, meta) {
+  const used = meta && meta.memory && meta.memory.used ? meta.memory.meetings : [];
+  const tags = [];
+  const clean = String(text || '').replace(/\s*\[(M\d+)\]/g, (_, tag) => { tags.push(tag); return ''; }).trim();
+  return { text: clean, sources: used.filter(m => tags.includes(m.key)).map(m => ({ id: m.id, title: m.title, started_at: m.started_at })) };
+}
+function attachCardSources(items, meta) {
+  const used = meta && meta.memory && meta.memory.used ? meta.memory.meetings : [];
+  items.forEach(c => {
+    const tags = Array.isArray(c.sources) ? c.sources : [];
+    c._src = used.filter(m => tags.includes(m.key)).map(m => ({ id: m.id, title: m.title, started_at: m.started_at }));
+    c.sources = c._src.map(m => m.id);
+  });
+}
+function sourceLine(list) {
+  if (!list || !list.length) return '';
+  return '<div class="card-source"><i class="ti ti-history" aria-hidden="true"></i> From ' + list.map(m => '<a onclick="openSourceMeeting(' + m.id + ')" title="Open this earlier meeting in History">' + esc(m.title) + ' · ' + fmtDay(m.started_at) + '</a>').join(', ') + '</div>';
+}
+async function openSourceMeeting(id) {
+  await openHistory();
+  openMeetingById(id);
+}
+
 async function startMeeting() {
+  if (currentMeetingId) return;
   // Text captured in an earlier meeting must not be saved or shared under this one's consent.
   if (_meetingEnded) { _meetingEnded = false; clearAll(); }
   const title = document.getElementById('meetingTitle').value.trim()
@@ -1308,18 +1810,22 @@ async function startMeeting() {
   try {
     const r = await fetch('/meeting/start', {
       method: 'POST', headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({ title, context: ctx })
+      body: JSON.stringify({ title, context: ctx, projectId: liveProjectId() })
     });
     if (r.status === 402) { openPaywall(); return; }
     const d = await r.json();
+    if (!r.ok || !d.id) throw new Error(d.error || 'Could not start the meeting');
     currentMeetingId = d.id;
+    meetingStartedIso = new Date().toISOString();
     document.getElementById('meetingBadge').textContent = '● ' + title;
     document.getElementById('meetingBadge').className = 'meeting-badge recording';
     document.getElementById('startMeetingBtn').style.display = 'none';
     document.getElementById('endMeetingBtn').style.display = '';
     document.getElementById('meetingTitle').value = title;
     autoSaveTimer = setInterval(autoSave, 15000);
-  } catch(e) { console.error('Start meeting failed:', e); }
+    if (todos.length) await saveTodosToDb();   // to-dos carried forward before Record
+    if (liveProjectId()) { setStripOpen(false); loadLastTime(); }
+  } catch(e) { alert('Start meeting failed: ' + e.message); }
 }
 
 async function autoSave() {
@@ -1339,11 +1845,16 @@ async function autoSave() {
 
 async function endMeeting() {
   if (!currentMeetingId) return;
+  const endButton = document.getElementById('endMeetingBtn');
+  if (endButton.disabled) return;
+  endButton.disabled = true;
   clearInterval(autoSaveTimer);
+  await stopListen({ drain: true }); // finish already captured words while the meeting's consent is still valid
   consent.end();   // stops all capture (and uploads any A/V recording); consent ends with the meeting
   _meetingEnded = true;
   try {
-    await fetch('/meeting/end', {
+    await saveTodosToDb();
+    const response = await fetch('/meeting/end', {
       method: 'POST', headers: {'Content-Type':'application/json'},
       body: JSON.stringify({
         id: currentMeetingId,
@@ -1352,14 +1863,19 @@ async function endMeeting() {
         totalCards: cardCount
       })
     });
+    if (!response.ok) throw new Error('The server could not save the meeting. Try End again.');
     document.getElementById('meetingBadge').textContent = 'Saved';
     document.getElementById('meetingBadge').className = 'meeting-badge';
     document.getElementById('startMeetingBtn').style.display = '';
     document.getElementById('endMeetingBtn').style.display = 'none';
     document.getElementById('meetingTitle').value = '';
     currentMeetingId = null;
+    meetingStartedIso = null;
     updateCaptureIndicator();
-  } catch(e) { console.error('End meeting failed:', e); }
+    _memoryMeetings = [];
+    loadLastTime();   // this meeting is now 'last time'
+  } catch(e) { alert('End meeting failed: ' + e.message); }
+  finally { endButton.disabled = false; }
 }
 
 // ── A/V recording (desktop only) ───────────────────────────────
@@ -1376,7 +1892,7 @@ function toggleRecord() { return _recording ? stopRecord() : startRecord(); }
 // clip: the announcement clip, passed in when consent was just given again.
 async function startRecord(clip = null) {
   if (!IS_DESKTOP) { alert('A/V recording is available in the desktop app.'); return; }
-  if (_recording || _recStarting) return;
+  if (_recording || _recStarting || _listenDrainPromise) return;
   _recStarting = true;
   try {
     if (!clip) {
@@ -1615,31 +2131,79 @@ async function saveCardsToDb(cards, transcriptSnapshot) {
 
 // ── history panel ─────────────────────────────────────────────
 async function openHistory() {
+  closeTodoView();
   document.getElementById('historyPanel').classList.add('open');
   document.getElementById('histDetail').classList.remove('open');
   document.getElementById('histList').style.display = '';
+  document.getElementById('histSearchBar').style.display = '';
+  await loadProjects();
   await loadHistoryList();
 }
 
 function closeHistory() {
   document.getElementById('historyPanel').classList.remove('open');
+  loadLiveProjects();   // projects made or changed in History show in the picker
 }
 
 function backToList() {
+  if (_todoViewOpen) {   // came here from the Open to-dos view or an answer's source link: return to that view
+    document.getElementById('histDetail').classList.remove('open');
+    document.getElementById('histSearchBar').style.display = 'none';
+    document.getElementById('histTodoView').style.display = '';
+    document.getElementById('histList').style.display = 'none';
+    loadAllTodos();   // show ticks made while the meeting was open
+    return;
+  }
+  if (_answerHeld) { document.getElementById('histAnswer').style.display = ''; _answerHeld = false; }
   const vid = document.getElementById('histVideo');
   if (vid) { vid.pause(); vid.removeAttribute('src'); vid.load(); }   // stop playback + release the stream
   document.getElementById('histDetail').classList.remove('open');
   document.getElementById('histList').style.display = '';
+  document.getElementById('histSearchBar').style.display = '';
+}
+
+// Typing in the search box re-runs the list a moment after the last key; clearing it restores every meeting.
+let _histSearchTimer = null;
+function histSearchInput() {
+  document.getElementById('histSearchClear').style.display = document.getElementById('histSearchInput').value ? '' : 'none';
+  clearTimeout(_histSearchTimer);
+  _histSearchTimer = setTimeout(() => loadHistoryList(), 250);
+}
+function clearHistSearch() {
+  clearTimeout(_histSearchTimer);
+  document.getElementById('histSearchInput').value = '';
+  document.getElementById('histSearchClear').style.display = 'none';
+  loadHistoryList();
 }
 
 async function loadHistoryList() {
   const list = document.getElementById('histList');
-  list.innerHTML = '<p style="padding:12px;font-size:12px;color:var(--text3);">Loading...</p>';
+  const query = (document.getElementById('histSearchInput').value || '').trim();
+  const seq = list._seq = (list._seq || 0) + 1;   // only the latest request may draw
+  list.innerHTML = '<p style="padding:12px;font-size:12px;color:var(--text3);">' + (query ? 'Searching...' : 'Loading...') + '</p>';
   try {
-    const r = await fetch('/meetings');
-    const meetings = await r.json();
+    const scope = typeof _projectFilter === 'string' ? _projectFilter : '';
+    const r = await fetch(query
+      ? '/meetings/search?q=' + encodeURIComponent(query) + (scope ? '&project=' + encodeURIComponent(scope) : '')
+      : '/meetings' + (scope ? '?project=' + encodeURIComponent(scope) : ''));
+    const data = await r.json();
+    if (seq !== list._seq) return;
+    if (r.status === 404 && data.error === 'project_not_found') {   // the project was deleted elsewhere: show everything
+      _projectFilter = '';
+      await loadProjects();
+      return loadHistoryList();
+    }
+    if (!r.ok) throw new Error(data.message || 'failed');
+    const meetings = query ? data.results : data;
     if (!meetings.length) {
-      list.innerHTML = '<p style="padding:16px;font-size:12px;color:var(--text3);text-align:center;">No saved meetings yet.<br>Start a session and click End &amp; save.</p>';
+      const where = scope === 'none' ? ' outside any project' : scope ? ' in this project' : '';
+      list.innerHTML = query
+        ? '<div class="hist-empty"><i class="ti ti-search-off" aria-hidden="true"></i>No meetings' + esc(where) + ' match &ldquo;' + esc(query) + '&rdquo;.<br>Try a different word, clear the search, or set Project to All meetings.</div>'
+        : scope && scope !== 'none'
+          ? '<div class="hist-empty"><i class="ti ti-folder" aria-hidden="true"></i>No meetings in this project yet.<br>Open a meeting from All meetings and pick this project in its <b>Project</b> box.</div>'
+          : scope === 'none'
+            ? '<div class="hist-empty"><i class="ti ti-folder-check" aria-hidden="true"></i>Every saved meeting is already in a project.</div>'
+            : '<div class="hist-empty"><i class="ti ti-history" aria-hidden="true"></i>No saved meetings yet.<br>Start a session and click End &amp; save.</div>';
       return;
     }
     list.innerHTML = '';
@@ -1649,15 +2213,16 @@ async function loadHistoryList() {
       const started = m.started_at ? new Date(m.started_at).toLocaleString() : '—';
       const duration = m.started_at && m.ended_at
         ? Math.round((new Date(m.ended_at) - new Date(m.started_at)) / 60000) + ' min'
-        : 'in progress';
+        : m.interrupted ? 'not ended' : 'in progress';
       el.innerHTML = `
-        <div class="hist-item-title">${esc(m.title || 'Untitled')}</div>
+        <div class="hist-item-title">${esc(m.title || 'Untitled')}${m.interrupted ? '<span class="badge-interrupted" title="This meeting was never ended: the app was closed or crashed"><i class="ti ti-alert-triangle" aria-hidden="true"></i> Interrupted</span>' : ''}${m.project_name ? '<span class="badge-project" title="Project: ' + esc(m.project_name) + '"><i class="ti ti-folder" aria-hidden="true"></i> ' + esc(m.project_name) + '</span>' : ''}</div>
         <div class="hist-item-meta">
           <span><i class="ti ti-calendar" aria-hidden="true"></i> ${started}</span>
           <span><i class="ti ti-clock" aria-hidden="true"></i> ${duration}</span>
           <span><i class="ti ti-file-text" aria-hidden="true"></i> ${m.word_count || 0} words</span>
           <span><i class="ti ti-cards" aria-hidden="true"></i> ${m.card_count || 0} cards</span>
-        </div>`;
+        </div>
+        ${m.snippet ? '<div class="hist-snippet"><span class="hist-snippet-field">' + esc(m.snippet.field) + '</span>' + esc(m.snippet.before) + '<mark>' + esc(m.snippet.match) + '</mark>' + esc(m.snippet.after) + '</div>' : ''}`;
       el.onclick = () => loadMeetingDetail(m.id, m.title);
       list.appendChild(el);
     });
@@ -1666,11 +2231,219 @@ async function loadHistoryList() {
   }
 }
 
+// ── projects ──────────────────────────────────────────────────
+let _projects = [];
+let _projectFilter = '';   // '' = all meetings, 'none' = meetings in no project, otherwise a project id
+
+function projectScopeValue() { return typeof _projectFilter === 'string' ? _projectFilter : ''; }
+function projectScopeName() {
+  const scope = projectScopeValue();
+  if (scope === 'none') return 'meetings in no project';
+  const project = _projects.find(p => String(p.id) === scope);
+  return project ? 'the project “' + project.name + '”' : '';
+}
+
+async function loadProjects() {
+  try {
+    const r = await fetch('/projects');
+    const d = await r.json();
+    if (r.ok) { _projects = d.projects || []; _unfiledCount = d.unfiled_count || 0; }
+  } catch (_) { /* keep the last list */ }
+  if (_projectFilter && _projectFilter !== 'none' && !_projects.some(p => String(p.id) === _projectFilter)) _projectFilter = '';
+  renderProjectControls();
+}
+let _unfiledCount = 0;
+
+function renderProjectControls() {
+  const select = document.getElementById('histProjectFilter');
+  select.innerHTML = '<option value="">All meetings</option><option value="none">No project (' + _unfiledCount + ')</option>'
+    + _projects.map(p => '<option value="' + Number(p.id) + '">' + esc(p.name) + ' (' + p.meeting_count + ')</option>').join('');
+  select.value = _projectFilter;
+  const real = _projectFilter && _projectFilter !== 'none';
+  document.getElementById('histProjectActions').style.display = real ? '' : 'none';
+  document.getElementById('histProjectHint').style.display = _projects.length ? 'none' : '';
+  const scopeName = projectScopeName();
+  document.getElementById('histScope').innerHTML = scopeName
+    ? 'Showing, searching, asking and Open to-dos use only <b>' + esc(scopeName) + '</b>. Choose All meetings to use everything.'
+    : '';
+}
+
+function onProjectFilterChange() {
+  _projectFilter = document.getElementById('histProjectFilter').value;
+  document.getElementById('histAnswer').style.display = 'none';
+  renderProjectControls();
+  loadHistoryList();
+}
+
+function toggleNewProjectForm(formId) {
+  const form = document.getElementById(formId);
+  const show = form.style.display === 'none';
+  form.style.display = show ? '' : 'none';
+  document.getElementById(formId + 'Error').textContent = '';
+  if (show) {
+    const input = form.querySelector('input');
+    input.value = '';
+    input.focus();
+  }
+}
+
+// Creates the project; from a meeting's own screen it also files that meeting in it.
+async function submitNewProject(formId) {
+  const form = document.getElementById(formId);
+  const error = document.getElementById(formId + 'Error');
+  const input = form.querySelector('input');
+  error.textContent = '';
+  try {
+    const r = await fetch('/projects', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: input.value }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { error.textContent = d.message || 'The project could not be created. Try again.'; return; }
+    form.style.display = 'none';
+    if (formId === 'histDetailNewProjectForm' && currentHistMeetingId) {
+      await fileMeetingInProject(String(d.id));
+    } else {
+      _projectFilter = String(d.id);
+      await loadProjects();
+      loadHistoryList();
+    }
+  } catch (e) {
+    error.textContent = 'Meeteor did not respond, so the project was not created. Check that the app is still running, then try again.';
+  }
+}
+
+async function renameProject() {
+  const project = _projects.find(p => String(p.id) === _projectFilter);
+  if (!project) return;
+  const name = prompt('New name for this project:', project.name);
+  if (name === null) return;
+  const r = await fetch('/project/' + project.id + '/rename', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { alert(d.message || 'The project could not be renamed.'); return; }
+  await loadProjects();
+  loadHistoryList();
+}
+
+async function deleteProject() {
+  const project = _projects.find(p => String(p.id) === _projectFilter);
+  if (!project) return;
+  if (!confirm('Delete the project “' + project.name + '”? Its ' + project.meeting_count + ' meeting(s) are kept and become “No project”.')) return;
+  const r = await fetch('/project/' + project.id, { method: 'DELETE' });
+  if (!r.ok) { const d = await r.json().catch(() => ({})); alert(d.message || 'The project could not be deleted.'); return; }
+  _projectFilter = '';
+  await loadProjects();
+  loadHistoryList();
+}
+
+function downloadProjectTodos() {
+  if (!_projectFilter || _projectFilter === 'none') return;
+  const link = document.createElement('a');
+  link.href = '/project/' + encodeURIComponent(_projectFilter) + '/todos.txt';
+  link.download = '';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+
+// Files the open meeting in a project ('' takes it out of any project).
+async function fileMeetingInProject(value) {
+  const id = currentHistMeetingId;
+  if (!id) return;
+  const select = document.getElementById('histMeetingProject');
+  try {
+    const r = await fetch('/meeting/' + id + '/project', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ projectId: value === '' ? null : Number(value) }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { alert(d.message || 'The meeting could not be moved.'); return; }
+    await loadProjects();
+    setMeetingProjectSelect(d.project_id);
+    loadHistoryList();
+  } catch (e) {
+    alert('Meeteor did not respond, so the meeting was not moved. Check that the app is still running, then try again.');
+  }
+}
+
+function setMeetingProjectSelect(projectId, projects) {
+  const select = document.getElementById('histMeetingProject');
+  select.innerHTML = '<option value="">No project</option>' + (projects || _projects).map(p => '<option value="' + Number(p.id) + '">' + esc(p.name) + '</option>').join('');
+  select.value = projectId ? String(projectId) : '';
+}
+
+// ── rename a meeting ──────────────────────────────────────────
+function startRenameMeeting() {
+  const form = document.getElementById('histRenameForm');
+  document.getElementById('histRenameError').textContent = '';
+  const input = document.getElementById('histRenameInput');
+  input.value = document.getElementById('histDetailTitle').textContent;
+  form.style.display = '';
+  input.focus();
+  input.select();
+}
+function cancelRenameMeeting() { document.getElementById('histRenameForm').style.display = 'none'; }
+
+async function saveMeetingTitle() {
+  const id = currentHistMeetingId;
+  const error = document.getElementById('histRenameError');
+  error.textContent = '';
+  try {
+    const r = await fetch('/meeting/' + id + '/rename', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: document.getElementById('histRenameInput').value }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { error.textContent = d.message || 'The title could not be changed. Try again.'; return; }
+    document.getElementById('histDetailTitle').textContent = d.title;
+    document.getElementById('histRenameForm').style.display = 'none';
+    loadHistoryList();
+  } catch (e) {
+    error.textContent = 'Meeteor did not respond, so the title was not changed. Check that the app is still running, then try again.';
+  }
+}
+
+// ── interrupted meetings ──────────────────────────────────────
+async function finishInterruptedMeeting() {
+  const id = currentHistMeetingId;
+  const error = document.getElementById('histFinishError');
+  error.textContent = '';
+  try {
+    const r = await fetch('/meeting/' + id + '/finish', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { error.textContent = d.message || 'The meeting could not be finished. Try again.'; return; }
+    document.getElementById('histInterrupted').style.display = 'none';
+    loadHistoryList();
+  } catch (e) {
+    error.textContent = 'Meeteor did not respond, so the meeting was not finished. Check that the app is still running, then try again.';
+  }
+}
+
+let _interruptedFound = [];
+async function checkInterruptedMeetings() {
+  try {
+    const r = await fetch('/meetings/interrupted?live=' + (currentMeetingId || 0));
+    const d = await r.json();
+    if (!r.ok || !d.meetings || !d.meetings.length) return;
+    _interruptedFound = d.meetings;
+    const names = d.meetings.slice(0, 3).map(m => '“' + (m.title || 'Untitled') + '”').join(', ') + (d.meetings.length > 3 ? ' and ' + (d.meetings.length - 3) + ' more' : '');
+    document.getElementById('interruptedBannerText').innerHTML = '<b>' + (d.meetings.length === 1 ? 'A meeting was cut short' : d.meetings.length + ' meetings were cut short') + '.</b> '
+      + esc(names) + ' was not ended properly (the app was closed or crashed). What was saved up to the last autosave is in History, where you can finish it.';
+    document.getElementById('interruptedBanner').classList.add('show');
+    fetch('/meetings/interrupted/seen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: d.meetings.map(m => m.id) }) }).catch(() => {});
+  } catch (_) { /* no banner is better than a broken start */ }
+}
+function dismissInterruptedBanner() { document.getElementById('interruptedBanner').classList.remove('show'); }
+async function openInterruptedInHistory() {
+  dismissInterruptedBanner();
+  await openHistory();
+  const first = _interruptedFound[0];
+  if (first) loadMeetingDetail(first.id, first.title);
+}
+
 async function loadMeetingDetail(id, title) {
   currentHistMeetingId = id;
   document.getElementById('histList').style.display = 'none';
+  document.getElementById('histSearchBar').style.display = 'none';
   document.getElementById('histDetail').classList.add('open');
   document.getElementById('histDetailTitle').textContent = title || 'Meeting';
+  document.getElementById('histRecap').style.display = 'none';
+  document.getElementById('histRenameForm').style.display = 'none';
+  document.getElementById('histDetailNewProjectForm').style.display = 'none';
+  document.getElementById('histInterrupted').style.display = 'none';
+  document.getElementById('histFinishError').textContent = '';
+  document.getElementById('histSummarizeBtn').disabled = false;
   document.getElementById('histCards').innerHTML = '<p style="font-size:12px;color:var(--text3);">Loading...</p>';
   document.getElementById('histTranscript').textContent = 'Loading...';
   showTab('cards');   // reset to the default tab for each meeting
@@ -1678,6 +2451,10 @@ async function loadMeetingDetail(id, title) {
   try {
     const r = await fetch('/meeting/' + id);
     const d = await r.json();
+    if (id !== currentHistMeetingId) return;   // another meeting was opened meanwhile
+    document.getElementById('histDetailTitle').textContent = d.meeting.title || 'Meeting';
+    setMeetingProjectSelect(d.meeting.project_id, d.projects);
+    document.getElementById('histInterrupted').style.display = d.meeting.interrupted ? '' : 'none';
 
     // cards tab
     const cardsEl = document.getElementById('histCards');
@@ -1694,13 +2471,31 @@ async function loadMeetingDetail(id, title) {
           <span class="hist-card-tag ${tagClass}">${esc(c.tag || 'general')}</span>
           <div class="hist-card-title">${c.pinned ? '<i class="ti ti-pin" aria-hidden="true" style="color:#3b82f6;"></i> ' : ''}${esc(c.title || '')}</div>
           <div class="hist-card-body">${esc(c.body || '')}</div>
+          ${(c.sources || []).length ? '<div class="hist-card-time">From ' + c.sources.map(m => esc(m.title) + ' (' + fmtDay(m.started_at) + ')').join(', ') + '</div>' : ''}
           ${t ? '<div class="hist-card-time">' + t + '</div>' : ''}`;
         cardsEl.appendChild(el);
       });
     }
 
+    // recap: shown from what was saved, with no AI call
+    let recap = null;
+    try { recap = d.meeting.summary ? JSON.parse(d.meeting.summary) : null; } catch (_) { recap = null; }
+    const recapBox = document.getElementById('histRecap');
+    if (recap && recap.summary) {
+      recapBox.className = 'hist-recap';
+      recapBox.innerHTML = renderRecap(recap);
+      recapBox.style.display = '';
+    } else {
+      recapBox.style.display = 'none';
+    }
+    document.getElementById('histSummarizeLabel').textContent = recap && recap.summary ? 'Summarize again' : 'Summarize';
+
     // transcript tab
     document.getElementById('histTranscript').textContent = d.meeting.transcript || '(no transcript saved)';
+    try { historyTodos = JSON.parse(d.meeting.todos || '[]'); } catch (_) { historyTodos = []; }
+    if (!Array.isArray(historyTodos)) historyTodos = [];
+    historyTodos = historyTodos.map(t => (typeof t === 'string' ? { text: t, done: false } : t || { text: '', done: false }));
+    renderHistoryTodos();
 
     // recording tab — only shown when an A/V recording exists for this meeting
     const recTab = document.getElementById('tabRecording');
@@ -1729,11 +2524,256 @@ async function loadMeetingDetail(id, title) {
   }
 }
 
+function renderRecap(recap) {
+  const list = items => items && items.length
+    ? '<ul>' + items.map(item => '<li>' + esc(item) + '</li>').join('') + '</ul>'
+    : '<p class="recap-none">None recorded in this transcript.</p>';
+  const made = recap.created_at ? new Date(recap.created_at).toLocaleString() : '';
+  return '<h4>Summary</h4><p>' + esc(recap.summary || '') + '</p>'
+    + '<h4>Decisions</h4>' + list(recap.decisions)
+    + '<h4>Open questions</h4>' + list(recap.open_questions)
+    + '<div class="recap-note">Written by AI from the saved transcript' + (made ? ' on ' + esc(made) : '') + '. Check it against the transcript before relying on it.'
+    + (recap.truncated ? ' The transcript was very long, so only its first part was used.' : '') + '</div>';
+}
+
+async function summarizeMeeting() {
+  const id = currentHistMeetingId;
+  if (!id) return;
+  const btn = document.getElementById('histSummarizeBtn');
+  const box = document.getElementById('histRecap');
+  btn.disabled = true;
+  box.style.display = '';
+  box.className = 'hist-recap busy';
+  box.textContent = 'Writing the recap from the transcript with your AI key… this can take up to a minute.';
+  try {
+    const r = await fetch('/meeting/' + id + '/summarize', { method: 'POST' });
+    const d = await r.json().catch(() => ({}));
+    if (id !== currentHistMeetingId) return;   // the user opened another meeting meanwhile
+    if (!r.ok) {
+      box.className = 'hist-recap error';
+      box.textContent = d.message || (d.error === 'trial_expired' || d.error === 'license_required'
+        ? 'Your trial or license does not currently allow AI recaps. Open Settings to upgrade or activate.'
+        : 'The recap could not be created. Try again.');
+      return;
+    }
+    box.className = 'hist-recap';
+    box.innerHTML = renderRecap(d.summary);
+    document.getElementById('histSummarizeLabel').textContent = 'Summarize again';
+  } catch (e) {
+    if (id !== currentHistMeetingId) return;
+    box.className = 'hist-recap error';
+    box.textContent = 'Meeteor did not respond, so no recap was made. Check that the app is still running, then try again.';
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function downloadTranscript() {
+  if (!currentHistMeetingId) return;
+  const link = document.createElement('a');
+  link.href = '/meeting/' + currentHistMeetingId + '/transcript.txt';
+  link.download = '';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+
+function downloadRecap() {
+  if (!currentHistMeetingId) return;
+  const link = document.createElement('a');
+  link.href = '/meeting/' + currentHistMeetingId + '/recap.md';
+  link.download = '';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+
+// ── Open to-dos across all saved meetings ─────────────────────
+let _todoViewOpen = false;
+let _todoShowDone = false;
+let _answerHeld = false;
+
+function closeTodoView() {
+  _todoViewOpen = false;
+  document.getElementById('histTodoView').style.display = 'none';
+  document.getElementById('histList').style.display = '';
+  document.getElementById('histSearchBar').style.display = '';
+}
+
+async function openAllTodos() {
+  _todoViewOpen = true;
+  document.getElementById('histList').style.display = 'none';
+  document.getElementById('histAnswer').style.display = 'none';
+  document.getElementById('histSearchBar').style.display = 'none';
+  document.getElementById('histTodoView').style.display = '';
+  await loadAllTodos();
+}
+
+let _todoOwner = '';
+let _todoOverdueOnly = false;
+// The filters the Open to-dos screen is showing; the same query feeds the screen and the spreadsheet download.
+function openTodosQuery(forFile) {
+  const scope = typeof _projectFilter === 'string' ? _projectFilter : '';
+  return [_todoShowDone ? 'done=1' : '', scope ? 'project=' + encodeURIComponent(scope) : '', _todoOwner ? 'owner=' + encodeURIComponent(_todoOwner) : '',
+    _todoOverdueOnly ? 'overdue=1' : '', forFile ? 'today=' + todayLocal() : ''].filter(Boolean).join('&');
+}
+function downloadTodosCsv() {
+  const link = document.createElement('a');
+  link.href = '/todos/open.csv?' + openTodosQuery(true);
+  link.download = 'open-to-dos.csv';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+function setTodoFilter(kind, value) { if (kind === 'owner') _todoOwner = value; else _todoOverdueOnly = !!value; loadAllTodos(); }
+
+async function loadAllTodos() {
+  const view = document.getElementById('histTodoView');
+  view.innerHTML = '<p style="padding:12px;font-size:12px;color:var(--text3);">Loading your to-dos...</p>';
+  try {
+    const r = await fetch('/todos/open' + (openTodosQuery() ? '?' + openTodosQuery() : ''), { headers: { 'X-Meeteor-Today': todayLocal() } });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.message || 'failed');
+    renderAllTodos(d.items || [], d);
+  } catch (e) {
+    view.innerHTML = '<div class="hist-empty"><i class="ti ti-alert-triangle" aria-hidden="true"></i>The to-dos could not be loaded. Check that Meeteor is still running, then press Open to-dos again.<br><button class="btn small" onclick="closeTodoView()">Back to meetings</button></div>';
+  }
+}
+
+function renderAllTodos(items, meta) {
+  meta = meta || {};
+  const view = document.getElementById('histTodoView');
+  const head = '<div class="todo-view-hdr"><button class="btn small" onclick="closeTodoView()" title="Back to all meetings" aria-label="Back to all meetings"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>'
+    + '<h3><i class="ti ti-checklist" aria-hidden="true"></i> Open to-dos' + (projectScopeName() ? ' <span style="font-weight:400;color:var(--text2);">in ' + esc(projectScopeName()) + '</span>' : '') + '</h3>'
+    + '<label title="Also list items already ticked, so you can reopen them"><input type="checkbox" id="todoShowDone"' + (_todoShowDone ? ' checked' : '') + ' onchange="toggleShowDoneTodos(this.checked)"> Show completed</label></div>';
+  const realProject = projectScopeValue() && projectScopeValue() !== 'none';
+  const owners = meta.owners || [];
+  const filters = '<div class="todo-filters"><label>Owner <select id="todoOwnerFilter" onchange="setTodoFilter(\'owner\', this.value)" title="Show only the to-dos of one person">'
+    + '<option value="">Everyone</option>' + owners.map(o => '<option value="' + escAttr(o) + '"' + (o.toLowerCase() === _todoOwner.toLowerCase() ? ' selected' : '') + '>' + esc(o) + '</option>').join('')
+    + (meta.has_unassigned ? '<option value="(none)"' + (_todoOwner === '(none)' ? ' selected' : '') + '>No owner yet</option>' : '') + '</select></label>'
+    + '<label title="Show only items whose due date has passed"><input type="checkbox" id="todoOverdueOnly"' + (_todoOverdueOnly ? ' checked' : '') + ' onchange="setTodoFilter(\'overdue\', this.checked)"> Overdue only</label></div>';
+  const download = '<div class="todo-view-actions">'
+    + '<button class="btn small" onclick="downloadTodosCsv()" title="Download this list (owner, due date, meeting, project, to-do) as a spreadsheet file"><i class="ti ti-table-export" aria-hidden="true"></i> Download spreadsheet (.csv)</button>'
+    + (realProject ? '<button class="btn small" onclick="downloadProjectTodos()" title="Download one text file with every open to-do in this project"><i class="ti ti-file-download" aria-hidden="true"></i> Download these to-dos (.txt)</button>' : '') + '</div>';
+  if (!items.length) {
+    view.innerHTML = head + filters + download + '<div class="hist-empty"><i class="ti ti-circle-check" aria-hidden="true"></i>'
+      + (_todoOwner || _todoOverdueOnly ? 'No to-dos match these filters. Clear the owner or untick Overdue only to see more.'
+        : _todoShowDone ? 'None of your saved meetings has any action items yet.' : 'Nothing left to do. Every action item in your saved meetings is done, or none were saved.')
+      + '<br>Action items are saved with a meeting when you extract or type them in the live to-do list.</div>';
+    view._items = [];
+    return;
+  }
+  view.innerHTML = head + filters + download + items.map((t, i) => {
+    const when = t.meetingStartedAt ? new Date(t.meetingStartedAt).toLocaleDateString() : '';
+    return '<div class="todo-row' + (t.done ? ' done' : '') + '"><input type="checkbox" id="todoBox' + i + '"' + (t.done ? ' checked' : '')
+      + ' aria-label="Mark done: ' + esc(t.text) + '" onchange="tickTodo(' + i + ', this.checked)">'
+      + '<div class="todo-main"><div class="todo-text">' + esc(t.text) + '</div>' + todoMetaHtml(t, 'saveOpenTodoField', i) + '<div class="todo-from"><i class="ti ti-calendar" aria-hidden="true"></i> From '
+      + '<button class="src-link" onclick="openMeetingFromTodos(' + i + ')" title="Open this meeting">' + esc(t.meetingTitle) + '</button>' + (when ? '<span>' + esc(when) + '</span>' : '') + '</div></div></div>';
+  }).join('');
+  view._items = items;
+}
+
+async function saveOpenTodoField(i, field, el) {
+  const t = document.getElementById('histTodoView')._items && document.getElementById('histTodoView')._items[i];
+  if (!t) return;
+  const err = el.closest ? el.closest('.todo-meta').querySelector('.todo-err') : null;
+  if (err) err.textContent = '';
+  try {
+    const r = await fetch('/todos/update', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ meetingId: t.meetingId, id: t.id, index: t.index, text: t.text, [field]: el.value }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.message || 'Meeteor did not respond. Try again.');
+    await loadAllTodos();
+  } catch (e) {
+    el.value = t[field] || '';
+    if (err) err.textContent = 'Not saved: ' + e.message;
+  }
+}
+
+function toggleShowDoneTodos(on) { _todoShowDone = !!on; loadAllTodos(); }
+
+async function tickTodo(i, done) {
+  const t = document.getElementById('histTodoView')._items && document.getElementById('histTodoView')._items[i];
+  if (!t) return;
+  const box = document.getElementById('todoBox' + i);
+  try {
+    const r = await fetch('/todos/update', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ meetingId: t.meetingId, id: t.id, index: t.index, text: t.text, done }) });
+    if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.message || 'failed'); }
+    await loadAllTodos();
+  } catch (e) {
+    if (box) box.checked = !done;
+    alert('That change was not saved: ' + (e.message && e.message !== 'failed' ? e.message : 'Meeteor did not respond. Try again.'));
+  }
+}
+
+function openMeetingFromTodos(i) {
+  const t = document.getElementById('histTodoView')._items[i];
+  if (t) openMeetingById(t.meetingId, t.meetingTitle);
+}
+
+function openMeetingById(id, title) {
+  const answer = document.getElementById('histAnswer');
+  if (answer.style.display !== 'none') { _answerHeld = true; answer.style.display = 'none'; }
+  document.getElementById('histTodoView').style.display = 'none';
+  loadMeetingDetail(id, title);
+}
+
+// ── Ask a question about past meetings ────────────────────────
+// The question and short excerpts of matching saved meetings go to the user's AI provider, so while a live
+// meeting is running this follows the same consent rule as the live questions.
+const ASK_PAST_CONSENT_NOTICE = 'A meeting is in progress and its consent announcement is not recorded yet, so nothing can be sent to your AI provider. Press Start listening and finish the announcement, or end the meeting, then ask again.';
+
+async function askPastMeetings() {
+  const input = document.getElementById('histAskInput');
+  const question = (input.value || '').trim();
+  const box = document.getElementById('histAnswer');
+  if (!question) return;
+  box.style.display = '';
+  if (currentMeetingId && !mayShareMeetingText()) {
+    box.className = 'hist-answer notice';
+    box.textContent = ASK_PAST_CONSENT_NOTICE;
+    return;
+  }
+  const btn = document.getElementById('histAskBtn');
+  btn.disabled = true;
+  box.className = 'hist-answer busy';
+  box.textContent = 'Looking through your saved meetings and asking your AI… this can take up to a minute.';
+  try {
+    const r = await fetch('/meetings/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(typeof _projectFilter === 'string' && _projectFilter ? { question, projectId: _projectFilter } : { question }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      box.className = 'hist-answer error';
+      box.textContent = d.message || (d.error === 'trial_expired' || d.error === 'license_required'
+        ? 'Your trial or license does not currently allow AI answers. Open Settings to upgrade or activate.'
+        : 'The question could not be answered. Try again.');
+      return;
+    }
+    if (!d.answer) {
+      box.className = 'hist-answer notice';
+      box.textContent = d.message || 'No saved meeting matches that question.';
+      return;
+    }
+    box.className = 'hist-answer';
+    box.innerHTML = '<h4>Answer</h4><p>' + esc(d.answer) + '</p><h4>From these meetings</h4><ul>'
+      + d.sources.map(s => '<li><button class="src-link" onclick="openMeetingById(' + Number(s.id) + ', this.textContent)">' + esc(s.title) + '</button>'
+        + '<span class="src-date">' + esc(s.started_at ? new Date(s.started_at).toLocaleDateString() : '') + '</span></li>').join('')
+      + '</ul><div class="answer-note">Written by AI from short excerpts of those meetings. Open a meeting to check the answer against its transcript.</div>';
+  } catch (e) {
+    box.className = 'hist-answer error';
+    box.textContent = 'Meeteor did not respond, so the question was not answered. Check that the app is still running, then try again.';
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 function showRecordingPart(consentId) {
   document.getElementById('histVideo').src = '/recording/' + currentHistMeetingId + '?part=' + encodeURIComponent(consentId);
 }
 
 function showTab(tab) {
+  document.getElementById('histTodos').style.display = tab === 'todos' ? '' : 'none';
+  document.getElementById('tabTodos').classList.toggle('active', tab === 'todos');
   document.getElementById('histCards').style.display = tab === 'cards' ? '' : 'none';
   document.getElementById('histTranscript').style.display = tab === 'transcript' ? '' : 'none';
   document.getElementById('histRecording').style.display = tab === 'recording' ? '' : 'none';
@@ -1761,6 +2801,38 @@ async function deleteMeeting() {
 let todos = [];
 let todoOpen = true;
 
+function escAttr(s) { return esc(String(s === null || s === undefined ? '' : s)).replace(/"/g, '&quot;'); }
+function todayLocal() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function fmtDue(due) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(due || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : ''; }
+// 'Overdue' and 'Due soon' are written words with an icon, so they do not depend on colour.
+function dueBadge(t, today) {
+  if (!t || t.done || !t.due) return '';
+  const day = today || todayLocal();
+  const left = Math.round((Date.parse(t.due + 'T00:00:00Z') - Date.parse(day + 'T00:00:00Z')) / 86400000);
+  if (left < 0) return '<span class="badge-overdue" title="This was due on ' + escAttr(fmtDue(t.due)) + '"><i class="ti ti-alert-triangle" aria-hidden="true"></i> Overdue</span>';
+  if (left <= 3) return '<span class="badge-soon" title="Due on ' + escAttr(fmtDue(t.due)) + '"><i class="ti ti-clock" aria-hidden="true"></i> ' + (left === 0 ? 'Due today' : 'Due soon') + '</span>';
+  return '';
+}
+// The two optional boxes under a to-do. `handler` is the name of the function that saves a change.
+function todoMetaHtml(t, handler, key) {
+  const what = escAttr(t.text);
+  return '<div class="todo-meta"><label>Owner <input type="text" maxlength="80" value="' + escAttr(t.owner) + '" placeholder="Who?" aria-label="Owner of: ' + what + '" title="Who will do this (optional)" onchange="' + handler + '(' + key + ', \'owner\', this)"></label>'
+    + '<label>Due <input type="date" value="' + escAttr(t.due) + '" aria-label="Due date of: ' + what + '" title="When it is due (optional). Clear the box for no date." onchange="' + handler + '(' + key + ', \'due\', this)"></label>'
+    + dueBadge(t) + '<span class="todo-err" role="alert"></span></div>';
+}
+// Owner and date as one line of words, for the recap, the exports and the Last time panel.
+function ownerDueSuffix(t) { return t.owner || t.due ? ' (' + ownerDueText(t) + ')' : ''; }
+function ownerDueText(t) { return 'owner: ' + (t.owner || 'unassigned') + ', due: ' + (t.due || 'no date'); }
+
+function setTodoField(id, field, el) {
+  const item = todos.find(t => t.id === id);
+  if (!item) return;
+  const value = String(el.value || '').trim();
+  if (value) item[field] = value; else delete item[field];
+  renderTodos();
+  saveTodosToDb();
+}
+
 function toggleTodo() {
   todoOpen = !todoOpen;
   document.getElementById('todoBody').style.display = todoOpen ? '' : 'none';
@@ -1772,11 +2844,12 @@ function todoKeydown(e) {
   if (e.key === 'Enter') { e.preventDefault(); addTodo(); }
 }
 
-function addTodo(text) {
+function addTodo(text, extra) {
   const input = document.getElementById('todoInput');
   const t = (text || input.value).trim();
   if (!t) return;
-  todos.push({ id: Date.now(), text: t, done: false, time: new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) });
+  todos.push({ id: Math.max(Date.now(), ...todos.map(item => item.id + 1)), text: t, done: false, time: new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),
+    ...(extra && extra.owner ? { owner: extra.owner } : {}), ...(extra && extra.due ? { due: extra.due } : {}) });
   if (!text) input.value = '';
   renderTodos();
   saveTodosToDb();
@@ -1808,9 +2881,52 @@ function renderTodos() {
   body.innerHTML = todos.map(t => `
     <div class="todo-item" id="todo-${t.id}">
       <input type="checkbox" id="chk-${t.id}" ${t.done ? 'checked' : ''} onchange="toggleTodoDone(${t.id})" />
-      <label for="chk-${t.id}" class="${t.done ? 'done' : ''}">${esc(t.text)} <span style="font-size:10px;color:var(--text3);">${t.time}</span></label>
-      <button class="del-btn" onclick="deleteTodo(${t.id})" title="Remove"><i class="ti ti-x" aria-hidden="true"></i></button>
+      <div class="todo-main"><label for="chk-${t.id}" class="${t.done ? 'done' : ''}">${esc(t.text)} <span style="font-size:10px;color:var(--text3);">${t.time}</span>${carriedLabel(t)}</label>
+      ${todoMetaHtml(t, 'setTodoField', t.id)}</div>
+      <button class="del-btn" onclick="deleteTodo(${t.id})" title="Remove" aria-label="Remove this to-do"><i class="ti ti-x" aria-hidden="true"></i></button>
     </div>`).join('');
+}
+
+// The day the meeting started (where the customer sits), which 'Friday' or 'next week' is resolved against.
+function meetingDayForExtract() {
+  const started = typeof meetingStartedIso === 'string' ? new Date(meetingStartedIso) : null;
+  if (!started || isNaN(started)) return todayLocal();
+  return started.getFullYear() + '-' + String(started.getMonth() + 1).padStart(2, '0') + '-' + String(started.getDate()).padStart(2, '0');
+}
+
+function extractSystemPrompt() {
+  const day = meetingDayForExtract();
+  const weekday = new Date(day + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long' });
+  return 'Extract action items and to-dos from this meeting transcript. Return ONLY a JSON array of objects, no markdown and no explanation. '
+    + 'Each object is {"text": "...", "owner": "...", "due": "YYYY-MM-DD"}. "text" is one clear, concise action item starting with a verb. '
+    + '"owner" is the person who said they would do it or was clearly given it, as they were named (a first name is fine); use "" when nobody was clearly named. Never guess an owner. '
+    + '"due" is a date only when a deadline was clearly said, written as YYYY-MM-DD. The meeting took place on ' + day + ' (' + weekday + '): work out words like "Friday" or "next week" from that date, taking the first such day after the meeting. Use "" when no deadline was said. Never guess a date. '
+    + 'If no clear action items exist, return []. Example: [{"text":"Send the quote to the customer","owner":"Sam","due":"' + day + '"},{"text":"Schedule the Phase 1 kickoff","owner":"","due":""}]';
+}
+
+// Reads the AI's list. Each item needs text; an owner that is not short text, or a due date that is not a real
+// calendar date, is dropped (the item is kept without it). Plain strings from an older reply still work.
+function parseExtractedTodos(json) {
+  let list;
+  try { list = JSON.parse(json); } catch (_) { return null; }
+  if (!Array.isArray(list)) return null;
+  const out = [];
+  list.forEach(entry => {
+    const raw = typeof entry === 'string' ? { text: entry } : entry;
+    if (!raw || typeof raw.text !== 'string' || !raw.text.trim()) return;
+    const item = { text: raw.text.trim(), owner: '', due: '' };
+    if (typeof raw.owner === 'string') {
+      const owner = raw.owner.replace(/\s+/g, ' ').trim();
+      if (owner && owner.length <= 80 && !/^(none|null|n\/a|unknown|unassigned|nobody|tbd)$/i.test(owner)) item.owner = owner;
+    }
+    if (typeof raw.due === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.due.trim())) {
+      const [y, m, d] = raw.due.trim().split('-').map(Number);
+      const check = new Date(Date.UTC(y, m - 1, d));
+      if (check.getUTCFullYear() === y && check.getUTCMonth() === m - 1 && check.getUTCDate() === d) item.due = raw.due.trim();
+    }
+    out.push(item);
+  });
+  return out;
 }
 
 async function aiExtractTodos() {
@@ -1825,8 +2941,8 @@ async function aiExtractTodos() {
       method: 'POST', headers: {'Content-Type':'application/json'},
       body: JSON.stringify({
         model: 'claude-sonnet-4-20250514',
-        max_tokens: 600,
-        system: 'Extract action items and to-dos from this meeting transcript. Return ONLY a JSON array of strings — each string is one clear, concise action item starting with a verb. No markdown, no explanation. If no clear action items exist, return []. Example: ["Follow up with Chad on DOI migration timeline","Send integration architecture doc to Tyler","Schedule Phase 1 kickoff for week of July 13"]',
+        max_tokens: 900, meeteor: projectMeeteor({ memory: false }),
+        system: extractSystemPrompt(),
         messages: [{ role: 'user', content: 'Transcript:\n\n' + transcript.split(' ').slice(-400).join(' ') }]
       })
     });
@@ -1835,12 +2951,12 @@ async function aiExtractTodos() {
       let raw = data.content[0].text.trim().replace(/```json|```/g,'').trim();
       const arr = raw.match(/\[[\s\S]*\]/);
       if (arr) {
-        const items = JSON.parse(arr[0]);
-        if (Array.isArray(items)) {
+        const items = parseExtractedTodos(arr[0]);
+        if (items) {
           let added = 0;
           items.forEach(item => {
-            if (typeof item === 'string' && item.trim() && !todos.find(t => t.text === item.trim())) {
-              addTodo(item.trim());
+            if (!todos.find(t => t.text === item.text)) {
+              addTodo(item.text, item);
               added++;
             }
           });
@@ -1848,7 +2964,8 @@ async function aiExtractTodos() {
         }
       }
     }
-  } catch(e) { console.error('AI extract error:', e); }
+    else if (data.error) showApiError(data.error);
+  } catch(e) { showApiError(e.message); }
   btn.innerHTML = '<i class="ti ti-sparkles" aria-hidden="true"></i> Extract from transcript';
   btn.disabled = false;
 }
@@ -1857,32 +2974,102 @@ async function saveTodosToDb() {
   if (!currentMeetingId) return;
   // Store todos as JSON in a lightweight update
   try {
-    await fetch('/meeting/todos', {
+    const r = await fetch('/meeting/todos', {
       method: 'POST', headers: {'Content-Type':'application/json'},
       body: JSON.stringify({ id: currentMeetingId, todos: JSON.stringify(todos) })
     });
+    // The server checks each carried item and keeps its label; take that back so the list shows it.
+    const d = await r.json();
+    if (Array.isArray(d.todos)) {
+      let changed = false;
+      d.todos.forEach(saved => {
+        const mine = todos.find(t => t.id === saved.id);
+        if (mine && JSON.stringify(mine.carried) !== JSON.stringify(saved.carried)) { if (saved.carried) mine.carried = saved.carried; else delete mine.carried; changed = true; }
+      });
+      if (changed) renderTodos();
+    }
   } catch(e) {}
 }
 
-function exportTodos() {
-  if (!todos.length) return;
+function renderHistoryTodos() {
+  const today = todayLocal();
+  document.getElementById('histTodos').innerHTML = historyTodos.length
+    ? '<div class="hist-actions" style="padding:0 0 8px;border:none;"><button class="btn small" onclick="exportHistoryTodos()" title="Download the to-dos, with owner and due date, as a text file. Done items go under COMPLETED"><i class="ti ti-file-text" aria-hidden="true"></i> Export to-dos</button>'
+      + '<button class="btn small" onclick="downloadMeetingTodosIcs()" title="Download the to-dos as an .ics file for Outlook, with due dates. Done items are marked completed"><i class="ti ti-calendar-down" aria-hidden="true"></i> Export .ics</button></div>'
+      + '<p class="todo-hint" style="font-size:11px;color:var(--text3);margin:0 0 8px;">Optional: give any item an owner and a due date. Changes save as soon as you leave the box.</p>'
+      + historyTodos.map((t, i) => '<div class="todo-row' + (t.done ? ' done' : '') + '"><input type="checkbox"' + (t.done ? ' checked' : '')
+        + ' aria-label="Mark done: ' + escAttr(t.text) + '" onchange="tickHistoryTodo(' + i + ', this.checked)"><div class="todo-main"><span class="todo-text">' + esc(t.text) + '</span>'
+        + todoMetaHtml(Object.assign({}, t, { text: t.text }), 'saveHistoryTodoField', i) + '</div></div>').join('')
+    : '<p>No action items saved. Use Extract from transcript during a meeting, or type a to-do.</p>';
+}
+
+async function saveHistoryTodoField(i, field, el) {
+  const t = historyTodos[i];
+  if (!t) return;
+  const err = el.closest ? el.closest('.todo-meta').querySelector('.todo-err') : null;
+  if (err) err.textContent = '';
+  try {
+    const r = await fetch('/todos/update', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ meetingId: currentHistMeetingId, id: t.id === undefined ? null : t.id, index: i, text: t.text, [field]: el.value }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.message || 'Meeteor did not respond. Try again.');
+    if (d[field]) t[field] = d[field]; else delete t[field];
+    renderHistoryTodos();
+  } catch (e) {
+    el.value = t[field] || '';
+    if (err) err.textContent = 'Not saved: ' + e.message;
+    else alert('Not saved: ' + e.message);
+  }
+}
+
+function exportHistoryTodos() { exportTodos(historyTodos); }
+
+function downloadMeetingTodosIcs() {
+  if (!currentHistMeetingId) return;
+  const link = document.createElement('a');
+  link.href = '/meeting/' + currentHistMeetingId + '/todos.ics';
+  link.download = '';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+
+async function tickHistoryTodo(i, done) {
+  const t = historyTodos[i];
+  if (!t) return;
+  try {
+    const r = await fetch('/todos/update', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ meetingId: currentHistMeetingId, id: t.id === undefined ? null : t.id, index: i, text: t.text, done }) });
+    if (!r.ok) throw new Error('failed');
+    t.done = done;
+    const row = document.getElementById('histTodos').querySelectorAll('.todo-row')[i];
+    if (row) row.classList.toggle('done', done);
+  } catch (e) {
+    alert('That change was not saved: Meeteor did not respond. Try again.');
+    await loadMeetingDetail(currentHistMeetingId, document.getElementById('histDetailTitle').textContent);
+  }
+}
+
+function exportTodos(items = todos) {
+  if (!items.length) return;
   const lines = ['MEETING ACTION ITEMS', '===================', ''];
-  const open = todos.filter(t => !t.done);
-  const done = todos.filter(t => t.done);
+  const open = items.filter(t => !t.done);
+  const done = items.filter(t => t.done);
   if (open.length) {
     lines.push('OPEN:');
-    open.forEach(t => lines.push('  [ ] ' + t.text + ' (' + t.time + ')'));
+    open.forEach(t => lines.push('  [ ] ' + t.text + ownerDueSuffix(t) + (t.time ? ' (' + t.time + ')' : '')));
     lines.push('');
   }
   if (done.length) {
     lines.push('COMPLETED:');
-    done.forEach(t => lines.push('  [x] ' + t.text + ' (' + t.time + ')'));
+    done.forEach(t => lines.push('  [x] ' + t.text + ownerDueSuffix(t) + (t.time ? ' (' + t.time + ')' : '')));
   }
   const blob = new Blob([lines.join('\n')], {type:'text/plain'});
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = 'action-items.txt';
   a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 // ── PTT keyboard listeners
@@ -1916,6 +3103,8 @@ async function init() {
     localStorage.setItem('meetingCtx', document.getElementById('ctx').value);
   });
   loadDocuments();
+  checkInterruptedMeetings();
+  loadLiveProjects();
   populateMicList();
   stopViz();
   initLocalControlChannel();
@@ -1923,10 +3112,10 @@ async function init() {
   renderWakeBadge();
   prewarmPiper();
 
-  dbg('━━ Meetintel v' + APP_BUILD + ' ━━');
+  dbg('━━ Meeteor v' + APP_BUILD + ' ━━');
   const bb = document.getElementById('buildBadge');
   if (bb) bb.textContent = 'v' + APP_BUILD;
-  dbg('Meetintel ready — provider=' + (_userSettings.provider || 'openai') +
+  dbg('Meeteor ready — provider=' + (_userSettings.provider || 'openai') +
       ' model=' + (_userSettings.model || 'gpt-4o') +
       ' anthropicKey=' + (_userSettings.hasAnthropicKey ? '✓' : '✗') +
       ' tier=' + _userSettings.tier);
@@ -1974,7 +3163,7 @@ function setStatus(state, label) {
 }
 
 function toggleListen() {
-  listening ? stopListen() : startListen();
+  listening ? stopListen({ drain: true }) : startListen();
 }
 
 function setSttMode(mode) {
@@ -2000,7 +3189,7 @@ let _listenStarting = false;
 let _listenMode = null;   // the consent mode of the running listener
 
 async function startListen() {
-  if (listening || _listenStarting) return;
+  if (listening || _listenStarting || _listenDrainPromise) return;
   _listenStarting = true;
   try {
     const mode = sttMode === 'webspeech' ? 'webspeech' : 'microphone';
@@ -2122,7 +3311,7 @@ async function startWebSpeech(live) {
     for (let i = ev.resultIndex; i < ev.results.length; i++) {
       if (ev.results[i].isFinal) {
         const text = ev.results[i][0].transcript.trim();
-        dbg('Web Speech: ' + JSON.stringify(text));
+        dbg('Web Speech: received ' + text.length + ' characters');
         if (wordCount(text) >= 1) {
           transcript_final += text + ' ';
           pushTurn(text, iAmTalking);
@@ -2231,37 +3420,74 @@ async function startWhisper(live) {
 
 // MediaRecorder fallback — records CHUNK_SEC-second clips, decodes to PCM, sends to Whisper
 let mediaRecorder = null;
+let _mediaDecodePromise = Promise.resolve();
+let _listenDrainPromise = null;
+let _drainingListen = false;
 function startMediaRecorder() {
   if (!micStream) return;
   dbg('MediaRecorder started');
   const mimeType = ['audio/webm;codecs=opus','audio/webm','audio/ogg'].find(t => MediaRecorder.isTypeSupported(t)) || '';
   let chunks = [];
   mediaRecorder = new MediaRecorder(micStream, mimeType ? { mimeType } : {});
+  const recorder = mediaRecorder;
+  const recordingContext = audioCtx;
+  const live = consent.ticket('microphone', currentMeetingId);
   mediaRecorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
-  mediaRecorder.onstop = async () => {
-    if (!listening) return;
-    const blob = new Blob(chunks, { type: mediaRecorder.mimeType });
+  mediaRecorder.onstop = () => { _mediaDecodePromise = (async () => {
+    if ((!listening && !_drainingListen) || !live()) return;
+    const blob = new Blob(chunks, { type: recorder.mimeType });
     chunks = [];
     dbg('MediaRecorder chunk: ' + Math.round(blob.size/1024) + ' KB  decoding...');
     try {
       const ab = await blob.arrayBuffer();
-      const decoded = await audioCtx.decodeAudioData(ab);
+      const decoded = await recordingContext.decodeAudioData(ab);
       const pcm = decoded.getChannelData(0);
       dbg('Decoded: ' + pcm.length + ' samples @ ' + decoded.sampleRate + ' Hz');
-      queueChunk(pcm, iAmTalking, decoded.sampleRate);
+      if (live() && (listening || _drainingListen)) queueChunk(pcm, iAmTalking, decoded.sampleRate);
     } catch(e) { dbg('Decode error: ' + e.message); }
     // Restart
     if (listening && mediaRecorder) {
       mediaRecorder.start();
       setTimeout(() => { if (mediaRecorder?.state === 'recording') mediaRecorder.stop(); }, CHUNK_SEC * 1000);
     }
-  };
+  })(); };
   mediaRecorder.onerror = e => dbg('MediaRecorder error: ' + e.error);
   mediaRecorder.start();
   setTimeout(() => { if (mediaRecorder?.state === 'recording') mediaRecorder.stop(); }, CHUNK_SEC * 1000);
 }
 
-function stopListen() {
+// A normal Stop drains captured audio. Consent withdrawal still uses the immediate path below.
+function finishListening() {
+  if (_listenDrainPromise) return _listenDrainPromise;
+  _drainingListen = true;
+  const lastEvent = (target, name) => target ? new Promise(resolve => {
+    const timer = setTimeout(resolve, 3000);
+    target.addEventListener(name, () => { clearTimeout(timer); resolve(); }, { once: true });
+  }) : Promise.resolve();
+  const speechEnded = lastEvent(recognition, 'end');
+  const recorderEnded = mediaRecorder?.state === 'recording' ? lastEvent(mediaRecorder, 'stop') : Promise.resolve();
+  if (_sampleBuf.length && _hasSpeechInBuf) queueChunk(new Float32Array(_sampleBuf), iAmTalking, audioCtx?.sampleRate);
+  stopListen({ preserve: true });
+  const button = document.getElementById('listenBtn');
+  button.disabled = true;
+  setStatus('thinking', 'Finishing transcript…');
+  _listenDrainPromise = (async () => {
+    await Promise.all([speechEnded, recorderEnded]);
+    await _mediaDecodePromise;
+    while (_chunkProcessing) await new Promise(resolve => setTimeout(resolve, 25));
+    await autoSave();
+  })().finally(() => {
+    _drainingListen = false;
+    _listenDrainPromise = null;
+    button.disabled = false;
+    setStatus('', 'Stopped');
+  });
+  return _listenDrainPromise;
+}
+
+function stopListen({ drain = false, preserve = false } = {}) {
+  if (drain) return finishListening();
+  if (!preserve) _drainingListen = false;
   listening = false;
   if (recognition) { try { recognition.stop(); } catch(e) {} recognition = null; }
   if (mediaRecorder) { try { mediaRecorder.stop(); } catch(e) {} mediaRecorder = null; }
@@ -2271,7 +3497,8 @@ function stopListen() {
   audioCtx?.close(); audioCtx = null;
   micStream?.getTracks().forEach(t => t.stop()); micStream = null;
   analyserNode = null; _gainNode = null;
-  _chunkQueue = []; _sampleBuf = []; _silentSamplesRun = 0; _hasSpeechInBuf = false;
+  if (!preserve) _chunkQueue = [];
+  _sampleBuf = []; _silentSamplesRun = 0; _hasSpeechInBuf = false;
   clearInterval(tickInterval);
   setStatus('', 'Stopped');
   refineTurns(true);   // flush: refine any remaining turns, including the last
@@ -2291,7 +3518,7 @@ function initLocalControlChannel() {
   const source = new EventSource('/api/local/events');
   // Remote start never gives consent: without a record, startListen only opens the prompt.
   source.addEventListener('start-recording', () => { if (!listening) startListen(); });
-  source.addEventListener('stop-recording', () => { consent.cancelPrompt(); if (listening) stopListen(); });
+  source.addEventListener('stop-recording', () => { consent.cancelPrompt(); if (listening) stopListen({ drain: true }); });
   source.onerror = () => dbg('Local control channel disconnected - EventSource will auto-retry');
 }
 
@@ -2627,7 +3854,9 @@ function queueChunk(samples, isMe, nativeRate) {
   }
 
   dbg('Chunk: ' + samples.length + ' samples  rms=' + rms.toFixed(4) + '  active=' + (activeRatio*100).toFixed(0) + '%  → Whisper');
-  _chunkQueue.push({ samples, isMe, nativeRate: nativeRate || audioCtx?.sampleRate || CAPTURE_RATE });
+  const meetingId = currentMeetingId;
+  _chunkQueue.push({ samples, isMe, nativeRate: nativeRate || audioCtx?.sampleRate || CAPTURE_RATE,
+    meetingId, consentId: consent.current()?.consentId, live: consent.ticket('microphone', meetingId) });
   if (!_chunkProcessing) processChunkQueue();
 }
 
@@ -2677,17 +3906,16 @@ function isHallucinatedRepetition(text) {
 async function processChunkQueue() {
   _chunkProcessing = true;
   while (_chunkQueue.length) {
-    const { samples, isMe, nativeRate } = _chunkQueue.shift();
+    const { samples, isMe, nativeRate, meetingId, consentId, live } = _chunkQueue.shift();
     try {
       dbg('Transcribing ' + samples.length + ' samples @ ' + nativeRate + ' Hz → resampling to 16kHz');
       const resampled = await resampleTo16k(samples, nativeRate);
-      const live = consent.ticket('microphone', currentMeetingId);
       if (!live()) continue;   // consent ended: the audio is dropped, not sent
-      const consentId = consent.current().consentId;
       const resp = await fetch('/transcribe', {
+        signal: AbortSignal.timeout(45000),
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          meetingId: currentMeetingId, consentId,
+          meetingId, consentId,
           audio: encodeAudioBase64(resampled), sampleRate: CAPTURE_RATE, context: (document.getElementById('ctx')?.value || '')
         })
       });
@@ -2709,11 +3937,11 @@ async function processChunkQueue() {
       const { text } = await resp.json();
       await loadUserSettings(); // refresh trial counter
       if (!live()) continue;
-      dbg('Whisper result: ' + JSON.stringify(text));
+      dbg('Whisper: received ' + (text || '').length + ' characters');
       const clean = (text || '').replace(/\[.*?\]/g, '').replace(/\(.*?\)/g, '').trim();
       if (wordCount(clean) >= 1) {
         if (isHallucinatedRepetition(clean)) {
-          dbg('Discarded likely Whisper hallucination (repeated phrase): ' + JSON.stringify(clean.slice(0, 80)));
+          dbg('Discarded likely Whisper hallucination (repeated phrase)');
         } else {
           transcript_final += clean + ' ';
           pushTurn(clean, isMe);
@@ -2786,7 +4014,7 @@ function renderWakeBadge() {
   if (!el) return;
   const modeLabel = INJECTION_MODE === 'suggest-approve' ? 'Suggest & approve' : 'Ask-only';
   el.textContent = `🎙️ Say "${wakeWordName()}" · ${modeLabel}`;
-  el.title = `Say "${wakeWordName()}" to get an instant spoken answer (e.g. "${wakeWordName()}, what did we decide about the timeline?"). Mode: ${modeLabel}. Click to change.`;
+  el.title = `Say "${wakeWordName()}" to request a spoken answer (e.g. "${wakeWordName()}, what did we decide about the timeline?"). Mode: ${modeLabel}. Click to change.`;
 }
 // How proactive the board member is: 'ask-only' (default) only ever answers when
 // addressed; 'suggest-approve' also offers to speak up about competitor research
@@ -2841,7 +4069,7 @@ async function extractEntities(recentText) {
       researchedEntities.add(key.toLowerCase());
       researchEntity(key);
     }
-  } catch(e) { dbg('Entity extraction failed: ' + e.message); }
+  } catch(e) { dbg('Entity extraction failed'); }
 }
 
 async function researchEntity(entity) {
@@ -2870,14 +4098,14 @@ async function researchEntity(entity) {
     // the summary — confirmed empirically: a real call came back as 7 text
     // blocks, and the last one alone was only ", signaling a broader push...").
     const summary = (data?.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim();
-    if (!summary) { dbg('Entity research: no summary for ' + entity + ' — ' + JSON.stringify(data.error || data).slice(0, 150)); return; }
+    if (!summary) { dbg('Entity research returned no summary'); return; }
     await fetch('/api/meeting-cache', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ meetingId: currentMeetingId, category: 'competitor', key: entity, payload: { summary }, ttlMs: 30 * 60 * 1000 })
     });
-    dbg('Researched ' + entity + ': ' + summary.slice(0, 80));
+    dbg('Entity research completed');
     if (INJECTION_MODE === 'suggest-approve') showSuggestion(entity, summary);
-  } catch(e) { dbg('Entity research failed for ' + entity + ': ' + e.message); }
+  } catch(e) { dbg('Entity research failed'); }
 }
 
 // Folded into answerDirectQuestion()'s context — same "researched, handy for
@@ -2918,7 +4146,12 @@ function dismissSuggestion() {
 // Answers a question addressed directly to "Meeteor" — same RAG + live-ticker
 // context maybeAnalyze() builds, but a short conversational answer (meant to
 // be spoken) instead of a JSON insight-card array.
-async function answerDirectQuestion(question) {
+async function answerDirectQuestion(question, options = {}) {
+  // Nothing about the meeting leaves the browser before consent is recorded, not even the question.
+  if (!mayShareMeetingText()) {
+    if (options.typed) showAskNotice(ASK_CONSENT_NOTICE);
+    return;
+  }
   setPresenceState('thinking');
   const ctx = document.getElementById('ctx').value.trim();
 
@@ -2946,36 +4179,68 @@ async function answerDirectQuestion(question) {
 
 ${ctx ? 'CONTEXT:\n' + ctx : ''}${ragContext}${intelContext}${await meetingCompetitorContext()}
 
+RECENT MEETING TRANSCRIPT (discussion already heard; use this to answer questions about decisions):
+${transcript_final.slice(-4000)}
+
 Answer in 1-3 short sentences, conversationally — this will be read aloud, so no markdown, no bullet points, no code blocks. When using a document for a fact, name that document in the answer. If you don't have enough information to answer confidently, say so briefly rather than guessing.`;
 
   let answer;
+  let answerSources = [];
   if (!mayShareMeetingText()) { setPresenceState(listening ? 'listening' : 'idle'); return; }
   try {
     const resp = await fetch('/proxy', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: 'claude-sonnet-4-20250514', max_tokens: 300, system,
+        model: 'claude-sonnet-4-20250514', max_tokens: 300, system, meeteor: projectMeeteor(),
         messages: [{ role: 'user', content: question }]
       })
     });
     const data = await resp.json();
     answer = data?.content?.[0]?.text?.trim();
-    if (!answer) dbg('Addressed question: no answer returned — ' + JSON.stringify(data.error || data));
+    noteMemory(data?.meeteor);
+    if (answer) { const labelled = sourcesFromAnswer(answer, data?.meeteor); answer = labelled.text; answerSources = labelled.sources; }
+    if (!answer) {
+      dbg('Addressed question returned no answer');
+      if (options.typed) showAskNotice((typeof data?.error === 'string' && data.error) || data?.error?.message || 'The AI did not return an answer. Check your key in Settings and try again.');
+    }
   } catch(e) {
     dbg('Addressed question fetch failed: ' + e.message);
+    if (options.typed) showAskNotice('Meeteor did not respond, so the question was not answered. Try again.');
   }
   if (!answer) { setPresenceState(listening ? 'listening' : 'idle'); return; }
 
-  dbg('Addressed question answered — speaking: ' + answer.slice(0, 80));
+  dbg('Addressed question answered — preparing speech');
   // Independent try/catches: speaking is the primary behavior here, so a
   // failure logging the card (e.g. no meeting started, so nothing to persist
   // to) must never be able to silently prevent the answer from being spoken.
   try {
-    addCards([{ tag: 'board-member', title: question.length > 60 ? question.slice(0, 60) + '…' : question, body: answer }]);
+    addCards([{ tag: 'board-member', title: question.length > 60 ? question.slice(0, 60) + '…' : question, body: answer, _src: answerSources, sources: answerSources.map(m => m.id) }]);
   } catch(e) { dbg('Addressed question: card creation failed (speaking anyway): ' + e.message); }
   try {
     await speakAnswer(answer);
   } catch(e) { dbg('Addressed question: speakAnswer threw: ' + e.message); setPresenceState(listening ? 'listening' : 'idle'); }
+}
+
+// Typing a question is the same as saying "<wake word>, ...": same consent gate, same context, same card.
+// The spoken reply still honours Mute voice (speakAnswer -> spokenAudio).
+const ASK_CONSENT_NOTICE = 'Typed questions go to your AI provider, so they work only after the consent announcement is recorded. Press Start listening, finish the announcement, then ask again.';
+function showAskNotice(message) {
+  const el = document.getElementById('askNotice');
+  if (!el) return;
+  el.textContent = message || '';
+  el.classList.toggle('show', !!message);
+}
+function askKeydown(e) {
+  if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); submitTypedQuestion(); }
+}
+async function submitTypedQuestion() {
+  const input = document.getElementById('askInput');
+  const question = (input.value || '').trim();
+  if (!question) return;
+  if (!mayShareMeetingText()) { showAskNotice(ASK_CONSENT_NOTICE); return; }   // the text stays in the box
+  showAskNotice('');
+  input.value = '';
+  await answerDirectQuestion(question, { typed: true });
 }
 
 // Speaks the answer via local Piper TTS (WASM, runs on-device — no cloud API,
@@ -2988,9 +4253,21 @@ Answer in 1-3 short sentences, conversationally — this will be read aloud, so 
 const PIPER_VOICE = 'en_US-norman-medium';
 let _speaking = false;
 let _piperModule = null;
+let _piperSession = null;
 async function getPiper() {
   if (!_piperModule) _piperModule = await import('/vendor/piper/piper-tts-web.js');
   return _piperModule;
+}
+async function synthesizeSpeech(text) {
+  const piper = await getPiper();
+  if (!_piperSession) {
+    _piperSession = piper.TtsSession.create({ voiceId: PIPER_VOICE, wasmPaths: {
+      onnxWasm: location.origin + '/vendor/onnxruntime-web/',
+      piperWasm: piper.WASM_BASE + '.wasm',
+      piperData: piper.WASM_BASE + '.data'
+    }}).catch(error => { _piperSession = null; throw error; });
+  }
+  return (await _piperSession).predict(text);
 }
 // Pre-warm: downloads the voice model once (a few MB, cached by the library
 // in OPFS) so the first real question doesn't pay that cost. Fire-and-forget.
@@ -3000,7 +4277,7 @@ function prewarmPiper() {
   })).catch(e => dbg('Piper pre-warm failed: ' + e.message));
 }
 const spokenAudio = createSpokenAudio({
-  synthesize: async text => (await getPiper()).predict({ text, voiceId: PIPER_VOICE }),
+  synthesize: synthesizeSpeech,
   createAudio: url => new Audio(url),
   createUrl: wav => URL.createObjectURL(wav),
   revokeUrl: url => URL.revokeObjectURL(url),
@@ -3095,15 +4372,18 @@ async function testAI() {
     const data = await resp.json();
     if (data.content?.[0]?.text) {
       dbg('✓ AI test passed — response: ' + data.content[0].text.trim());
+      btn.textContent = 'AI connected';
     } else if (data.error) {
       const { title, body: b } = friendlyApiError(data.error);
       dbg('✗ AI test FAILED — ' + title + ': ' + b);
       showApiError(data.error);
     } else {
       dbg('✗ AI test unexpected response: ' + JSON.stringify(data).substring(0, 100));
+      showApiError('The AI service returned an empty response. Check the selected model and try again.');
     }
   } catch(e) {
     dbg('✗ AI test error: ' + e.message);
+    showApiError(e.message);
   }
   btn.disabled = false;
 }
@@ -3211,7 +4491,7 @@ If nothing noteworthy, return [].`;
       headers: {'Content-Type':'application/json'},
       body: JSON.stringify({
         model: 'claude-sonnet-4-20250514',
-        max_tokens: maxTokens,
+        max_tokens: maxTokens, meeteor: projectMeeteor(),
         system,
         messages: [{role:'user', content:'Recent transcript (~200 words):\n\n"' + recent + '"\n\nSurface relevant insight cards.'}]
       })
@@ -3231,15 +4511,16 @@ If nothing noteworthy, return [].`;
       if (arrMatch) {
         try {
           const items = JSON.parse(arrMatch[0]);
-          if (Array.isArray(items) && items.length) addCards(items);
+          noteMemory(data.meeteor);
+          if (Array.isArray(items) && items.length) { attachCardSources(items, data.meeteor); addCards(items); }
           else dbg('Analysis: no cards generated');
-        } catch(e) { dbg('Card parse error: ' + e.message); }
+        } catch(e) { dbg('AI card response could not be parsed'); }
       } else {
-        dbg('Analysis: model returned no JSON array — ' + raw.substring(0,80));
+        dbg('Analysis: model returned no JSON array');
       }
     } else if (data.error) {
       const msg = typeof data.error === 'string' ? data.error : (data.error.message || JSON.stringify(data.error));
-      dbg('API error: ' + msg);
+      dbg('AI request failed; see the error card');
       setStatus('error', 'AI error — check Settings');
       showApiError(msg);
     }
@@ -3270,7 +4551,7 @@ function addCards(items) {
     el.dataset.born = Date.now();                       // for auto-clear timer
     el.dataset.raw = c.body || '';                      // raw body text — for future appends + persistence
     el.dataset.title = (c.title || '').trim().toLowerCase();
-    el.innerHTML = `<div class="card-actions"><button class="card-btn pin-btn" title="Pin" onclick="pinCard(this)"><i class="ti ti-pin" aria-hidden="true"></i></button><button class="card-btn del-btn" title="Delete" onclick="deleteCard(this)"><i class="ti ti-trash" aria-hidden="true"></i></button></div><span class="tag tag-${esc(c.tag||'general')}">${esc((c.tag||'general').replace('-',' '))}</span><div class="card-title">${esc(c.title||'')}</div><div class="card-body">${fmtBody(c.body||'')}</div>`;
+    el.innerHTML = `<div class="card-actions"><button class="card-btn pin-btn" title="Pin" onclick="pinCard(this)"><i class="ti ti-pin" aria-hidden="true"></i></button><button class="card-btn del-btn" title="Delete" onclick="deleteCard(this)"><i class="ti ti-trash" aria-hidden="true"></i></button></div><span class="tag tag-${esc(c.tag||'general')}">${esc((c.tag||'general').replace('-',' '))}</span><div class="card-title">${esc(c.title||'')}</div><div class="card-body">${fmtBody(c.body||'')}</div>${sourceLine(c._src)}`;
     applySearchToCard(el);                              // respect an active filter
     // newest unpinned card goes to the top of the unpinned group (below any pins)
     area.insertBefore(el, area.querySelector('.card:not(.pinned)'));
@@ -3454,7 +4735,7 @@ function friendlyApiError(raw) {
     return { title: 'API account out of credits', body: 'Your API account has no remaining credits. Top up at console.anthropic.com or platform.openai.com, then try again.', action: null };
   }
   if (s.includes('rate limit') || s.includes('rate_limit') || s.includes('too many requests')) {
-    return { title: 'Rate limited', body: 'Too many requests were sent. Analysis will retry automatically — no action needed.', action: null };
+    return { title: 'Rate limited', body: 'Too many requests were sent. Wait a moment and try again; automatic analysis resumes as new speech arrives.', action: null };
   }
   if (s.includes('model') && (s.includes('not found') || s.includes('does not exist') || s.includes('invalid model'))) {
     return { title: 'Model not available', body: 'The selected AI model is unavailable. Open Settings and choose a different model.', action: 'settings' };
@@ -3482,22 +4763,11 @@ function showSetupCard() {
   area.innerHTML = '';
   const el = document.createElement('div');
   el.className = 'card';
+  el.id = 'setupCard';
   el.style.cssText = 'border-color:rgba(99,102,241,0.4)';
-  el.innerHTML = `<span class="tag" style="background:rgba(99,102,241,0.15);color:#6366f1">setup needed</span><div class="card-title">Add an API key to get started</div><div class="card-body">Meetintel needs an Anthropic or OpenAI key to generate insight cards. Your key is stored on this server only — never shared.<br><button id="_setupBtn" style="margin-top:8px;font-size:11px;padding:4px 12px;border-radius:6px;border:1px solid rgba(99,102,241,0.4);background:rgba(99,102,241,0.1);color:#6366f1;cursor:pointer">Open Settings →</button></div>`;
+  el.innerHTML = `<span class="tag" style="background:rgba(99,102,241,0.15);color:#6366f1">setup needed</span><div class="card-title">Add an API key to get started</div><div class="card-body">Meeteor needs an Anthropic or OpenAI key to generate insight cards. Your key is stored in this server’s database and sent to the selected provider to authenticate requests. Meeting text and relevant document excerpts are sent for AI features.<br><button id="_setupBtn" style="margin-top:8px;font-size:11px;padding:4px 12px;border-radius:6px;border:1px solid rgba(99,102,241,0.4);background:rgba(99,102,241,0.1);color:#6366f1;cursor:pointer">Open Settings →</button></div>`;
   el.querySelector('#_setupBtn').onclick = openSettings;
   area.appendChild(el);
-}
-
-function showNoOpenAIKeyBanner() {
-  const area = document.getElementById('cards');
-  const el = document.createElement('div');
-  el.className = 'card';
-  el.style.cssText = 'border-color:rgba(234,179,8,0.4)';
-  el.innerHTML = `<span class="tag" style="background:rgba(234,179,8,0.15);color:#ca8a04">transcription</span><div class="card-title">Whisper needs an OpenAI key</div><div class="card-body">You're using an Anthropic key — Whisper transcription requires a separate OpenAI key. Either add an OpenAI key in Settings, or switch to <strong>Web Speech</strong> mode (free, no key needed).<br><button id="_wsBtnA" style="margin-top:8px;font-size:11px;padding:4px 12px;border-radius:6px;border:1px solid rgba(99,102,241,0.4);background:rgba(99,102,241,0.1);color:#6366f1;cursor:pointer;margin-right:6px">Switch to Web Speech</button><button id="_wsBtnB" style="margin-top:8px;font-size:11px;padding:4px 12px;border-radius:6px;border:1px solid rgba(234,179,8,0.4);background:rgba(234,179,8,0.1);color:#ca8a04;cursor:pointer">Open Settings</button></div>`;
-  el.querySelector('#_wsBtnA').onclick = () => { setSttMode('webspeech'); startListen(); };
-  el.querySelector('#_wsBtnB').onclick = openSettings;
-  area.querySelector('.ph-cards')?.remove();
-  area.insertBefore(el, area.firstChild);
 }
 
 function showThinking() {
@@ -3760,17 +5030,19 @@ function exportTodosIcs() {
   const open = todos.filter(t => !t.done);
   if (!open.length) { alert('No open to-do items.'); return; }
   const now = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-  const title = document.getElementById('meetingTitle')?.value.trim() || 'Meetintel Tasks';
+  const title = document.getElementById('meetingTitle')?.value.trim() || 'Meeteor Tasks';
   const vtodos = open.map((t, i) => [
     'BEGIN:VTODO',
     'UID:meeteor-' + (Date.now() + i) + '@meeteor',
     'DTSTAMP:' + now,
     icsFold('SUMMARY:' + icsEscape(t.text)),
+    ...(/^\d{4}-\d{2}-\d{2}$/.test(t.due || '') ? ['DUE;VALUE=DATE:' + t.due.replace(/-/g, '')] : []),
+    ...(t.owner ? [icsFold('DESCRIPTION:' + icsEscape('Owner: ' + t.owner))] : []),
     'STATUS:NEEDS-ACTION',
     'PRIORITY:5',
     'END:VTODO'
   ].join('\r\n')).join('\r\n');
-  const ics = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Meetintel//Tasks//1.0//EN\r\nCALSCALE:GREGORIAN\r\n' + vtodos + '\r\nEND:VCALENDAR\r\n';
+  const ics = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Meeteor//Tasks//1.0//EN\r\nCALSCALE:GREGORIAN\r\n' + vtodos + '\r\nEND:VCALENDAR\r\n';
   const blob = new Blob([ics], { type: 'text/calendar' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -3836,6 +5108,9 @@ async function loadUserSettings() {
   try {
     const r = await fetch('/user/settings').then(r => r.json());
     _userSettings = r;
+    if (r.provider === 'anthropic' ? r.hasAnthropicKey : r.hasOpenaiKey) {
+      document.getElementById('setupCard')?.remove();
+    }
     updateTrialBadge();
   } catch(e) {}
 }
@@ -3891,7 +5166,7 @@ function updateModelOptions() {
   const modelSel = document.getElementById('settingsModel');
   const models = provider === 'anthropic' ? CLAUDE_MODELS : OPENAI_MODELS;
   modelSel.innerHTML = models.map(m => `<option value="${m.id}">${m.name}</option>`).join('');
-  if (_userSettings.model) modelSel.value = _userSettings.model;
+  if (models.some(m => m.id === _userSettings.model)) modelSel.value = _userSettings.model;
 }
 
 async function saveSettings() {
@@ -3917,10 +5192,9 @@ async function saveSettings() {
   renderWakeBadge();
   const store = async () => {
     const res = await fetch('/user/settings', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
-    if (res.status === 400) {
-      alert((await res.json()).error);
-      btn.disabled = false; btn.textContent = 'Save';
-      return;
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({}));
+      throw new Error(error.error || 'Settings could not be saved. Please try again.');
     }
     await loadUserSettings();
     loadStockBadge();
@@ -3929,8 +5203,14 @@ async function saveSettings() {
   };
   // A new provider or key can send meeting data somewhere new: stop before saving, then ask again.
   const newDestination = body.provider !== _userSettings.provider || !!ak || !!ok;
-  if (newDestination) await reaskConsent('destination_changed', store);
-  else await store();
+  try {
+    if (newDestination) await reaskConsent('destination_changed', store);
+    else await store();
+  } catch (e) {
+    alert('Settings were not saved: ' + e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = 'Save';
+  }
 }
 
 function openPaywall() {
@@ -3982,7 +5262,7 @@ init();
   <div class="overlay-card">
     <button class="overlay-close" onclick="closeSettings()">×</button>
     <h3>Settings</h3>
-    <p class="sub">Configure your AI provider and API keys. Keys are stored server-side only.</p>
+    <p class="sub">Configure your AI provider and API keys. Keys are saved in the server database and used to authenticate provider requests. AI features send meeting text and relevant document excerpts to the selected cloud provider.</p>
 
     <div class="settings-row">
       <label>AI Provider</label>
@@ -3996,7 +5276,7 @@ init();
       <select id="settingsModel"></select>
     </div>
     <div class="settings-row">
-      <label>Wake word <span style="font-weight:400;color:var(--text3)">(say this to get an instant spoken answer, e.g. "Craig, what did we decide about the timeline")</span></label>
+      <label>Wake word <span style="font-weight:400;color:var(--text3)">(say this to request a spoken answer, e.g. "Craig, what did we decide about the timeline")</span></label>
       <input type="text" id="settingsWakeWord" placeholder="Craig" autocomplete="off" />
     </div>
     <div class="settings-row">
