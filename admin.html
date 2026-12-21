@@ -199,33 +199,14 @@ hr { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
     <!-- Licenses -->
     <div class="page" id="page-licenses">
       <h2>License Keys</h2>
-      <p class="page-sub">Generate and verify Meetintel license keys.</p>
-
-      <div class="section">
-        <div class="section-title">Generate Key</div>
-        <div class="row" style="align-items:flex-start">
-          <div>
-            <label for="keyType">Plan</label>
-            <select id="keyType">
-              <option value="lifetime">Lifetime ($119)</option>
-              <option value="annual">Annual ($29.95/yr)</option>
-            </select>
-          </div>
-          <div class="btn-wrap">
-            <button class="btn btn-primary" onclick="generateKey()">Generate</button>
-          </div>
-        </div>
-        <label>Generated Key</label>
-        <div class="key-output empty" id="genKeyOutput">Key will appear here after generation.</div>
-        <button class="btn btn-secondary" onclick="copyGenKey()" id="copyGenBtn" disabled>Copy key</button>
-      </div>
+      <p class="page-sub">Check a license key. Keys are issued by the Bandera Pass Labs store at purchase; this app only verifies them.</p>
 
       <div class="section">
         <div class="section-title">Verify Key</div>
         <label for="verifyInput">License Key</label>
         <div class="row" style="align-items:flex-start">
           <div>
-            <input type="text" id="verifyInput" placeholder="MEETINTEL2-..." style="margin-bottom:0" />
+            <input type="text" id="verifyInput" placeholder="Paste a license key" style="margin-bottom:0" />
           </div>
           <div class="btn-wrap" style="margin-bottom:0">
             <button class="btn btn-secondary" onclick="verifyKey()">Verify</button>
@@ -288,7 +269,6 @@ hr { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
 <div class="toast" id="toast"></div>
 
 <script>
-let genKey = '';
 
 function showPage(name, btn) {
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
@@ -328,28 +308,8 @@ async function loadStats() {
   document.getElementById('sUptime').textContent = fmtUptime(r.uptime);
   const cf = document.getElementById('configStatus');
   cf.innerHTML = [
-    `<span class="pill ${r.stripeConfigured ? 'ok' : 'warn'}">Stripe ${r.stripeConfigured ? 'configured' : 'not configured'}</span>`,
-    `<span class="pill ${r.licenseSigningReady ? 'ok' : 'warn'}">License signing ${r.licenseSigningReady ? 'ready' : 'not ready'}</span>`
+    `<span class="pill ${r.stripeConfigured ? 'ok' : 'warn'}">Stripe ${r.stripeConfigured ? 'configured' : 'not configured'}</span>`
   ].join('');
-}
-
-async function generateKey() {
-  const type = document.getElementById('keyType').value;
-  const r = await fetch('/admin/generate-key', {
-    method: 'POST', headers: {'Content-Type':'application/json'},
-    body: JSON.stringify({ type })
-  }).then(r => r.json());
-  if (!r.key) { toast(r.error || 'Could not generate a key.', 6000); return; }
-  genKey = r.key;
-  const el = document.getElementById('genKeyOutput');
-  el.classList.remove('empty');
-  el.textContent = genKey;
-  document.getElementById('copyGenBtn').disabled = false;
-}
-
-function copyGenKey() {
-  if (!genKey) return;
-  navigator.clipboard.writeText(genKey).then(() => toast('Key copied to clipboard'));
 }
 
 async function verifyKey() {
@@ -362,12 +322,11 @@ async function verifyKey() {
   const el = document.getElementById('verifyResult');
   el.style.display = '';
   if (r.valid) {
-    const issued = new Date(r.purchasedAt).toLocaleString();
     el.className = 'verify-result valid';
-    el.textContent = `Valid ${r.plan} license — issued ${issued}`;
+    el.textContent = `Valid ${r.payload.edition} license, issued ${r.payload.issued}`;
   } else {
     el.className = 'verify-result invalid';
-    el.textContent = 'Invalid or tampered license key.';
+    el.textContent = r.message;
   }
 }
 
@@ -419,8 +378,7 @@ async function loadUsers() {
         <td style="padding:8px 12px;border-bottom:1px solid var(--border)">${Math.round((u.trialSecondsUsed||0)/60)} min</td>
         <td style="padding:8px 12px;border-bottom:1px solid var(--border)">${u.createdAt?new Date(u.createdAt).toLocaleDateString():''}</td>
         <td style="padding:8px 12px;border-bottom:1px solid var(--border)">
-          ${u.tier!=='paid'?`<button class="btn btn-secondary" style="font-size:12px;padding:5px 10px" onclick="grantLicense(${u.id},'lifetime')">Grant lifetime</button>`:''}
-          <button class="btn btn-secondary" style="font-size:12px;padding:5px 10px;margin-left:4px" onclick="resetPassword(${u.id},'${u.email}')">Reset pwd</button>
+          <button class="btn btn-secondary" style="font-size:12px;padding:5px 10px" onclick="resetPassword(${u.id},'${u.email}')">Reset pwd</button>
         </td>
       </tr>`).join('')}
     </tbody>
@@ -450,13 +408,6 @@ async function loadResetLinks() {
         <button class="btn btn-secondary" style="font-size:11px;padding:4px 10px;flex-shrink:0" onclick="navigator.clipboard.writeText('${l.url}');toast('Copied!')">Copy</button>
       </div>
     </div>`).join('');
-}
-
-async function grantLicense(userId, type) {
-  const r = await fetch('/admin/grant-license', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ targetUserId: userId, licenseType: type }) }).then(r=>r.json());
-  if (!r.key) { toast(r.error || 'Could not grant a license.', 6000); return; }
-  toast('License granted — key: ' + r.key.substring(0, 24) + '…');
-  loadUsers();
 }
 
 loadStats();
