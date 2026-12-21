@@ -36,6 +36,8 @@ test('a key for another product is refused', async () => {
   const result = await testLicensing().verify(fixtures.other_product);
   assert.equal(result.valid, false);
   assert.equal(result.reason, 'wrong_product');
+  // The license id is internal: the refusal a customer reads must not print it.
+  assert.doesNotMatch(result.message, new RegExp(PRODUCT, 'i'));
 });
 
 test('a tampered key is refused', async () => {
@@ -151,6 +153,7 @@ test('the desktop app refuses a tampered key and a key for another product', asy
     const res = await app.request('/license/activate', { key });
     assert.equal(res.status, 400, key);
     assert.ok(res.json.error);
+    assert.doesNotMatch(res.json.error, new RegExp(PRODUCT, 'i'), key);
   }
   assert.equal((await app.request('/license/status')).json.licensed, false);
   assert.ok(!fs.existsSync(path.join(app.dir, 'license.key')));
