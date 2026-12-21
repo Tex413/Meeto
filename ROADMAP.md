@@ -48,7 +48,7 @@ Pivot from "hosted multi-user SaaS" to:
 - **Launch:** `npm run electron`. (Transcription needs the Phase-3 native rebuild; UI + non-Whisper features work now.)
 
 ### Phase 2 — Licensing  ✅ DONE (commit 33fe5f7)
-- **Superseded (task #35400):** keys are softBoss license format 1 (`VB-...`), issued by the Bandera Pass Labs store and verified offline by `vendor/softboss-license` against key id `k2026`, product `verbatimely`. The MEETINTEL2 scheme and `tools/sign-license.js` are gone. Stored at `DATA_DIR/license.key`.
+- **Superseded (task #35400):** keys are softBoss license format 1 (`VB-...`), issued by the Bandera Pass Labs store and verified offline by `vendor/softboss-license` against key id `k2026`, using the product id in `license.js`. The MEETINTEL2 scheme and `tools/sign-license.js` are gone. Stored at `DATA_DIR/license.key`.
 - Desktop gating: unlicensed → `/` serves `activate.html`; `/transcribe`, `/transcribe/refine`, `/proxy` → 402. Endpoints `/license/status`, `/license/activate`. All gates behind `DESKTOP_MODE` (web demo unaffected).
 - TODO later: surface license status/deactivate in Settings; enforce `updatesUntil` for update-gating (currently any valid sig = licensed).
 
