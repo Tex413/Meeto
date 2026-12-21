@@ -51,7 +51,7 @@ Offer it later as a differentiator. It stays a product pillar; this changes only
 Approving a price does not make the product ready to sell:
 
 1. **A paid customer cannot activate the desktop app.** Checkout calls `generateLicenseKey`, which makes an HMAC
-   `MEETINTEL-` key. The desktop app accepts only an Ed25519 `MEETINTEL2-` key. On 2026-11-25 both functions were
+   (Resolved by task #35400: keys are now softBoss license format 1, issued by the store. Historical text follows.)    `MEETINTEL-` key. The desktop app accepts only an Ed25519 `MEETINTEL2-` key. On 2026-11-25 both functions were
    run from `server.js` (lifetime and annual): `verifyLicenseV2` rejected both keys. Fixing this includes deciding
    where the private signing key is held, which `ROADMAP.md` leaves with the owner.
 2. `landing.html` promises "Lifetime updates included" and "All current & future features". If approved, this becomes
