@@ -182,7 +182,7 @@ test('the page control stops the page\'s own speakAnswer and keeps it silent', a
 
   await context.speakAnswer('hello');
   assert.equal(context._speaking, true);
-  assert.equal(sessionOptions.wasmPaths.onnxWasm, 'http://localhost:7432/vendor/onnx/');
+  assert.equal(sessionOptions.wasmPaths.onnxWasm, 'http://localhost:7432/vendor/onnxruntime-web/');
 
   context.toggleVoiceMute();
   assert.equal(clips[0].paused, 1);

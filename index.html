@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script type="importmap">{"imports":{"onnxruntime-web/wasm":"/vendor/piper-ort-shim.js"}}</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Meeteor</title>
-<script type="importmap">{"imports":{"onnxruntime-web/wasm":"/vendor/onnx/ort.wasm.min.mjs"}}</script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
 <style>
 :root {
@@ -1119,7 +1119,7 @@ html, body {
     <div class="ctrl-sep"></div>
     <div class="ctrl-group">
       <label><i class="ti ti-ear" aria-hidden="true"></i> Mode</label>
-      <button class="mode-btn" id="btnListenOthers" onclick="setMode('others')" title="Only generate cards for what other people say">Others only</button>
+      <button class="mode-btn" id="btnListenOthers" onclick="setMode('others')" title="Hold Space to mark your own lines in the transcript; your words are still used for cards">Others only</button>
       <button class="mode-btn active" id="btnListenAll" onclick="setMode('all')" title="Generate cards for everyone including yourself">Everyone</button>
       <button class="mode-btn" id="btnFactCheck" onclick="setMode('factcheck')" title="Fact-check your own statements">Fact-check me</button>
     </div>
@@ -1439,7 +1439,7 @@ function setMode(mode) {
   const hint = document.getElementById('pttHint');
   hint.textContent = mode === 'factcheck'
     ? 'Hold Space = your voice (fact-checked)'
-    : 'Hold Space = your voice (ignored for cards)';
+    : 'Hold Space = mark your voice (still used for cards)';
 }
 
 function updateInterval(val) {
@@ -3089,7 +3089,7 @@ document.addEventListener('keyup', e => {
       hint.classList.remove('active');
       hint.textContent = speakerMode === 'factcheck'
         ? 'Hold Space = your voice (fact-checked)'
-        : 'Hold Space = your voice (ignored for cards)';
+        : 'Hold Space = mark your voice (still used for cards)';
     }
   }
 });
@@ -4182,7 +4182,7 @@ ${ctx ? 'CONTEXT:\n' + ctx : ''}${ragContext}${intelContext}${await meetingCompe
 RECENT MEETING TRANSCRIPT (discussion already heard; use this to answer questions about decisions):
 ${transcript_final.slice(-4000)}
 
-Answer in 1-3 short sentences, conversationally — this will be read aloud, so no markdown, no bullet points, no code blocks. If you don't have enough information to answer confidently, say so briefly rather than guessing.`;
+Answer in 1-3 short sentences, conversationally — this will be read aloud, so no markdown, no bullet points, no code blocks. When using a document for a fact, name that document in the answer. If you don't have enough information to answer confidently, say so briefly rather than guessing.`;
 
   let answer;
   let answerSources = [];
@@ -4249,7 +4249,8 @@ async function submitTypedQuestion() {
 // speechSynthesis, which sounded mechanical — Piper is meaningfully more
 // natural while staying local/free. Runs on CPU (the user chose this over a
 // GPU-accelerated path, which would've needed a Python/CUDA subprocess).
-const PIPER_VOICE = 'en_US-ryan-high';
+// The voice must allow commercial use; many Piper voices do not (see docs/marketing/captures/README.md).
+const PIPER_VOICE = 'en_US-norman-medium';
 let _speaking = false;
 let _piperModule = null;
 let _piperSession = null;
@@ -4261,7 +4262,7 @@ async function synthesizeSpeech(text) {
   const piper = await getPiper();
   if (!_piperSession) {
     _piperSession = piper.TtsSession.create({ voiceId: PIPER_VOICE, wasmPaths: {
-      onnxWasm: location.origin + '/vendor/onnx/',
+      onnxWasm: location.origin + '/vendor/onnxruntime-web/',
       piperWasm: piper.WASM_BASE + '.wasm',
       piperData: piper.WASM_BASE + '.data'
     }}).catch(error => { _piperSession = null; throw error; });

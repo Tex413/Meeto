@@ -14,7 +14,7 @@ const KEY = 'synthetic-admin-key-for-tests-only';
 const ENV = { AGENTA_URL: 'http://127.0.0.1:5999', AGENTA_ADMIN_KEY: KEY };
 const noNetwork = async () => { throw new Error('unexpected network call'); };
 
-// Follows Agenta's id rules: lineup/docs upserts by the given id; admin/articles creates on an empty id,
+// Follows Agenta's id rules: lineup/docs upserts by the given id and stores it unpublished; admin/articles creates on an empty id,
 // updates a known id and answers 404 to an unknown one. `cite` picks the article id a reply cites.
 function fakeAgenta({ tenants = [], articles = [], cite = () => [] } = {}) {
   const db = { tenants: [...tenants], articles: [...articles], cases: [] };
@@ -34,7 +34,7 @@ function fakeAgenta({ tenants = [], articles = [], cite = () => [] } = {}) {
     }
     if (route === '/api/lineup/docs') {
       for (const item of body.articles) {
-        const saved = { ...item, tenantId: body.tenantId, product: body.product, version: body.version, sku: '' };
+        const saved = { ...item, tenantId: body.tenantId, product: body.product, version: body.version, sku: '', published: false };
         const index = db.articles.findIndex((a) => a.id === saved.id && a.tenantId === saved.tenantId);
         if (index < 0) db.articles.push(saved); else db.articles[index] = saved;
       }
@@ -86,6 +86,7 @@ test('the first sync creates the tenant and each article; a repeat sync writes n
   assert.equal(first.tenantCreated, true);
   assert.equal(first.created, set.articles.length);
   assert.equal(agenta.db.articles.length, set.articles.length);
+  assert.ok(agenta.db.articles.every((article) => article.published === true), 'every new article is published');
 
   const before = writes(agenta.calls).length;
   const repeat = await syncKnowledge({ client: agenta.client, set });

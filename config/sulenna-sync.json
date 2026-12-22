@@ -15,6 +15,8 @@
     { "question": "How do I create and export action items?", "expectArticle": "action-items" },
     { "question": "Why is no transcript appearing from my microphone with Whisper?", "expectArticle": "no-transcript" },
     { "question": "How do I fix \"Microphone access denied\"?", "expectArticle": "microphone-denied" },
+    { "question": "Can I use LM Studio, Claude Code, Codex or a fully local setup?", "expectArticle": "local-ai-and-other-backends" },
+    { "question": "Can Meeteor write plans, documents or slides, cite sources or remember earlier meetings?", "expectArticle": "plans-documents-and-memory" },
     { "question": "How do I delete a past meeting?", "expectArticle": "delete-meeting" },
     { "question": "How do I connect Microsoft To Do and choose a list to send tasks?", "expectArticle": "microsoft-to-do" }
   ]

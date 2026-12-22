@@ -1030,9 +1030,14 @@ const server = http.createServer(async (req, res) => {
     return serveVendorFile(decodeURIComponent(url.slice('/vendor/piper/'.length)),
       path.join(__dirname, 'node_modules', '@mintplex-labs', 'piper-tts-web', 'dist'));
   }
-  // Piper imports the ONNX module by name; index.html maps it to this locked local runtime.
-  if (req.method === 'GET' && url.startsWith('/vendor/onnx/')) {
-    return serveVendorFile(decodeURIComponent(url.slice('/vendor/onnx/'.length)),
+  // ONNX Runtime Web for Piper: the import map in index.html points piper-tts-web's bare
+  // 'onnxruntime-web/wasm' import at piper-ort-shim.js, which loads the runtime from here.
+  if (req.method === 'GET' && url === '/vendor/piper-ort-shim.js') {
+    res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(fs.readFileSync(path.join(__dirname, 'piper-ort-shim.js')));
+  }
+  if (req.method === 'GET' && url.startsWith('/vendor/onnxruntime-web/')) {
+    return serveVendorFile(decodeURIComponent(url.slice('/vendor/onnxruntime-web/'.length)),
       path.join(__dirname, 'node_modules', 'onnxruntime-web', 'dist'));
   }
 

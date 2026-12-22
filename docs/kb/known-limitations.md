@@ -7,12 +7,12 @@ applies_to: Settings and live meeting screen
 ---
 
 ## Short answer
-The first voice-model download can take several minutes; if it fails, read answers on their cards and the consent announcement aloud. There is no local AI backend, reliable source citation or speaker identification, and earlier meetings reach live cards only if you turn on project memory. The consent step uses draft wording that no lawyer has approved, and the room camera is turned off.
+The first spoken answer needs a voice download from the internet that can take several minutes; if it fails, read answers on their cards and the consent announcement aloud. There is no local AI backend, guaranteed source citation or speaker identification, and earlier meetings reach live cards only if you turn on project memory. The consent step uses draft wording that no lawyer has approved, and the room camera is turned off.
 
 ## Steps
 1. Do not treat the consent step as proof of consent or of meeting any law; it records the host's statement. Ask a lawyer what your meetings require.
 2. Choose only **OpenAI** or **Anthropic (Claude)**. LM Studio, Claude Code and Codex are not available, and meeting text can leave your network.
-3. Verify answers and cards; they do not reliably name sources. A recap is written by AI from the transcript, so check it against the transcript. Typed questions work only after consent is recorded.
+3. Verify answers and cards. Answers are told to name a document they draw a fact from, but may not, and cards do not name sources. A recap is written by AI from the transcript, so check it against the transcript. Typed questions work only after consent is recorded.
 4. Do not expect **Others only** to keep your words out of cards, or any speaker identification.
 5. Use the app for cards and action items. It does not create plans, documents, slides or code changes, and only uploaded documents serve as organisational data. No bot joins Zoom, Teams or Meet.
 6. Projects group saved meetings so you can filter, ask and list to-dos for them. Choosing a project before **Record** shows **Last time** and lets you carry open to-dos forward. **Use earlier meetings in this project** is off by default; when you turn it on and confirm, recaps and to-dos (not transcripts) of up to five earlier meetings in that project, about 6,000 characters, go to your AI provider with each live card and answer. It cannot find meetings that use different words from yours, and a meeting without a recap or to-dos adds nothing. After **End**, starting the next meeting on the same page clears the live transcript, cards and to-dos. See [how recurring meetings work](recurring-meetings.md).

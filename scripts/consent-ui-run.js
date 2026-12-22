@@ -9,14 +9,12 @@
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
-const { spawn } = require('node:child_process');
 const { setTimeout: sleep } = require('node:timers/promises');
 
 const { startServer, tempDataDir } = require('../tests/fixtures/server-harness');
+const { until, startBrowser, createDriver } = require('./devtools');
 
-const EDGE_PATH = process.env.EDGE_PATH || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const SCREENSHOT_DIR = process.argv[2] || '';
 const SPOKEN = 'synthetic spoken words';
 
@@ -50,78 +48,6 @@ const INSTRUMENT = `
   };
 `;
 
-async function connect(url) {
-  const socket = new WebSocket(url);
-  await new Promise((resolve, reject) => {
-    socket.onopen = resolve;
-    socket.onerror = () => reject(new Error('DevTools connection failed'));
-  });
-  const waiting = new Map();
-  const listeners = new Map();
-  let nextId = 0;
-  socket.onmessage = ({ data }) => {
-    const message = JSON.parse(data);
-    if (!message.id) {
-      (listeners.get(message.method) || []).forEach(listener => listener(message.params));
-      return;
-    }
-    const { resolve, reject, method } = waiting.get(message.id);
-    waiting.delete(message.id);
-    if (message.error) reject(new Error(`${method}: ${message.error.message}`));
-    else resolve(message.result);
-  };
-  return {
-    send(method, params = {}) {
-      const id = ++nextId;
-      return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error(`DevTools timeout: ${method}`)), 30_000);
-        waiting.set(id, {
-          method,
-          resolve: value => { clearTimeout(timer); resolve(value); },
-          reject: error => { clearTimeout(timer); reject(error); },
-        });
-        socket.send(JSON.stringify({ id, method, params }));
-      });
-    },
-    on(method, listener) { listeners.set(method, [...(listeners.get(method) || []), listener]); },
-    close: () => socket.close(),
-  };
-}
-
-async function until(check, label, timeoutMs = 20_000) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    const value = await check();
-    if (value) return value;
-    await sleep(100);
-  }
-  throw new Error('timed out waiting for ' + label);
-}
-
-async function startBrowser(cleanups) {
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'meeteor-ui-profile-'));
-  const browser = spawn(EDGE_PATH, [
-    '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run',
-    '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream',
-    '--autoplay-policy=no-user-gesture-required', '--disable-background-networking',
-    '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', '--window-size=1280,900', 'about:blank',
-  ], { stdio: 'ignore' });
-  const exited = new Promise(resolve => {
-    browser.on('exit', resolve);
-    browser.on('error', error => { console.error('FAIL  the browser did not start: ' + error.message); resolve(); });
-  });
-  cleanups.push(async () => {
-    browser.kill();
-    await exited;
-    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
-  });
-  const portFile = path.join(profile, 'DevToolsActivePort');
-  const port = await until(() => fs.existsSync(portFile) && fs.readFileSync(portFile, 'utf8').split('\n')[0],
-    'the browser to start');
-  const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-  return connect(targets.find(target => target.type === 'page').webSocketDebuggerUrl);
-}
-
 // What the person at the screen can do and see.
 function createPage(devtools) {
   const dialogs = [];
@@ -140,39 +66,7 @@ function createPage(devtools) {
     if (byId.has(requestId)) byId.get(requestId).status = response.status;
   });
 
-  async function evaluate(expression) {
-    const { result, exceptionDetails } = await devtools.send('Runtime.evaluate',
-      { expression, awaitPromise: true, returnByValue: true });
-    if (exceptionDetails) {
-      throw new Error(exceptionDetails.exception?.description || exceptionDetails.text);
-    }
-    return result.value;
-  }
-
-  const waitFor = (expression, label, timeoutMs) => until(() => evaluate(expression), label || expression, timeoutMs);
-
-  async function click(id) {
-    const point = await waitFor(`(() => {
-      const el = document.getElementById('${id}');
-      if (!el || el.disabled) return null;
-      el.scrollIntoView({ block: 'center' });
-      const box = el.getBoundingClientRect();
-      const x = box.x + box.width / 2, y = box.y + box.height / 2;
-      return box.width && el.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
-    })()`, `a clickable #${id}`).catch(async error => {
-      // Say what is in the way: a covered or off-screen control is a fault a person would hit too.
-      throw new Error(error.message + ' ' + await evaluate(`(() => {
-        const el = document.getElementById('${id}');
-        const box = el.getBoundingClientRect();
-        const over = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-        return JSON.stringify({ disabled: el.disabled, top: box.top, bottom: box.bottom, window: innerHeight,
-          covering: over && (over.id || over.parentElement.id || over.className || over.tagName) });
-      })()`));
-    });
-    for (const type of ['mousePressed', 'mouseReleased']) {
-      await devtools.send('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount: 1 });
-    }
-  }
+  const { evaluate, waitFor, click } = createDriver(devtools);
 
   async function pressEscape() {
     for (const type of ['keyDown', 'keyUp']) {
@@ -517,7 +411,8 @@ async function main() {
   // The shared server harness registers its cleanup on a test context.
   const harness = { after: cleanup => cleanups.push(cleanup) };
   try {
-    const devtools = await startBrowser(cleanups);
+    const devtools = await startBrowser(cleanups,
+      ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', '--window-size=1280,900']);
     cleanups.push(async () => devtools.close());
     const page = createPage(devtools);
     await devtools.send('Page.enable');

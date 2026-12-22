@@ -151,7 +151,7 @@ Names and terms in **Context** also help: Whisper output is corrected toward wor
 Next to **Mode**:
 
 - **Everyone** (default): cards are based on the whole transcript.
-- **Others only**: shows the hint **Hold Space = your voice (ignored for cards)**. In this build, holding Space only marks your lines differently in the transcript. **Your words are still used for cards.**
+- **Others only**: shows the hint **Hold Space = mark your voice (still used for cards)**. Holding Space only marks your lines differently in the transcript. **Your words are still used for cards.**
 - **Fact-check me**: asks the AI to flag inaccurate or incomplete statements with **fact check** cards. It receives the recent transcript from all speakers, not only the parts spoken while you held Space.
 
 Holding Space has no effect while the cursor is in a text box. The app does not identify speakers.
@@ -193,7 +193,7 @@ The amount shown as **$… est.** in the controls bar is a rough figure from car
 
 ## Ask a spoken question
 
-Answers appear as **board member** cards and are spoken through Piper in your browser. The first voice-model download can take several minutes. If it cannot finish, read the answer card and check **Debug log**; read the consent announcement aloud when prompted.
+Answers appear as **board member** cards and are spoken through Piper in your browser. The first spoken answer needs a voice download, so connect to the internet; it can take several minutes, and the voice model is then saved for later meetings. Until it has downloaded, or if it cannot finish, read the answer card and check **Debug log**; read the consent announcement aloud when prompted.
 
 You can also type a question when speaking is not possible: see **Type a question** below.
 
@@ -506,7 +506,7 @@ The app also contacts outside services without meeting content: market data (EIA
 - **Consent:** the announcement wording is not approved by counsel, and the record is the host's statement, not proof. The room camera is turned off.
 - **AI backends:** only OpenAI and Anthropic. LM Studio, Claude Code and Codex cannot be selected.
 - **Local use:** meeting text can leave your network, as listed above.
-- **Sources:** cards and spoken answers do not reliably name their sources.
+- **Sources:** answers are told to name an uploaded document they use, but may not; cards do not name sources.
 - **Spoken voice:** the first model download can take several minutes and needs access to the model and phonemization hosts. If playback fails, answers remain on cards and the host reads the consent announcement aloud.
 - **Asking:** by voice with the wake word, or typed in the question box once consent is recorded. Typed questions are refused before consent.
 - **Speakers:** no speaker identification. **Others only** does not keep your words out of cards.

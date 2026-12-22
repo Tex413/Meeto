@@ -16,6 +16,8 @@ Supported application runtime: **2.1.0** (`GET /version`). Meeteor's package and
 
 Use Node.js 24 with npm for a source installation, or Docker with Compose. The container image also uses Node.js 24. The server needs outbound internet access for AI calls and for the first download of the transcription and document-indexing models, which are cached under `DATA_DIR/models`. Users' browsers need access to the icon, voice and camera-model hosts listed in the user manual.
 
+**Spoken voice.** The spoken answer uses the Piper voice `en_US-norman-medium`, chosen because its licence allows commercial use. The browser downloads the voice file once and keeps it; the speech runtime itself (`onnxruntime-web`, pinned to 1.18.0 in `package.json`) is served by the Meeteor server from `/vendor/onnxruntime-web/`, with `/vendor/piper-ort-shim.js` pointing Piper at it, so only the voice file needs the internet. Do not upgrade `onnxruntime-web` without testing a spoken answer: the voice models failed to load on version 1.29. If users report no voice, ask them to open **Debug log** and look for a **Piper TTS failed** line.
+
 ### Docker Compose
 
 1. Copy or clone the repository.
