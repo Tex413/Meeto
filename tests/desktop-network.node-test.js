@@ -78,7 +78,7 @@ async function launchDesktop(t, { hasLock = true, startError = null } = {}) {
   const calls = { quit: 0, errors: [], loaded: [], switches: [], processCommands: [], serverRequired: 0, focused: 0 };
   const handlers = {};
   class BrowserWindow {
-    constructor() { this.webContents = { openDevTools() {} }; }
+    constructor() { this.webContents = { openDevTools() {}, once() {} }; }
     setMenuBarVisibility() {}
     loadURL(url) { calls.loaded.push(url); }
     isMinimized() { return false; }

@@ -26,6 +26,8 @@ process.env.DESKTOP_MODE = '1';
 // without an active license.key. Packaged (production) builds stay gated.
 if (!app.isPackaged) process.env.DESKTOP_DEV = '1';
 process.env.DATA_DIR = path.join(app.getPath('userData'), 'data');
+// The speech and search models shipped with the installer (resources\models).
+if (app.isPackaged && process.resourcesPath) process.env.MINUTESBOSS_BUNDLED_MODELS = path.join(process.resourcesPath, 'models');
 try {
   trace('earlier data folder: ' + carryOverData({ appDataDir: app.getPath('appData'), dataDir: process.env.DATA_DIR }));
 } catch (error) { trace('earlier data folder not copied: ' + (error.code || error.name)); }
@@ -84,6 +86,7 @@ async function openMainWindow(serverStarted) {
     app.quit();
     return;
   }
+  mainWindow.webContents.once('did-finish-load', () => trace('first page shown'));
   mainWindow.loadURL(`http://localhost:${PORT}`);
   if (!app.isPackaged) mainWindow.webContents.openDevTools({ mode: 'detach' });
 }

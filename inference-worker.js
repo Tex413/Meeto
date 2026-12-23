@@ -15,6 +15,12 @@ async function getTransformers() {
   _tf = await import('@huggingface/transformers');
   _tf.env.cacheDir = MODELS_DIR;
   _tf.env.allowRemoteModels = true;
+  // The installer carries both models, so a new install transcribes without a download. A model that is
+  // missing there (a source checkout, a later model change) is still downloaded into MODELS_DIR.
+  if (workerData.bundledModelsDir && require('fs').existsSync(workerData.bundledModelsDir)) {
+    _tf.env.allowLocalModels = true;
+    _tf.env.localModelPath = workerData.bundledModelsDir + require('path').sep;
+  }
   return _tf;
 }
 

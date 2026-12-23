@@ -622,7 +622,7 @@ let _inferenceJobId = 0;
 
 function spawnInferenceWorker() {
   const worker = new Worker(path.join(__dirname, 'inference-worker.js'), {
-    workerData: { modelsDir: MODELS_DIR }
+    workerData: { modelsDir: MODELS_DIR, bundledModelsDir: process.env.MINUTESBOSS_BUNDLED_MODELS || '' }
   });
   worker.on('message', msg => {
     if (msg.type === 'ready') { log('Inference worker ready (Whisper base.en quantized + embedder warm).'); return; }
@@ -1010,6 +1010,8 @@ const server = http.createServer(async (req, res) => {
     const contentType = (ext === '.js' || ext === '.mjs' || ext === '.cjs') ? 'application/javascript; charset=utf-8'
       : ext === '.json' ? 'application/json; charset=utf-8'
       : ext === '.wasm' ? 'application/wasm'
+      : ext === '.css' ? 'text/css; charset=utf-8'
+      : ext === '.woff2' ? 'font/woff2'
       : 'application/octet-stream';
     try {
       const data = fs.readFileSync(filePath);
@@ -1027,6 +1029,12 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && CONSENT_SCRIPTS.has(url)) {
     res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end(fs.readFileSync(path.join(__dirname, url.slice(1))));
+  }
+
+  // The icon font, shipped with the app so the page waits on no outside host to draw.
+  if (req.method === 'GET' && url.startsWith('/vendor/tabler-icons/')) {
+    return serveVendorFile(decodeURIComponent(url.slice('/vendor/tabler-icons/'.length)),
+      path.join(__dirname, 'vendor', 'tabler-icons'));
   }
 
   // Local Piper TTS (client-side WASM) — the library itself still fetches the

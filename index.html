@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MinutesBoss</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+<link rel="stylesheet" href="/vendor/tabler-icons/tabler-icons.min.css">
 <style>
 :root {
   --bg: #0d1117;
@@ -52,8 +52,10 @@ html, body {
 }
 
 /* ── App grid ── */
-.app { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto 1fr; height: 100vh; }
-.main-area { display: flex; overflow: hidden; height: 100%; }
+/* A column, so the meeting area takes what is left however many of the bars above it are showing. */
+.app { display: flex; flex-direction: column; height: 100vh; }
+.app > * { flex-shrink: 0; min-width: 0; }
+.main-area { display: flex; overflow: hidden; flex: 1 1 0; min-height: 0; }
 
 /* ── Topbar ── */
 .topbar {
@@ -70,7 +72,7 @@ html, body {
 }
 
 /* On a narrower window the toolbar wraps onto a second row instead of pushing History, Settings and the rest off screen. */
-@media (max-width: 1700px) { .topbar { flex-wrap: wrap; height: auto; min-height: 48px; padding-top: 6px; padding-bottom: 6px; row-gap: 6px; } }
+@media (max-width: 2300px) { .topbar { flex-wrap: wrap; height: auto; min-height: 48px; padding-top: 6px; padding-bottom: 6px; row-gap: 6px; } }
 .tb-brand { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .brand-icon {
   width: 26px; height: 26px;
@@ -1046,7 +1048,7 @@ html, body {
     </div>
   </div>
 
-  <div class="intel-strip" id="intelStrip">
+  <div class="intel-strip" id="intelStrip" style="display:none">
     <div class="intel-ticker" id="marketTicker"><span class="intel-loading">Loading market prices…</span></div>
     <button class="intel-refresh" id="marketRefreshBtn" onclick="manualRefreshMarketPrices()" title="Refresh market prices"><i class="ti ti-refresh" aria-hidden="true"></i></button>
     <div class="intel-news" id="newsTickerWrap">
@@ -3526,11 +3528,23 @@ function initLocalControlChannel() {
 // Board-room "standing" data — not tied to what's being discussed (that's the
 // meeting-scoped research agent, later). Loaded on init and refreshed on a timer.
 function initIntelTicker() {
+  loadStockBadge();
+  setInterval(loadStockBadge, 5 * 60 * 1000);
+  applyIntelStrip();
+}
+// The market and headline strip is an option for people who saved an EIA key in Settings. Without one
+// the strip stays hidden and the page asks for no prices or headlines.
+let _intelStripStarted = false;
+function applyIntelStrip() {
+  const strip = document.getElementById('intelStrip');
+  if (!strip) return;
+  const wanted = !!_userSettings.hasEiaKey;
+  strip.style.display = wanted ? '' : 'none';
+  if (!wanted || _intelStripStarted) return;
+  _intelStripStarted = true;
   loadMarketTicker();
   loadEnergyNews();
-  loadStockBadge();
   setInterval(loadMarketTicker, 5 * 60 * 1000);
-  setInterval(loadStockBadge, 5 * 60 * 1000);
 }
 
 async function loadMarketTicker() {
@@ -5108,6 +5122,7 @@ async function loadUserSettings() {
   try {
     const r = await fetch('/user/settings').then(r => r.json());
     _userSettings = r;
+    if (typeof applyIntelStrip === 'function') applyIntelStrip();   // absent when a test loads this function alone
     if (r.provider === 'anthropic' ? r.hasAnthropicKey : r.hasOpenaiKey) {
       document.getElementById('setupCard')?.remove();
     }
