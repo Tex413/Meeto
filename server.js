@@ -833,9 +833,8 @@ function licenseCurrent() {
 // except in an unpackaged dev build (DESKTOP_DEV) so the app is testable locally.
 function isLicensed() { return (DESKTOP_MODE && !DESKTOP_DEV) ? licenseCurrent() : true; }
 
-// ── Intel ticker: EIA market prices, energy news, stock quotes ──
-// All results land in intel_cache (scope='global' for the standing boardroom
-// ticker; the later meeting-scoped research agent will use scope='meeting').
+// ── Intel cache: stock quotes and meeting research ──
+// All results land in intel_cache (scope='global' for stock quotes, scope='meeting' for research).
 function httpsGet(url, headers = {}) {
   return new Promise((resolve, reject) => {
     const u = new URL(url);
@@ -857,20 +856,8 @@ function cacheGet(scope, category, key, meetingId) {
   if (row.expires_at && new Date(row.expires_at) < new Date()) return null;
   try { return JSON.parse(row.payload); } catch(e) { return null; }
 }
-function cacheGetAll(scope, category) {
-  // Latest row per key (rows come back newest-first, so the first hit per key wins).
-  const r = db.exec(`SELECT key, payload, fetched_at FROM intel_cache WHERE scope='${scope}' AND category='${category}' ORDER BY fetched_at DESC`);
-  const out = {};
-  if (!r.length) return out;
-  for (const [key, payload, fetched_at] of r[0].values) {
-    if (out[key]) continue;
-    try { out[key] = { ...JSON.parse(payload), fetchedAt: fetched_at }; } catch(e) {}
-  }
-  return out;
-}
-// Same latest-per-key dedup as cacheGetAll, but filtered to one meeting — used
-// for scope='meeting' data (competitor research etc.), where the same `key`
-// (e.g. a company name) can legitimately exist across different meetings.
+// Latest row per key for one meeting (rows come back newest-first, so the first hit per key wins). Filtered by
+// meeting because the same `key` (e.g. a company name) can legitimately exist across different meetings.
 function cacheGetAllForMeeting(meetingId, category) {
   const r = db.exec(`SELECT key, payload, fetched_at FROM intel_cache WHERE scope='meeting' AND meeting_id=${parseInt(meetingId)} AND category='${category.replace(/'/g, "''")}' ORDER BY fetched_at DESC`);
   const out = {};
@@ -889,105 +876,6 @@ function cacheSet(scope, category, key, payload, source, ttlMs, meetingId) {
   stmt.free();
   saveDb();
 }
-function getEiaApiKey(userId) {
-  const s = dbGet(`SELECT eia_api_key FROM user_settings WHERE user_id = ${userId}`);
-  return (s && s.eia_api_key) ? s.eia_api_key : (loadEnvVar('EIA_API_KEY') || 'DEMO_KEY');
-}
-
-// Direct-from-EIA markets (endpoint/series), plus differential-estimate markets computed
-// from them. Ported from a sibling app's CommodityPriceService.cs/CommodityMarkets.cs —
-// same offsets/multipliers, since those were themselves tuned estimates, not derived here.
-const EIA_MARKETS = {
-  WTI:         { name: 'WTI Crude',            category: 'Oil', unit: '$/bbl', eiaEndpoint: 'petroleum/pri/spt',    eiaSeries: 'RWTC' },
-  BRENT:       { name: 'Brent Crude',          category: 'Oil', unit: '$/bbl', eiaEndpoint: 'petroleum/pri/spt',    eiaSeries: 'RBRTE' },
-  HENRY_HUB:   { name: 'Henry Hub',            category: 'Gas', unit: '$/MCF', eiaEndpoint: 'natural-gas/pri/fut',  eiaSeries: 'RNGC1' },
-  WTI_MIDLAND: { name: 'WTI Midland',          category: 'Oil', unit: '$/bbl', estimate: b => b.wti   != null ? b.wti - 1.50 : null },
-  LLS:         { name: 'Louisiana Light Sweet',category: 'Oil', unit: '$/bbl', estimate: b => b.brent != null ? b.brent - 0.50 : (b.wti != null ? b.wti + 1.00 : null) },
-  ANS:         { name: 'ANS (Alaska)',         category: 'Oil', unit: '$/bbl', estimate: b => b.wti   != null ? b.wti + 2.00 : null },
-  MARS:        { name: 'Mars Blend',           category: 'Oil', unit: '$/bbl', estimate: b => b.wti   != null ? b.wti - 4.00 : null },
-  WAHA:        { name: 'Waha Hub',             category: 'Gas', unit: '$/MCF', estimate: b => b.hh    != null ? b.hh * 0.72 : null },
-  PERMIAN_GAS: { name: 'Permian/El Paso',      category: 'Gas', unit: '$/MCF', estimate: b => b.hh    != null ? b.hh * 0.78 : null },
-  SOCAL:       { name: 'SoCal Gas',            category: 'Gas', unit: '$/MCF', estimate: b => b.hh    != null ? b.hh * 0.88 : null },
-  CHICAGO:     { name: 'Chicago Citygate',     category: 'Gas', unit: '$/MCF', estimate: b => b.hh    != null ? b.hh * 1.03 : null },
-  DOMINION:    { name: 'Dominion South',       category: 'Gas', unit: '$/MCF', estimate: b => b.hh    != null ? b.hh * 0.62 : null },
-  NGL_CONWAY:  { name: 'NGL Conway',           category: 'NGL', unit: '$/gal', estimate: b => b.wti   != null ? b.wti * 0.45 / 42 : null },
-  NGL_MB:      { name: 'NGL Mont Belvieu',     category: 'NGL', unit: '$/gal', estimate: b => b.wti   != null ? b.wti * 0.52 / 42 : null },
-};
-const EIA_TICKER_DEFAULTS = ['WTI', 'BRENT', 'HENRY_HUB', 'NGL_CONWAY'];
-
-async function fetchEiaSeries(apiKey, endpoint, series) {
-  const url = `https://api.eia.gov/v2/${endpoint}/data/?api_key=${encodeURIComponent(apiKey)}`
-    + `&frequency=daily&data[]=value&facets[series][]=${series}`
-    + `&sort[0][column]=period&sort[0][direction]=desc&offset=0&length=10`;
-  const { status, body } = await httpsGet(url);
-  if (status !== 200) throw new Error('EIA HTTP ' + status);
-  const rows = JSON.parse(body)?.response?.data || [];
-  for (const row of rows) {
-    if (row.value === null || row.value === undefined) continue;
-    const n = typeof row.value === 'number' ? row.value : parseFloat(row.value);
-    if (!isNaN(n)) return n;
-  }
-  return null;
-}
-
-async function refreshMarketPrices(force, apiKey) {
-  const last = dbGet(`SELECT fetched_at FROM intel_cache WHERE scope='global' AND category='commodity_price' ORDER BY fetched_at DESC LIMIT 1`);
-  if (!force && last && (Date.now() - new Date(last.fetched_at).getTime()) < 4 * 60 * 60 * 1000) return;
-
-  let wti = null, brent = null, hh = null;
-  try { wti = await fetchEiaSeries(apiKey, 'petroleum/pri/spt', 'RWTC'); } catch(e) { log('EIA WTI fetch failed:', e.message); }
-  try { brent = await fetchEiaSeries(apiKey, 'petroleum/pri/spt', 'RBRTE'); } catch(e) { log('EIA Brent fetch failed:', e.message); }
-  try { const raw = await fetchEiaSeries(apiKey, 'natural-gas/pri/fut', 'RNGC1'); hh = raw != null ? raw * 1.02 : null; } catch(e) { log('EIA Henry Hub fetch failed:', e.message); }
-  if (wti == null && brent == null && hh == null) { log('EIA: no prices retrieved, skipping refresh'); return; }
-
-  const base = { wti, brent, hh };
-  const direct = { WTI: wti, BRENT: brent, HENRY_HUB: hh };
-  for (const code of Object.keys(EIA_MARKETS)) {
-    const def = EIA_MARKETS[code];
-    const price = (code in direct) ? direct[code] : (def.estimate ? def.estimate(base) : null);
-    if (price == null) continue;
-    const source = (code in direct) ? 'eia_api' : 'estimate';
-    cacheSet('global', 'commodity_price', code, {
-      code, name: def.name, category: def.category, unit: def.unit,
-      price: Math.round(price * 10000) / 10000, source
-    }, source, null);
-  }
-  log(`EIA market prices refreshed: WTI=${wti} Brent=${brent} HH=${hh}`);
-}
-
-// Energy news: merge a few RSS feeds (regex-based item extraction — simple enough
-// XML that a real parser dependency isn't worth adding for three feeds).
-const ENERGY_NEWS_FEEDS = [
-  'https://www.eia.gov/rss/todayinenergy.xml',
-  'https://oilprice.com/rss/main',
-  'https://www.rigzone.com/news/rss/rigzone_latest.aspx'
-];
-function parseRssItems(xml) {
-  const items = [];
-  const blocks = xml.match(/<item[\s\S]*?<\/item>/gi) || [];
-  for (const block of blocks) {
-    const grab = tag => {
-      const m = block.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i'));
-      return m ? m[1].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/, '$1').trim() : '';
-    };
-    const title = grab('title');
-    if (title) items.push({ title, link: grab('link'), date: grab('pubDate') });
-  }
-  return items;
-}
-async function fetchEnergyNews() {
-  const items = [];
-  for (const url of ENERGY_NEWS_FEEDS) {
-    if (items.length >= 10) break;
-    try {
-      const { status, body } = await httpsGet(url, { 'User-Agent': 'Meetintel/1.0 (board-member energy ticker)' });
-      if (status !== 200) continue;
-      items.push(...parseRssItems(body).slice(0, 6));
-    } catch(e) { log('Energy news feed failed:', url, e.message); }
-  }
-  return items.slice(0, 10);
-}
-
 const stockTicker = createStockTicker({ getDb: () => db, save: saveDb, cacheGet, cacheSet, httpsGet, log });
 
 // ── server ─────────────────────────────────────────────────────
@@ -1002,7 +890,7 @@ const server = http.createServer(async (req, res) => {
 
   // Serves a static file from a vendored npm package's dist directory —
   // client-side libraries we host ourselves rather than depending on a CDN
-  // for our own JS (Piper TTS, MediaPipe vision). Blocks path traversal.
+  // for our own JS (Piper TTS, MediaPipe vision) and the screen icons. Blocks path traversal.
   function serveVendorFile(rel, baseDir) {
     if (rel.includes('..')) { res.writeHead(400); return res.end('bad path'); }
     const filePath = path.join(baseDir, rel);
@@ -1010,6 +898,8 @@ const server = http.createServer(async (req, res) => {
     const contentType = (ext === '.js' || ext === '.mjs' || ext === '.cjs') ? 'application/javascript; charset=utf-8'
       : ext === '.json' ? 'application/json; charset=utf-8'
       : ext === '.wasm' ? 'application/wasm'
+      : ext === '.css' ? 'text/css; charset=utf-8'
+      : ext === '.woff2' ? 'font/woff2'
       : 'application/octet-stream';
     try {
       const data = fs.readFileSync(filePath);
@@ -1055,6 +945,12 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && url.startsWith('/vendor/mediapipe/')) {
     return serveVendorFile(decodeURIComponent(url.slice('/vendor/mediapipe/'.length)),
       path.join(__dirname, 'node_modules', '@mediapipe', 'tasks-vision'));
+  }
+
+  // Screen icons. Served from here so that opening the window needs no outside host.
+  if (req.method === 'GET' && url.startsWith('/vendor/tabler-icons/')) {
+    return serveVendorFile(decodeURIComponent(url.slice('/vendor/tabler-icons/'.length)),
+      path.join(__dirname, 'node_modules', '@tabler', 'icons-webfont', 'dist'));
   }
 
   if (req.method === 'GET' && url === '/auth/status') {
@@ -1313,14 +1209,13 @@ const server = http.createServer(async (req, res) => {
   // ── user settings ────────────────────────────────────────────
   if (req.method === 'GET' && url === '/user/settings') {
     ensureUserSettings(userId);
-    const s = dbGet(`SELECT ai_provider, ai_model, anthropic_key, openai_key, eia_api_key FROM user_settings WHERE user_id = ${userId}`);
+    const s = dbGet(`SELECT ai_provider, ai_model, anthropic_key, openai_key FROM user_settings WHERE user_id = ${userId}`);
     const ts = trialStatus(user);
     return json(res, 200, {
       provider: s?.ai_provider || 'openai',
       model: s?.ai_model || 'gpt-4o',
       hasAnthropicKey: !!(s?.anthropic_key) || (s?.openai_key || '').startsWith('sk-ant-'),
       hasOpenaiKey: isRealOpenAIKey(s?.openai_key),
-      hasEiaKey: !!(s?.eia_api_key),
       stockSymbol: stockTicker.symbolFor(userId),
       tier: user.tier,
       trialSecondsUsed: user.trial_seconds_used || 0,
@@ -1342,54 +1237,17 @@ const server = http.createServer(async (req, res) => {
     if (body.model) updates.push(`ai_model = '${body.model.replace(/'/g, "''")}'`);
     if (body.anthropicKey) updates.push(`anthropic_key = '${body.anthropicKey.trim().replace(/'/g, "''")}'`);
     if (body.openaiKey) updates.push(`openai_key = '${body.openaiKey.trim().replace(/'/g, "''")}'`);
-    if (body.eiaApiKey) updates.push(`eia_api_key = '${body.eiaApiKey.trim().replace(/'/g, "''")}'`);
     if (updates.length) { db.run(`UPDATE user_settings SET ${updates.join(', ')} WHERE user_id = ${userId}`); saveDb(); }
     if (stockSymbol !== undefined) stockTicker.setSymbol(userId, stockSymbol);
     return json(res, 200, { ok: true });
   }
 
-  // ── Intel ticker: EIA market prices, energy news, stock quotes ─
-  if (req.method === 'GET' && url === '/api/market-prices') {
-    if (DESKTOP_MODE && !isLicensed()) return json(res, 402, { error: 'license_required' });
-    const latest = cacheGetAll('global', 'commodity_price');
-    const markets = EIA_TICKER_DEFAULTS.map(code => latest[code] || {
-      code, name: EIA_MARKETS[code].name, unit: EIA_MARKETS[code].unit, price: null
-    });
-    return json(res, 200, { markets });
-  }
-
-  if (req.method === 'POST' && url === '/api/market-prices/refresh') {
-    if (DESKTOP_MODE && !isLicensed()) return json(res, 402, { error: 'license_required' });
-    try { await refreshMarketPrices(true, getEiaApiKey(userId)); return json(res, 200, { ok: true }); }
-    catch(e) { return json(res, 500, { error: e.message }); }
-  }
-
-  if (req.method === 'GET' && url === '/api/energy-news') {
-    if (DESKTOP_MODE && !isLicensed()) return json(res, 402, { error: 'license_required' });
-    let cached = cacheGet('global', 'news', 'energy_headlines');
-    if (!cached) {
-      cached = { items: await fetchEnergyNews() };
-      cacheSet('global', 'news', 'energy_headlines', cached, 'rss', 15 * 60 * 1000);
-    }
-    return json(res, 200, cached);
-  }
-
-  // Compact, cache-only snapshot for the insight-card LLM prompt — no network
-  // call here, just formats whatever's already in intel_cache, so it's cheap
-  // to call on every analysis cycle. This is what lets the board member give a
-  // real, current-as-of stock/commodity numbers instead of guessing.
+  // ── Stock quote ──
+  // Cache-only snapshot for the insight-card LLM prompt — no network call here, so it's cheap
+  // to call on every analysis cycle and the board member does not have to guess the quote.
   if (req.method === 'GET' && url === '/api/intel-snapshot') {
     if (DESKTOP_MODE && !isLicensed()) return json(res, 402, { error: 'license_required' });
-    const markets = cacheGetAll('global', 'commodity_price');
-    const parts = [];
-    const stockLine = stockTicker.snapshotLine(userId);
-    if (stockLine) parts.push(stockLine);
-    for (const code of EIA_TICKER_DEFAULTS) {
-      const m = markets[code];
-      if (!m || m.price == null) continue;
-      parts.push(`${m.name} $${Number(m.price).toFixed(2)}${m.unit ? '/' + m.unit.replace('$/', '') : ''}`);
-    }
-    return json(res, 200, { text: parts.join(' · '), asOf: new Date().toISOString() });
+    return json(res, 200, { text: stockTicker.snapshotLine(userId) || '', asOf: new Date().toISOString() });
   }
 
   if (req.method === 'GET' && url === '/api/stock-price') {
@@ -2276,10 +2134,7 @@ const serverReady = new Promise((resolve, reject) => {
       // Spawn the inference worker now so Whisper/embedder are warm (it logs
       // 'Inference worker ready' itself) before the first real request needs them.
       _inferenceWorker = spawnInferenceWorker();
-      // Board-room ticker: EIA prices refresh every 4h, saved stock symbols every 5min.
-      // Background jobs use the env-var/DEMO_KEY default (not tied to a request's user).
-      setTimeout(() => refreshMarketPrices(false, loadEnvVar('EIA_API_KEY') || 'DEMO_KEY').catch(e => log('EIA prewarm failed:', e.message)), 30_000);
-      setInterval(() => refreshMarketPrices(false, loadEnvVar('EIA_API_KEY') || 'DEMO_KEY').catch(e => log('EIA refresh failed:', e.message)), 4 * 60 * 60 * 1000);
+      // Saved stock symbols refresh every 5min; with none saved, nothing is requested.
       setTimeout(() => stockTicker.refreshConfigured(), 35_000);
       setInterval(() => stockTicker.refreshConfigured(), 5 * 60 * 1000);
     });
