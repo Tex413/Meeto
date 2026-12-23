@@ -50,7 +50,7 @@
   },
   "build": {
     "appId": "io.meetintel.desktop",
-    "productName": "Meetintel",
+    "productName": "Meeteor",
     "directories": {
       "output": "dist"
     },
@@ -67,6 +67,9 @@
       "!ROADMAP.md",
       "!docs/marketing/**",
       "!**/*.{md,map}",
+      "LICENSE",
+      "NOTICE.md",
+      "THIRD_PARTY_NOTICES.md",
       "!node_modules/onnxruntime-node/bin/napi-v3/darwin/**",
       "!node_modules/onnxruntime-node/bin/napi-v3/linux/**",
       "!node_modules/onnxruntime-node/bin/napi-v3/win32/arm64/**"
@@ -86,7 +89,7 @@
       ]
     },
     "nsis": {
-      "artifactName": "meetintel-setup.exe",
+      "artifactName": "meeteor-setup.exe",
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true
@@ -94,5 +97,6 @@
   },
   "engines": {
     "node": ">=24"
-  }
+  },
+  "license": "SEE LICENSE IN LICENSE"
 }

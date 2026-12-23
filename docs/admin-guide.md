@@ -1,6 +1,6 @@
 # Meeteor administrator guide
 
-Supported application runtime: **2.1.0** (`GET /version`). Meeteor's package and Windows installer carry the label `Meetintel` and version `2.0.0`; the Docker image and Compose service are named `meetintel`. Some screens, buttons and file names use the same label, and this guide quotes it only where you need to match it exactly. `Meeto` is an earlier name retained in `MEETO_BASE_URL` and the launcher filename. These labels do not mark a separate product or release. Source web defaults to port **7432**; desktop defaults to **7433**.
+Supported application runtime: **2.1.0** (`GET /version`). Meeteor's package carries the label `meetintel` and version `2.0.0`; the Windows installer is `meeteor-setup.exe`; the Docker image and Compose service are named `meetintel`. Some screens, buttons and file names use the same label, and this guide quotes it only where you need to match it exactly. `Meeto` is an earlier name retained in `MEETO_BASE_URL` and the launcher filename. These labels do not mark a separate product or release. Source web defaults to port **7432**; desktop defaults to **7433**.
 
 ## Read before you deploy
 
@@ -58,7 +58,7 @@ The [user manual](user-manual/README.md) describes the controls, the trial limit
 ### Desktop app
 
 - `npm run desktop` starts the Electron app from source. An unpackaged build skips the license check and opens developer tools; use it only for testing.
-- `npm run installer` builds the Windows installer, `dist/meetintel-setup.exe`. Run `npm ci --ignore-scripts` first.
+- `npm run installer` builds the Windows installer, `dist/meeteor-setup.exe`. Run `npm ci --ignore-scripts` first.
 - A packaged app shows the activation screen until a valid license key is saved.
 - The local server uses port 7433 unless `PORT` is set. If another program already uses `127.0.0.1` on that port, the app shows an error and quits; it does not close that program. Opening the app a second time focuses the running window.
 - Data is in a `data` folder under Electron's `userData` directory for the app. The `Database ready:` line in `meetintel.log` shows the path.

@@ -9,7 +9,7 @@ const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
-const { createLicensing, KEYRING, PRODUCT } = require('../license');
+const { createLicensing, KEYRING, PRODUCT } = require('../license.js');
 const fixtures = require('./fixtures/verbatimely-test-keys.json');
 
 const SERVER = path.join(__dirname, '..', 'server.js');
@@ -68,7 +68,7 @@ require('worker_threads').Worker = class extends require('events') { postMessage
 const load = Module._load;
 Module._load = function (request, ...rest) {
   const loaded = load.call(this, request, ...rest);
-  if (request !== './license') return loaded;
+  if (request !== './license.js') return loaded;
   return { ...loaded, createLicensing: options => loaded.createLicensing({ ...options, keys }) };
 };
 `;
@@ -208,4 +208,23 @@ test('no MEETINTEL key path remains in the shipped code', () => {
     assert.doesNotMatch(fs.readFileSync(path.join(root, file), 'utf8'), /MEETINTEL2?-|MEETEOR_LICENSE_SIGNING/, file);
   }
   assert.ok(!fs.existsSync(path.join(root, 'tools', 'sign-license.js')));
+});
+
+test('the activation screen and the packaged build carry the legal notices', () => {
+  const root = path.join(__dirname, '..');
+  assert.match(fs.readFileSync(path.join(root, 'activate.html'), 'utf8'), /&copy; 2026 Bandera Pass Labs\. All rights reserved\./);
+  const packaged = require('../package.json').build.files;
+  const excluded = packaged.indexOf('!**/*.{md,map}');
+  for (const file of ['LICENSE', 'NOTICE.md', 'THIRD_PARTY_NOTICES.md']) {
+    assert.ok(fs.existsSync(path.join(root, file)), file);
+    // A later pattern wins: the notices must come after the rule that drops Markdown files.
+    assert.ok(packaged.indexOf(file) > excluded, file + ' is packaged');
+  }
+});
+
+test('the license module is loaded by its full file name, so the LICENSE notice file cannot shadow it', () => {
+  // On Windows require('./license') finds the LICENSE text file first and the server fails to start.
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  assert.match(server, /require\('\.\/license\.js'\)/);
+  assert.doesNotMatch(server, /require\('\.\/license'\)/);
 });
