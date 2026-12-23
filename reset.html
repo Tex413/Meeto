@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Meetintel — Reset Password</title>
+<title>Meeteor — Reset Password</title>
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; }
@@ -41,13 +41,13 @@ input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-bg); }
 <div class="card" id="requestCard">
   <div class="logo">
     <span class="logo-icon">☄️</span>
-    <span class="logo-name">Meetintel</span>
+    <span class="logo-name">Meeteor</span>
   </div>
   <h2>Forgot your password?</h2>
-  <p class="subtitle">Enter your email and we'll send you a reset link.</p>
+  <p class="subtitle">Request a reset for your email address. With email delivery configured, check your inbox. Otherwise, ask the server operator for the reset link from the local log or admin console.</p>
   <label for="forgotEmail">Email</label>
   <input type="email" id="forgotEmail" placeholder="you@example.com" autocomplete="email" onkeydown="if(event.key==='Enter')doForgot()" />
-  <button class="btn" id="forgotBtn" onclick="doForgot()">Send reset link</button>
+  <button class="btn" id="forgotBtn" onclick="doForgot()">Request reset link</button>
   <div class="msg" id="forgotMsg"></div>
   <a class="back" href="/">← Back to sign in</a>
 </div>
@@ -55,7 +55,7 @@ input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-bg); }
 <div class="card" id="resetCard" style="display:none">
   <div class="logo">
     <span class="logo-icon">☄️</span>
-    <span class="logo-name">Meetintel</span>
+    <span class="logo-name">Meeteor</span>
   </div>
   <h2>Set a new password</h2>
   <p class="subtitle">Choose a strong password for your account.</p>
@@ -78,16 +78,24 @@ async function doForgot() {
   const email = document.getElementById('forgotEmail').value.trim();
   const btn = document.getElementById('forgotBtn');
   const msg = document.getElementById('forgotMsg');
-  if (!email) return;
-  btn.disabled = true; btn.textContent = 'Sending…';
+  if (btn.disabled) return;
+  if (!email) { msg.textContent = 'Enter your email address.'; msg.className = 'msg err'; return; }
+  btn.disabled = true; btn.textContent = 'Requesting…';
   msg.className = 'msg';
-  await fetch('/auth/forgot', {
-    method: 'POST', headers: {'Content-Type':'application/json'},
-    body: JSON.stringify({ email })
-  });
-  msg.textContent = 'If that email is registered, a reset link has been sent. Check your inbox.';
-  msg.className = 'msg ok';
-  btn.disabled = false; btn.textContent = 'Send reset link';
+  try {
+    const response = await fetch('/auth/forgot', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ email })
+    });
+    if (!response.ok) throw new Error('request_failed');
+    msg.textContent = 'Request accepted. If that email is registered and email delivery is configured, check your inbox. Otherwise, ask the server operator for your reset link from the local log or admin console. Links expire after one hour.';
+    msg.className = 'msg ok';
+  } catch (_) {
+    msg.textContent = 'The reset request could not be completed. Check that Meeteor is running, then try again.';
+    msg.className = 'msg err';
+  } finally {
+    btn.disabled = false; btn.textContent = 'Request reset link';
+  }
 }
 
 async function doReset() {

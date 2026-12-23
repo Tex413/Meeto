@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Meetintel — Sign in</title>
+<title>Meeteor — Sign in</title>
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -197,7 +197,7 @@ input::placeholder { color: rgba(255,255,255,0.2); }
 <div class="card">
   <div class="logo">
     <span class="logo-icon">☄️</span>
-    <span class="logo-name">Meetintel</span>
+    <span class="logo-name">Meeteor</span>
   </div>
 
   <div class="tab-row">
@@ -208,20 +208,20 @@ input::placeholder { color: rgba(255,255,255,0.2); }
   <!-- Login -->
   <div id="loginView">
     <h2>Welcome back</h2>
-    <p class="subtitle">Sign in to your Meetintel account.</p>
+    <p class="subtitle">Sign in to your Meeteor account.</p>
     <label for="loginEmail">Email</label>
     <input type="email" id="loginEmail" placeholder="you@example.com" autocomplete="email" onkeydown="if(event.key==='Enter')document.getElementById('loginPwd').focus()" />
     <label for="loginPwd">Password</label>
     <input type="password" id="loginPwd" placeholder="Your password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()" />
     <p class="error" id="loginErr">Incorrect email or password.</p>
     <button class="btn" onclick="doLogin()" id="loginBtn">Sign in</button>
-    <p class="hint"><a href="/reset">Forgot password?</a> &nbsp;·&nbsp; <a href="/landing" target="_blank">Learn about Meetintel</a></p>
+    <p class="hint"><a href="/reset">Forgot password?</a> &nbsp;·&nbsp; <a href="/landing" target="_blank">Learn about Meeteor</a></p>
   </div>
 
   <!-- Sign up -->
   <div id="signupView" style="display:none">
     <h2>Start your free trial</h2>
-    <p class="subtitle">20 minutes free — no credit card required.</p>
+    <p class="subtitle">20 minutes of Whisper audio and 2 document uploads. Your own AI key is needed for cards and answers; provider charges are separate.</p>
     <label for="signupEmail">Email</label>
     <input type="email" id="signupEmail" placeholder="you@example.com" autocomplete="email" onkeydown="if(event.key==='Enter')document.getElementById('signupPwd').focus()" />
     <label for="signupPwd">Password</label>
@@ -230,7 +230,7 @@ input::placeholder { color: rgba(255,255,255,0.2); }
     <input type="password" id="signupConfirm" placeholder="Re-enter password" autocomplete="new-password" onkeydown="if(event.key==='Enter')doSignup()" />
     <p class="error" id="signupErr">Passwords don't match.</p>
     <button class="btn" onclick="doSignup()" id="signupBtn">Create account &amp; start trial</button>
-    <p class="hint">By signing up you agree to our <a href="/landing" target="_blank">terms</a>.</p>
+    <p class="hint">Read <a href="/landing#privacy" target="_blank">how meeting data is processed</a> before capturing a meeting. Trial meeting data is deleted about 7 days after the Whisper allowance is exhausted.</p>
   </div>
 </div>
 

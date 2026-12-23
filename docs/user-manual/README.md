@@ -22,6 +22,9 @@ Contents:
 - [Send action items to Microsoft To Do](#send-action-items-to-microsoft-to-do)
 - [Record screen and audio (desktop app)](#record-screen-and-audio-desktop-app)
 - [Review past meetings](#review-past-meetings)
+- [Rename a meeting](#rename-a-meeting)
+- [Group meetings into projects](#group-meetings-into-projects)
+- [Interrupted meetings](#interrupted-meetings)
 - [Delete a meeting](#delete-a-meeting)
 - [Export cards to CSV](#export-cards-to-csv)
 - [Clear the live screen](#clear-the-live-screen)
@@ -32,7 +35,7 @@ Contents:
 
 ## Before you start
 
-- **Consent comes first.** Nothing is captured until you complete [the consent step](../kb/meeting-consent.md) with everyone present. Its wording is a draft that no lawyer has approved, and what it saves is your statement, not proof of consent.
+- **Consent comes first.** Meeting capture waits until you complete [the consent step](../kb/meeting-consent.md) with everyone present. The optional A/V announcement clip records the notice and answers before confirmation and is discarded on decline. Its wording is a draft that no lawyer has approved, and what it saves is your statement, not proof of consent.
 - **This build uses cloud AI.** Cards, spoken answers, action-item extraction and transcript cleanup use OpenAI or Anthropic. **AI transcript cleanup** is on by default. Read [What leaves your computer](#what-leaves-your-computer) before a confidential meeting.
 - **Check what the app tells you.** Cards and answers do not reliably name their sources. Verify important facts yourself.
 
@@ -59,7 +62,7 @@ A sign-in lasts no more than 8 hours in the browser, and a server restart signs 
 ### Reset a forgotten password
 
 1. On the sign-in screen, select **Forgot password?**
-2. Enter your email and select **Send reset link**. The same confirmation appears whether or not the email is registered.
+2. Enter your email and select **Request reset link**. The same confirmation appears whether or not the email is registered.
 3. Open the link in the email within 1 hour.
 4. Under **Set a new password**, enter at least 6 characters twice and select **Set new password**.
 
@@ -80,13 +83,13 @@ If no email arrives, ask your administrator. A server without mail settings does
 
 ### What works without a key
 
-- **Desktop app:** a packaged desktop app without a valid key shows **Activate Meetintel** and nothing else. Meetings, transcription, insight cards and documents need a key. Nothing is lost: your data stays on your computer and works again once you activate.
+- **Desktop app:** a packaged desktop app without a valid key shows **Activate Meeteor** and nothing else. Meetings, transcription, insight cards and documents need a key. Nothing is lost: your data stays on your computer and works again once you activate.
 - **Web demo:** the trial above works without a key. A license key is for the desktop app only; the web app does not take one.
 
 ### Activate the desktop app
 
-1. Buy the desktop app from the Bandera Pass Labs store. The store gives you a license key (it begins with `VB-`) and the download, `meetintel-setup.exe`.
-2. Run `meetintel-setup.exe` and start the app. A packaged build without a valid license shows **Activate Meetintel**.
+1. Buy the desktop app from the Bandera Pass Labs store. The store gives you a license key (it begins with `VB-`) and the download, the Windows installer.
+2. Run the installer and start the app. A packaged build without a valid license shows **Activate Meeteor**.
 3. Paste your key into **License key**. You can also paste the text of a `.license` file.
 4. Select **Activate**, or press Ctrl+Enter. The key is checked on your computer, with no internet needed, and the main screen loads. It is checked again every time the app starts.
 
@@ -151,7 +154,7 @@ Holding Space has no effect while the cursor is in a text box. The app does not 
 **Record** creates the saved meeting. **Start listening** asks for consent and then opens the microphone; if no meeting is active, it creates one.
 
 1. Have everyone who will be heard present for the consent step.
-2. If you need the to-dos of a meeting you ended, export them now: starting the next meeting clears the live screen.
+2. Starting the next meeting clears the live screen. You can review and export saved to-dos later from History.
 3. Enter a **Session title**. If you leave it blank, the app uses the date and time.
 4. Optionally type or paste notes into **Context**. The app keeps this text in your browser for later visits, so remove anything you do not want kept or sent to the AI.
 5. Select **Record**. The badge shows the title.
@@ -173,7 +176,7 @@ The **AI transcript cleanup** box under **Context** is on by default. It sends t
 4. Set **Terseness**: **terse**, **balanced** (default) or **detailed**.
 5. A new insight on an existing topic may be added to the existing card instead of making another.
 6. To keep a card at the top, select its **Pin** button. Select it again to unpin.
-7. To remove a card, select its **Delete** button. It disappears from the live list and from History. It can still appear in the CSV export.
+7. To remove a card, select its **Delete** button. It disappears from the live list, History and subsequent CSV exports.
 8. To search the live list, type in **Filter cards…**. Select the clear button to show all cards again.
 9. To tidy the live list, choose **Auto-clear**: **Off**, **5m**, **10m**, **15m**, **30m** or **60m**. Unpinned cards older than that fade from the live list. They stay in History.
 
@@ -183,9 +186,9 @@ The amount shown as **$… est.** in the controls bar is a rough figure from car
 
 ## Ask a spoken question
 
-The first spoken answer needs a one-time voice download, so connect to the internet once; the voice is then saved for later meetings. Until it has downloaded, answers appear as **board member** cards without sound.
+Answers appear as **board member** cards and are spoken through Piper in your browser. The first spoken answer needs a voice download, so connect to the internet; it can take several minutes, and the voice model is then saved for later meetings. Until it has downloaded, or if it cannot finish, read the answer card and check **Debug log**; read the consent announcement aloud when prompted.
 
-You ask by voice. There is no box for typing questions.
+You can also type a question when speaking is not possible: see **Type a question** below.
 
 1. In **Settings**, set the **Wake word** (default **Craig**) and select **Save**. The badge beside the orb shows **Say "…"** and the injection mode. Select the badge to open Settings. An ordinary first name tends to be recognised better than a made-up word.
 2. Select **Start listening** and complete the consent step.
@@ -193,7 +196,7 @@ You ask by voice. There is no box for typing questions.
 4. Wait. The app sends the question, with Context, matching document excerpts and market figures, to your AI provider. It speaks a short answer and adds a **board member** card with it.
 5. Before asking another question, pause for at least 8 seconds. A second question run into the same stretch of speech can be ignored.
 
-Speaking needs voice files that your browser downloads from the internet the first time. With **Whisper**, the app ignores audio captured while it is speaking. If no answer comes, open **Debug log**.
+Speaking runs in your browser after voice-model and phonemization files download from the internet. The first download can take several minutes. The ONNX runtime is served by the app. With **Whisper**, the app ignores audio captured while it is speaking. If no answer comes, open **Debug log**.
 
 ### Mute the spoken voice
 
@@ -204,6 +207,15 @@ Speaking needs voice files that your browser downloads from the internet the fir
 Muting affects only the app's spoken voice. It does not stop the microphone, transcription, cards or AI requests: answers still appear as **board member** cards. **Stop** stops the microphone, not the spoken voice. Your browser remembers the mute setting after you reload the page.
 
 The wake word is matched as text anywhere in the speech, so saying it in ordinary conversation can trigger an answer to the words that follow.
+
+## Type a question
+
+If you cannot speak, type the question in the box under the insight cards and press **Enter** (or select **Ask**).
+
+1. Select **Start listening** and complete the consent step. Until consent is recorded, a typed question is refused: nothing is sent, your text stays in the box, and a line above it says why.
+2. Type the question and press **Enter**.
+3. The answer appears as a **board member** card, using the live transcript, your Context and matching document excerpts, exactly like a spoken question. It is spoken unless **Mute voice** is on.
+4. If the AI cannot answer, the line above the box says what to fix, such as saving your key in **Settings**.
 
 ## Company research and suggestions
 
@@ -258,9 +270,19 @@ When you ask a question or cards are analysed, the app looks for passages relate
 1. Type in **Add action item…** and press Enter or select the plus button.
 2. To have the AI find items, select **Extract** after at least 20 words of transcript. It reads the most recent 400 words or so. After the first use the button is labelled **Extract from transcript**. Review every result. If the request fails, nothing may appear; run **Test AI**.
 3. Select an item's checkbox to mark it done. Point at an item and select **Remove** to delete it.
-4. To save the list, select **Export action items** (clipboard icon). It downloads `action-items.txt` with open and completed items. Nothing happens if the list is empty.
+4. To save the list, select **Export action items** (clipboard icon). It downloads `action-items.txt` with open and completed items, each with its owner and due date when it has one. Nothing happens if the list is empty.
 
-**Export before you leave the page.** The app does not show to-dos in History and does not reload them after you refresh the page or return later. They are not in the CSV export.
+### Give an action item an owner and a due date
+
+Both are optional. A to-do typed with only its text works exactly as before, and nothing asks you for an owner or date.
+
+1. Under each item in the live **To-dos** panel, and in **History → meeting → To-dos**, there are two small boxes: **Owner** (free text, up to 80 characters, for example a first name) and **Due** (pick a date from the calendar, or clear the box for no date).
+2. In the live panel the change is saved as you leave the box. In History it is saved the same way; if it is refused (for example an owner longer than 80 characters) a red message under the item says why and the box goes back to what is saved.
+3. When you select **Extract**, the AI is told the date the meeting took place and asked to fill **Owner** only when someone was clearly named ("Sam will send the quote") and **Due** only when a deadline was clearly said ("by Friday" becomes that Friday's date). Anything not said is left blank, and a reply that is not a real name or a real calendar date is dropped. Check the results: Extract can still misread. **What is sent:** the same transcript excerpt as before, plus the meeting date; nothing new leaves your computer.
+4. An item whose due date has passed shows the word **Overdue** with a warning icon; one due within three days shows **Due soon** (or **Due today**).
+5. **Export to-dos**, **Export action items**, **Export .ics** (the due date and owner go into the task) and **Download recap (.md)** all include each item's owner and due date.
+
+For a recorded meeting, saved to-dos are available under **History → meeting → To-dos** after a reload. Select **Export to-dos** there to download them. The live panel starts fresh for another meeting. To-dos are not in the card CSV export. Items entered before a meeting starts have no saved meeting to belong to; export those while they are on screen.
 
 ### Export to a calendar file (.ics)
 
@@ -297,11 +319,34 @@ Recording again in the same meeting adds a new part; earlier parts are kept, and
 
 ## Review past meetings
 
-1. Select **History** (clock icon). Each meeting shows its title, start time, duration or **in progress**, word count and card count. The card count can include deleted cards.
-2. Select a meeting.
-3. Select **Cards** to see its saved cards, pinned ones first, or **Transcript** to read the saved transcript.
+1. Select **History** (the button with the clock icon and the word History). To find something said in any meeting, type in the search box at the top: the list shows only meetings whose title, transcript, cards or to-dos contain your words, with a snippet of the match. A search with no match says **No meetings match**. Clear the box (the **x** or **Esc**) to see every meeting again. Each meeting shows its title, its project if it has one, start time, duration (**not ended** with an **Interrupted** mark if it was cut short, see [Interrupted meetings](#interrupted-meetings)), word count and card count. The card count can include deleted cards.
+2. Select a meeting. Use **Rename** to change its title (see [Rename a meeting](#rename-a-meeting)) and the **Project** box to put it in a project (see [Group meetings into projects](#group-meetings-into-projects)).
+3. Select **Cards** to see its saved cards, pinned ones first, **Transcript** to read the saved transcript, or **To-dos** to review saved tasks. Select **Export to-dos** there to download the list.
+   - Select **Summarize** for a recap with **Summary**, **Decisions** and **Open questions**, written from the transcript by your AI provider with your own key. It is saved with the meeting and shown again when you reopen it. It needs a transcript of at least 20 words and a saved key; if it fails, the message says what to fix and nothing is saved. AI can get things wrong, so check the recap against the transcript. Select **Summarize again** to replace it.
+   - Select **Download transcript** to save a text file named after the meeting, with its title, date, the recap if there is one, and the full transcript.
+   - Select **Download recap (.md)** to save a Markdown file named like `Release review - recap.md` with the title, date, summary, decisions, open questions, key cards and action items (`- [x]` done, `- [ ]` open). If you have not used **Summarize**, the summary section says so. This button sends nothing to an AI provider.
+   - In the **To-dos** tab, tick a box to mark an item done, or untick it to reopen it; it is saved at once. **Export to-dos** (text) and **Export .ics** (Outlook) both show done items as done.
 4. If the meeting has a desktop recording, select **Recording** to play it.
 5. Use the back arrow to return to the list, or the close button to return to the live screen.
+
+### See all your open to-dos
+
+1. Select **History**, then **Open to-dos**, the button with the checklist icon under the search box. To see one project only, choose it in the **Project** box first (see [Group meetings into projects](#group-meetings-into-projects)).
+2. The list shows every unfinished action item from all your saved meetings, newest meeting first. Under each item, **From** names the meeting and its date; select the name to open that meeting, then the back arrow to return.
+3. Tick the box to mark an item done. It disappears from the list and shows as done in its meeting's **To-dos** tab and in the exports.
+   Each line shows its **Owner** and **Due** boxes (edit them here too). The list puts **Overdue** items first (marked with the word Overdue and a warning icon), then the soonest due date, then items with no date. Use **Owner** at the top to see one person's items (or **No owner yet**), and tick **Overdue only** to see just what is late.
+   **Download spreadsheet (.csv)** saves the list as you see it (owner, due, status, meeting, project, to-do). It opens in Excel, Numbers or Google Sheets with accents and non-English text intact; a cell that starts with = + - or @ is saved as plain text so a spreadsheet cannot run it. Nothing is sent to an AI provider.
+4. Tick **Show completed** to list finished items too, and untick one to reopen it.
+5. If the list is empty it says **Nothing left to do** and explains how items get saved. Only your own meetings are shown. Nothing here is sent to an AI provider.
+
+### Ask your past meetings
+
+1. Select **History**. Under the search box, type a plain question in **Ask your past meetings**, for example `what did we decide about pricing?`.
+2. Select **Ask** (or press Enter) and wait; it can take up to a minute. You need an AI key saved in **Settings**.
+3. The **Answer** appears with **From these meetings**: the titles and dates of the meetings it used. Select a title to open that meeting and check the answer against its transcript; the back arrow returns to the list.
+4. If no saved meeting contains your words, you see **None of your saved meetings mention that** and nothing is sent. With no key, or a rejected one, the message tells you to fix it in **Settings**. The app never makes up an answer.
+5. To ask about one project only, choose it in the **Project** box above before you select **Ask**; only that project's meetings are searched and sent.
+6. **What is sent:** your question and, for up to five matching meetings, the title, date and short excerpts of transcript, cards, action items and recap go to OpenAI or Anthropic, with your own key. While a live meeting is running, this works only after its consent announcement is recorded, as for typed questions; otherwise nothing is sent and the box says why. Other accounts' meetings are never used. The answer is AI-written: check it.
 
 ### Generate a transcript from a recording (desktop app)
 
@@ -310,7 +355,57 @@ Recording again in the same meeting adds a new part; earlier parts are kept, and
 
 **This replaces the meeting's saved transcript.** If parts fail to transcribe, the result can be incomplete or empty, so copy any transcript you want to keep first. It uses the text currently in **Context** to correct names. Opening a different meeting stops it.
 
-History does not carry anything into your next meeting: there is no project memory across meetings.
+### Rename a meeting
+
+A meeting called *Meeting Dec 3, 9:30 AM* is hard to find later. To give it a clear name:
+
+1. Select **History** and open the meeting.
+2. Select **Rename** (pencil icon) at the top, next to the delete button. A box with the current title appears.
+3. Type the new title and select **Save title** (or press Enter). **Cancel** or Esc keeps the old one.
+4. A title cannot be empty and can have at most 120 characters; a red message under the box says what to change. On success the box closes and the title changes in the list at once.
+
+The new title is what you see in the list and in search results, in the file names of **Download transcript** and **Download recap (.md)**, and as the source name under an answer to **Ask your past meetings**. It is kept when you restart. Only you can rename your meetings. Nothing is sent to an AI provider.
+
+### Group meetings into projects
+
+A project is a named group of your saved meetings, for example *Pricing review*. It lets you search, ask questions and list open to-dos for that group alone.
+
+1. Select **History**. Under the search box, find the **Project** line: a box that says **All meetings**, and a **New project** button. If you have no project yet, a blue hint explains these steps.
+2. Select **New project**, type a name (up to 60 characters, different from your other projects, capitals ignored) and select **Create project**. The new project is chosen in the **Project** box straight away and shows **No meetings in this project yet**.
+3. Set **Project** back to **All meetings**, select a meeting, and in its **Project** box choose the project. The meeting now shows the project's name in the list. To move it, choose another project; to take it out, choose **No project**. **New project** next to that box makes a project and files this meeting in it.
+4. To work on one project, choose it in the **Project** box at the top of History. The line under it says what is limited. The list, the search box, **Open to-dos** and **Ask** then use only that project's meetings. **No project** shows the meetings that are in none. **All meetings** goes back to everything.
+5. With a project chosen, **Download project to-dos** saves one text file named after the project with every open to-do, grouped by meeting. **Rename project** changes its name. **Delete project** asks you to confirm; the project goes away, its meetings are kept and show **No project**.
+6. **What is sent:** creating, filing, filtering and downloading send nothing to an AI provider. When you select **Ask** with a project chosen, only that project's meetings can be searched, so only their excerpts (and your question) go to OpenAI or Anthropic. Other accounts' projects and meetings are never used.
+
+The recap file from **Download recap (.md)** shows the project name under the title.
+
+To record a new meeting in a project, see [Record a recurring meeting](#record-a-recurring-meeting).
+
+### Record a recurring meeting
+
+Use this when you hold the same meeting again and again (a weekly sync, a client review).
+
+1. On the main screen, find the **Project** box between the session title and **Record**. Choose a project, or select the folder button beside it, type a name and confirm to make one. **No project** records without one. The meeting is filed in the project from its first autosave.
+2. A **Last time** strip appears under the toolbar with four panels. **Last time** shows the previous meeting's title, date and recap (a recap exists only if you selected **Summarize** on it in History; otherwise it says so). A project with no earlier meetings says so. **Still open** lists to-dos not yet ticked. **Project note** holds a standing note. **Project memory** has the switch.
+3. In **Still open**, leave the to-dos you want ticked and untick the rest, then select **Carry chosen into this meeting**. They appear in the **To-dos** list with *carried from* and the earlier meeting's name. Ticking one off in the new meeting closes it in the old one too, so a to-do is never listed open twice. Removing it from the new meeting makes it open in the old one again.
+4. Optional: type a short note (purpose, people, jargon, up to 1,000 characters) in **Project note** and select **Save note**. It is used like the **Context** box in every meeting in that project.
+5. Optional: tick **Use earlier meetings in this project**. The first time for each project, a box says that recaps and to-dos from this project's earlier meetings will be sent to your AI provider (OpenAI or Anthropic, named in the box) with each live card and spoken answer. Select **Yes, use earlier meetings** to confirm, or **Keep it off**. It is off by default and asks again if you change AI provider.
+6. Select **Record**. The strip folds to one line (for example *1 earlier meeting · nothing open · memory on*); select **Show Last time and memory** to reopen it. Ask your question by voice or in the question box, for example *what did we decide last time?*
+7. With memory on, the line under the switch lists the earlier meetings sent with the last card or answer. A card or answer that used an earlier meeting shows **From** with that meeting's title and date; select it to open that meeting in History. Answers that used none show no label. Untick the box at any time to stop sending earlier meetings.
+
+**What is sent:** the **Project** box, **Last time** and carrying to-dos send nothing to an AI provider. The project note goes to your provider with live cards and answers. With memory on, each live card and answer also sends the recaps and to-dos (not transcripts) of up to five earlier meetings in that project, newest first, about 6,000 characters at most. Meetings of other projects, meetings in no project and deleted meetings are never sent.
+
+**Deleting a meeting** removes its text from **Last time** and project memory straight away. To-dos carried from it stay in the new meeting and say they were carried from a deleted meeting.
+
+### Interrupted meetings
+
+If Meeteor or the browser closes or crashes while a meeting is running, the meeting never gets an end time. Meeteor saves the live text about every 15 seconds, so most of it survives.
+
+1. The next time you open Meeteor, a notice at the top says that a meeting was cut short and names it. It appears once. Select **Open in History** to go to the meeting, or **Dismiss**.
+2. In **History** the meeting has an orange **Interrupted** mark and its duration says **not ended**. Open it: a message explains that the text is what was saved at the last autosave and the end may be missing.
+3. Select **Finish this meeting**. The meeting gets an end time (the last autosave) and the message disappears. From then on it is like any ended meeting: **Summarize**, **Download transcript**, **Download recap (.md)** and **Ask** all work.
+4. A meeting that is still running in another open window of Meeteor is not shown as interrupted, and **Finish this meeting** refuses it until it has stopped saving for a few minutes.
+5. Nothing is sent to an AI provider by this feature.
 
 ## Delete a meeting
 
@@ -325,7 +420,7 @@ This removes the meeting, its transcript, cards, cached research and recording. 
 1. Select **Export CSV** (download icon). Your browser downloads `meetings.csv`.
 2. Open it. There is **one row for each saved card**, with the meeting ID, title, start and end times, word count, and the card's tag, title and text.
 
-The file does **not** contain transcripts, to-dos or recordings. Meetings with no cards are left out. **Cards you deleted from the live screen are still included**, so review the file before sharing it.
+The file does **not** contain transcripts, to-dos or recordings. Meetings with no cards are left out. Deleted cards are excluded. Review remaining content before sharing the file.
 
 ## Clear the live screen
 
@@ -382,9 +477,12 @@ This build is **not** fully local. Choosing **Whisper** keeps speech-to-text on 
 | When | What is sent | To |
 | --- | --- | --- |
 | Card analysis while listening | Recent transcript (about 200 words), Context, matching document excerpts, titles of cards on screen, market figures | OpenAI or Anthropic |
-| A spoken question | The question, Context, matching document excerpts, market figures, company research gathered in the meeting | OpenAI or Anthropic |
+| A spoken or typed question | The question, Context, matching document excerpts, market figures, company research gathered in the meeting | OpenAI or Anthropic |
 | **AI transcript cleanup** (on by default) | Transcript text and up to the first 4,000 characters of Context | OpenAI or Anthropic |
 | **Extract** | Recent transcript (about 400 words) | OpenAI or Anthropic |
+| **Summarize** (History) | The meeting's saved transcript and title | OpenAI or Anthropic |
+| **Ask** next to Ask your past meetings (History), whole history or one project | Your question and short excerpts, title and date of up to five matching saved meetings (only those in the chosen project, if one is chosen) | OpenAI or Anthropic |
+| Live cards and answers in a project with **Use earlier meetings in this project** on (off by default, confirmed once per project) | Also the recaps and to-dos of up to five earlier meetings in that project, about 6,000 characters, and the project note (the note is sent whenever a project is chosen) | OpenAI or Anthropic |
 | Company research (Anthropic only, during a meeting) | Recent transcript to find names, then web searches about them | Anthropic |
 | **Test AI** | A short test message | OpenAI or Anthropic |
 | **Web Speech** mode | Microphone audio | The browser vendor's speech service |
@@ -394,22 +492,22 @@ Each consent record also stores the typed name of the person who confirmed, with
 
 With no AI key saved, the AI requests above are not made, and cards, answers, extraction and cleanup do not work. Whisper transcription still works.
 
-The app also contacts outside services without meeting content: market data (EIA, Yahoo Finance) and energy news feeds; downloads of the transcription, document-indexing and voice models (Hugging Face), the voice runtime (cdnjs) and camera models (Google); and the screen icons (jsDelivr). Without access to the icon host, some buttons can appear blank. Statements on screens or on the product's web page that everything runs locally do not apply to the features listed in the table.
+The app also contacts outside services without meeting content: market data (EIA, Yahoo Finance) and energy news feeds; downloads of the transcription, document-indexing and voice models (Hugging Face), voice phonemization files (jsDelivr) and camera models (Google); and the screen icons (jsDelivr). Without access to the icon host, some buttons can appear blank. There is no selectable local AI backend in this build. The saved database and API keys are not encrypted by the app, so protect the data directory and backups.
 
 ## Known limitations
 
 - **Consent:** the announcement wording is not approved by counsel, and the record is the host's statement, not proof. The room camera is turned off.
 - **AI backends:** only OpenAI and Anthropic. LM Studio, Claude Code and Codex cannot be selected.
 - **Local use:** meeting text can leave your network, as listed above.
-- **Sources:** spoken answers are told to name an uploaded document they use, but may not; cards do not name sources.
-- **Spoken voice:** needs a one-time voice download from the internet before the first spoken answer.
-- **Asking:** voice only. No typed questions.
+- **Sources:** answers are told to name an uploaded document they use, but may not; cards do not name sources.
+- **Spoken voice:** the first model download can take several minutes and needs access to the model and phonemization hosts. If playback fails, answers remain on cards and the host reads the consent announcement aloud.
+- **Asking:** by voice with the wake word, or typed in the question box once consent is recorded. Typed questions are refused before consent.
 - **Speakers:** no speaker identification. **Others only** does not keep your words out of cards.
 - **Materials:** the app makes cards and an action-item list. It does not create plans, documents, slides or code changes.
-- **Memory:** no memory carries over from one meeting to the next. Starting the next meeting after **End** clears the live transcript, cards and to-dos.
-- **To-dos:** not shown in History or reloaded after a page refresh.
+- **Memory:** nothing carries over unless you choose a project and turn on **Use earlier meetings in this project**, which sends recaps and to-dos of earlier meetings in that project to your provider. Starting the next meeting after **End** clears the live transcript, cards and to-dos; use **Carry chosen into this meeting** to keep open to-dos.
+- **To-dos:** saved tasks are reviewed and exported in History; the live panel does not resume a past meeting after a refresh.
 - **Transcript cleanup:** changes the screen only, not the saved transcript.
-- **Exports:** CSV has card rows only and includes deleted cards.
+- **Exports:** CSV has saved card rows only, excluding deleted cards. Tasks use a separate text export.
 - **Data sources:** uploaded documents only.
 - **Meeting platforms:** no bot joins Zoom, Teams or Meet.
 - **Avatar:** only the presence orb. The spoken voice cannot be changed on screen.

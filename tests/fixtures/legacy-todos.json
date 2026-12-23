@@ -1,0 +1,18 @@
+{
+  "comment": "To-do lists exactly as saved before owner and due date existed: plain strings, objects with only text/done/time, and a carried item.",
+  "old_meeting": {
+    "title": "Old planning meeting",
+    "todos": [
+      "A plain string from the very first version",
+      { "text": "Object with only text", "done": false },
+      { "id": 1700000000001, "text": "Ticked long ago", "done": true, "time": "09:15" },
+      { "id": 1700000000002, "text": "Open with a time", "done": false, "time": "09:16" }
+    ]
+  },
+  "newer_meeting": {
+    "title": "Old follow-up",
+    "todos": [
+      { "id": 1700000000100, "text": "Carried from last time", "done": false, "time": "10:00", "carried": { "meetingId": 1, "todoId": 1700000000002, "title": "Old planning meeting", "startedAt": "2025-01-01T09:00:00.000Z" } }
+    ]
+  }
+}
