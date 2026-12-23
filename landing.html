@@ -1400,52 +1400,19 @@
 
   <!-- PRICING -->
   <section class="pricing-section" id="pricing">
-    <h2>Simple, honest pricing.</h2>
-    <p>Licensing is available only when your server administrator has configured checkout. AI-provider usage is billed separately by your provider.</p>
-    <div class="pricing-grid">
-
-      <div class="pricing-card">
-        <div class="pricing-plan">Annual</div>
-        <div class="pricing-price"><span>$</span>29<span style="font-size:1.4rem;vertical-align:baseline;">.95</span></div>
-        <div class="pricing-cadence">per year — renews automatically</div>
-        <ul class="pricing-features">
-          <li>Full Meeteor app for Windows</li>
-          <li>All current features included</li>
-          <li>Recurring annual billing when checkout is configured</li>
-          <li>Bring your own OpenAI or Anthropic key</li>
-          <li>Whisper on the app server; cloud AI for insights</li>
-        </ul>
-        <button class="pricing-cta secondary" onclick="checkout('annual')">Get annual plan</button>
-      </div>
-
-      <div class="pricing-card featured">
-        <div class="pricing-badge">Best value</div>
-        <div class="pricing-plan">Lifetime</div>
-        <div class="pricing-price"><span>$</span>119</div>
-        <div class="pricing-cadence">one-time payment</div>
-        <ul class="pricing-features">
-          <li>Full Meeteor app for Windows</li>
-          <li>Current licensed features</li>
-          <li>One-time license purchase</li>
-          <li>Bring your own OpenAI or Anthropic key</li>
-          <li>Whisper on the app server; cloud AI for insights</li>
-          <li>No built-in update service</li>
-        </ul>
-        <button class="pricing-cta primary" onclick="checkout('lifetime')">Get lifetime license</button>
-      </div>
-
-    </div>
-    <p class="pricing-guarantee">Checkout, when configured, uses Stripe. Save the key on the confirmation page; this app does not email it. This build has no automatic update or renewal-key delivery service; contact your administrator for support.</p>
+    <h2>Buy once, run it on your machine.</h2>
+    <p>The price is not announced yet. Your purchase from the Bandera Pass Labs store will include a license key and the Windows installer.</p>
+    <p class="pricing-guarantee">🔒 License key checked offline on your machine &nbsp;·&nbsp; Your data stays local</p>
   </section>
 
   <!-- DOWNLOAD CTA -->
   <section class="cta-section" id="download">
     <h2>Stop losing the thread.</h2>
-    <p>Try the meeting flow, review the transcript and AI suggestions, and keep the exports you need.</p>
-    <a href="/" class="btn-primary" style="font-size:1.05rem; padding:18px 40px; position:relative;">
-      Open this app
+    <p>Walk out of every meeting knowing exactly what was said, what was decided, and what happens next.</p>
+    <a href="#pricing" class="btn-primary" style="font-size:1.05rem; padding:18px 40px; position:relative;">
+      How to buy
     </a>
-    <p class="cta-note">This page does not host an installer. Use the source installation instructions in README.md, or obtain a Windows build from your administrator. AI-provider fees are separate.</p>
+    <p class="cta-note">Bring your own Claude API key (anthropic.com). </p>
   </section>
 
   <!-- FOOTER -->
@@ -1471,15 +1438,6 @@
   </footer>
 
   <script>
-    async function checkout(plan) {
-      const r = await fetch('/checkout/create', {
-        method: 'POST', headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({ plan })
-      }).then(r => r.json()).catch(() => ({}));
-      if (r.url) window.location.href = r.url;
-      else alert(r.error || 'Checkout unavailable — please try again.');
-    }
-
     // Mic visualizer bars
     const vizBar = document.getElementById('vizBar');
     if (vizBar) {

@@ -20,8 +20,8 @@ let mainWindow;
 
 function describeStartError(error) {
   if (error.code !== 'EADDRINUSE') return `The local server could not start (${error.code || error.name}).`;
-  return `Meetintel could not start because port ${PORT} is already in use. `
-    + 'Close the program using that port, then open Meetintel again.';
+  return `Meeteor could not start because port ${PORT} is already in use. `
+    + 'Close the program using that port, then open Meeteor again.';
 }
 
 async function openMainWindow(serverStarted) {
@@ -45,7 +45,7 @@ async function openMainWindow(serverStarted) {
   mainWindow = new BrowserWindow({
     width: 1280,
     height: 860,
-    title: 'Meetintel',
+    title: 'Meeteor',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -56,7 +56,7 @@ async function openMainWindow(serverStarted) {
   mainWindow.setMenuBarVisibility(false);
   const startError = await serverStarted;
   if (startError) {
-    dialog.showErrorBox('Meetintel', describeStartError(startError));
+    dialog.showErrorBox('Meeteor', describeStartError(startError));
     app.quit();
     return;
   }

@@ -4,7 +4,7 @@ const path = require('path');
 const crypto = require('crypto');
 const https = require('https');
 const { Worker } = require('worker_threads');
-const { createLicensing, CHECKOUT_PRODUCT } = require('./license');
+const { createLicensing } = require('./license.js');
 const { describeError, redactLogFile } = require('./log-redaction');
 const { createMeetingDeleter } = require('./meeting-delete');
 const { createTrialCleanup } = require('./trial-cleanup');
@@ -21,6 +21,7 @@ const projectMemoryLib = require('./project-memory');
 // is actually being served (visible in the debug log and at /version).
 const VERSION = '2.1.0';
 const BUILD = 17;
+const BUILD_DATE = '2026-12-23'; // a license whose updates ended before this day does not cover this build
 const STARTED = new Date().toISOString();
 
 const PORT = parseInt(process.env.PORT || '7432');
@@ -224,7 +225,7 @@ async function initDb() {
       u = dbGet(`SELECT id FROM users WHERE email = 'local@desktop'`);
     }
     LOCAL_USER_ID = u.id;
-    loadLicense();
+    await loadLicense();
     log('Desktop mode: single local user id', LOCAL_USER_ID, '— licensed:', !!_license);
   }
 
@@ -806,25 +807,31 @@ function ensureUserSettings(userId) {
   if (!s) db.run(`INSERT INTO user_settings (user_id) VALUES (${userId})`);
 }
 
-// ── Ed25519 desktop license (offline-verifiable; unforgeable) ──────
-// Keys are signed with the PRIVATE key (fulfilment server, or tools/sign-license.js);
-// the app verifies with this embedded PUBLIC key. Format and signing: license.js.
-const LICENSE_PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----
-MCowBQYDK2VwAyEAx2WzvIFxDl4HTErb8FJTlzLnP0cbB2KMd5K5S3N4IOM=
------END PUBLIC KEY-----`;
+// ── softBoss license format 1 (offline, Ed25519; unforgeable) ──────
+// Keys are issued by the Bandera Pass Labs store at purchase. The app holds only the public
+// keyring (license.js) and checks the key fully offline, again at every start-up.
 const LICENSE_FILE = path.join(DATA_DIR, 'license.key');
-let _license = null; // cached verified payload (desktop only)
+let _license = null; // verification result of the installed key (desktop only); null when none/invalid
 
-const licensing = createLicensing({ publicKey: LICENSE_PUBLIC_KEY });
-const verifyLicenseV2 = licensing.verify;
-function loadLicense() {
-  try { if (fs.existsSync(LICENSE_FILE)) _license = verifyLicenseV2(fs.readFileSync(LICENSE_FILE, 'utf8')); }
-  catch(e) { _license = null; }
+const licensing = createLicensing({ buildDate: BUILD_DATE });
+async function loadLicense() {
+  _license = null;
+  try {
+    if (!fs.existsSync(LICENSE_FILE)) return null;
+    const r = await licensing.verify(fs.readFileSync(LICENSE_FILE, 'utf8'));
+    if (r.valid) _license = r;
+    else log('Installed license refused:', r.reason);
+  } catch (e) { log('Could not read the installed license:', e.message); }
   return _license;
+}
+// A license that expires while the app is open stops unlocking at once, without a restart.
+function licenseCurrent() {
+  const exp = _license?.payload.expires;
+  return !!_license && !(exp && new Date().toISOString().slice(0, 10) > exp);
 }
 // Hosted/web mode is never license-gated (it uses the trial system). Desktop is,
 // except in an unpackaged dev build (DESKTOP_DEV) so the app is testable locally.
-function isLicensed() { return (DESKTOP_MODE && !DESKTOP_DEV) ? !!(_license || loadLicense()) : true; }
+function isLicensed() { return (DESKTOP_MODE && !DESKTOP_DEV) ? licenseCurrent() : true; }
 
 // ── Intel ticker: EIA market prices, energy news, stock quotes ──
 // All results land in intel_cache (scope='global' for the standing boardroom
@@ -1063,21 +1070,23 @@ const server = http.createServer(async (req, res) => {
   // always "licensed" (trial system handles access there).
   if (req.method === 'GET' && url === '/license/status') {
     if (!DESKTOP_MODE) return json(res, 200, { licensed: true, mode: 'web' });
-    const lic = _license || loadLicense();
-    return json(res, 200, lic
-      ? { licensed: true, plan: lic.plan, email: lic.email || null, updatesUntil: lic.updatesUntil || null }
-      : { licensed: false });
+    if (!_license) await loadLicense();
+    if (!licenseCurrent()) return json(res, 200, { licensed: false });
+    const p = _license.payload;
+    return json(res, 200, { licensed: true, edition: p.edition, addons: p.addons, seats: p.seats,
+      updatesUntil: p.updates_until, expires: p.expires, message: _license.message });
   }
 
   // Activate a desktop license (public in desktop mode; verifies Ed25519, stores it).
+  // Accepts a pasted key or the text of a .license file.
   if (req.method === 'POST' && url === '/license/activate' && DESKTOP_MODE) {
     const body = JSON.parse(await readBody(req));
-    const lic = verifyLicenseV2(body.key || '');
-    if (!lic) return json(res, 400, { error: 'Invalid or unrecognized license key.' });
-    try { fs.writeFileSync(LICENSE_FILE, (body.key || '').trim()); } catch(e) { return json(res, 500, { error: 'Could not save license.' }); }
-    _license = lic;
-    log('Desktop license activated:', lic.plan, lic.email || '');
-    return json(res, 200, { ok: true, plan: lic.plan });
+    const r = await licensing.verify(body.key);
+    if (!r.valid) return json(res, 400, { error: r.message, reason: r.reason });
+    try { fs.writeFileSync(LICENSE_FILE, String(body.key).trim()); } catch(e) { return json(res, 500, { error: 'Could not save license.' }); }
+    _license = r;
+    log('Desktop license activated:', r.payload.edition, r.payload.license_id);
+    return json(res, 200, { ok: true, edition: r.payload.edition, message: r.message });
   }
 
   if (req.method === 'POST' && url === '/auth/register') {
@@ -1151,57 +1160,7 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, { ok: true });
   }
 
-  // ── Checkout + Stripe webhook (public) ───────────────────────
-  if (req.method === 'POST' && url === '/checkout/create') {
-    const body = JSON.parse(await readBody(req));
-    const stripeKey = loadEnvVar('STRIPE_SECRET_KEY');
-    if (!stripeKey) return json(res, 500, { error: 'Stripe not configured' });
-    // Never take a payment that cannot be fulfilled.
-    if (!licensing.signingReady()) return json(res, 503, { error: 'Checkout is not available yet' });
-    try {
-      const Stripe = require('stripe');
-      const stripe = Stripe(stripeKey);
-      const isAnnual = body.plan === 'annual';
-      const session = await stripe.checkout.sessions.create({
-        mode: isAnnual ? 'subscription' : 'payment',
-        metadata: { product: CHECKOUT_PRODUCT },
-        line_items: [{ price_data: {
-          currency: 'usd',
-          product_data: { name: isAnnual ? 'Meetintel Annual License' : 'Meetintel Lifetime License' },
-          unit_amount: isAnnual ? 2995 : 11900,
-          ...(isAnnual ? { recurring: { interval: 'year' } } : {})
-        }, quantity: 1 }],
-        success_url: `${PUBLIC_URL}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${PUBLIC_URL}/checkout/cancel`
-      });
-      return json(res, 200, { url: session.url });
-    } catch(e) { return json(res, 500, { error: e.message }); }
-  }
-
-  if (req.method === 'GET' && url.startsWith('/checkout/success')) {
-    const params = new URLSearchParams(req.url.split('?')[1] || '');
-    const sessionId = params.get('session_id') || '';
-    const stripeKey = loadEnvVar('STRIPE_SECRET_KEY');
-    let licenseKey = '', planType = 'lifetime';
-    if (stripeKey && sessionId) {
-      try {
-        const Stripe = require('stripe');
-        const session = await Stripe(stripeKey).checkout.sessions.retrieve(sessionId);
-        const issued = licensing.issueForCheckout(session);
-        if (issued) ({ key: licenseKey, plan: planType } = issued);
-      } catch(e) { log('Stripe success error:', e.message); }
-    }
-    const html = fs.readFileSync(path.join(__dirname, 'success.html'), 'utf8')
-      .replace('{{LICENSE_KEY}}', licenseKey)
-      .replace('{{PLAN_TYPE}}', planType === 'annual' ? 'Annual' : 'Lifetime');
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    return res.end(html);
-  }
-
-  if (req.method === 'GET' && url === '/checkout/cancel') {
-    res.writeHead(302, { 'Location': '/landing#pricing' }); return res.end();
-  }
-
+  // ── Stripe webhook (public) ──────────────────────────────────
   if (req.method === 'POST' && url === '/stripe/webhook') {
     const rawBody = await readRawBody(req);
     const webhookSecret = loadEnvVar('STRIPE_WEBHOOK_SECRET');
@@ -1307,7 +1266,7 @@ const server = http.createServer(async (req, res) => {
     const paid = db.exec("SELECT COUNT(*) FROM users WHERE tier='paid'")[0]?.values[0][0] || 0;
     let dbSize = 0; try { dbSize = fs.statSync(DB_FILE).size; } catch(e) {}
     return json(res, 200, { meetings: mtg, cards: crd, docs: doc, users: usr, paidUsers: paid, dbSize,
-      stripeConfigured: !!loadEnvVar('STRIPE_SECRET_KEY'), licenseSigningReady: licensing.signingReady(),
+      stripeConfigured: !!loadEnvVar('STRIPE_SECRET_KEY'),
       uptime: Math.round(process.uptime()) });
   }
 
@@ -1329,26 +1288,12 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, { ok: true });
   }
 
-  if (req.method === 'POST' && url === '/admin/grant-license') {
-    const body = JSON.parse(await readBody(req));
-    const plan = body.licenseType === 'annual' ? 'annual' : 'lifetime';
-    const target = dbGet('SELECT id, email FROM users WHERE id = ?', [parseInt(body.targetUserId, 10) || 0]);
-    if (!target) return json(res, 404, { error: 'User not found' });
-    let key;
-    try { key = licensing.issue({ plan, email: target.email }); }
-    catch(e) { return json(res, 503, { error: e.message }); }
-    db.run('UPDATE users SET tier=\'paid\', license_key=?, license_type=? WHERE id=?', [key, plan, target.id]);
-    saveDb();
-    return json(res, 200, { ok: true, key });
-  }
-
   if (req.method === 'GET' && url === '/admin/config') {
     const sk = loadEnvVar('STRIPE_SECRET_KEY');
     const wh = loadEnvVar('STRIPE_WEBHOOK_SECRET');
     return json(res, 200, {
       stripeKey: sk ? sk.substring(0, 7) + '...' + sk.slice(-4) : '',
-      webhookSecret: wh ? wh.substring(0, 6) + '...' : '',
-      licenseSigningReady: licensing.signingReady()
+      webhookSecret: wh ? wh.substring(0, 6) + '...' : ''
     });
   }
 
@@ -1359,16 +1304,10 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, { ok: true });
   }
 
-  if (req.method === 'POST' && url === '/admin/generate-key') {
-    const body = JSON.parse(await readBody(req));
-    try { return json(res, 200, { key: licensing.issue({ plan: body.type === 'annual' ? 'annual' : 'lifetime' }) }); }
-    catch(e) { return json(res, 503, { error: e.message }); }
-  }
-
   if (req.method === 'POST' && url === '/admin/verify-key') {
     const body = JSON.parse(await readBody(req));
-    const info = verifyLicenseV2(body.key || '');
-    return json(res, 200, info ? { valid: true, ...info } : { valid: false });
+    const r = await licensing.verify(body.key);
+    return json(res, 200, { valid: r.valid, reason: r.reason, message: r.message, payload: r.payload });
   }
 
   // ── user settings ────────────────────────────────────────────
@@ -1496,11 +1435,11 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'POST' && url === '/license/activate') {
     const body = JSON.parse(await readBody(req));
-    const info = verifyLicenseV2(body.key || '');
-    if (!info) return json(res, 400, { error: 'Invalid license key' });
-    db.run('UPDATE users SET tier=\'paid\', license_key=?, license_type=? WHERE id=?', [body.key.trim(), info.plan, userId]);
+    const r = await licensing.verify(body.key);
+    if (!r.valid) return json(res, 400, { error: r.message, reason: r.reason });
+    db.run('UPDATE users SET tier=\'paid\', license_key=?, license_type=? WHERE id=?', [String(body.key).trim(), r.payload.edition, userId]);
     saveDb();
-    return json(res, 200, { ok: true, type: info.plan });
+    return json(res, 200, { ok: true, type: r.payload.edition, message: r.message });
   }
 
   if (req.method === 'GET' && url === '/trial/status') {

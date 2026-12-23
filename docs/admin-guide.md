@@ -1,6 +1,6 @@
 # Meeteor administrator guide
 
-Supported application runtime: **2.1.0** (`GET /version`). Meeteor's package and Windows installer carry the label `Meetintel` and version `2.0.0`; the Docker image and Compose service are named `meetintel`. Some screens, buttons and file names use the same label, and this guide quotes it only where you need to match it exactly. `Meeto` is an earlier name retained in `MEETO_BASE_URL` and the launcher filename. These labels do not mark a separate product or release. Source web defaults to port **7432**; desktop defaults to **7433**.
+Supported application runtime: **2.1.0** (`GET /version`). Meeteor's package carries the label `meetintel` and version `2.0.0`; the Windows installer is `meeteor-setup.exe`; the Docker image and Compose service are named `meetintel`. Some screens, buttons and file names use the same label, and this guide quotes it only where you need to match it exactly. `Meeto` is an earlier name retained in `MEETO_BASE_URL` and the launcher filename. These labels do not mark a separate product or release. Source web defaults to port **7432**; desktop defaults to **7433**.
 
 ## Read before you deploy
 
@@ -58,7 +58,7 @@ The [user manual](user-manual/README.md) describes the controls, the trial limit
 ### Desktop app
 
 - `npm run desktop` starts the Electron app from source. An unpackaged build skips the license check and opens developer tools; use it only for testing.
-- `npm run dist` builds the Windows installer into `dist/`. Packaging does not test the build. Installer packaging was not exercised while writing this guide.
+- `npm run installer` builds the Windows installer, `dist/meeteor-setup.exe`. Run `npm ci --ignore-scripts` first.
 - A packaged app shows the activation screen until a valid license key is saved.
 - The local server uses port 7433 unless `PORT` is set. If another program already uses `127.0.0.1` on that port, the app shows an error and quits; it does not close that program. Opening the app a second time focuses the running window.
 - Data is in a `data` folder under Electron's `userData` directory for the app. The `Database ready:` line in `meetintel.log` shows the path.
@@ -72,7 +72,6 @@ The [user manual](user-manual/README.md) describes the controls, the trial limit
 | `PORT` | Process environment | Server port. Default 7432. |
 | `PUBLIC_URL`, else `APP_URL` | Process environment, then `DATA_DIR/.env` | Base address for password-reset and checkout links. Default `http://localhost:<PORT>`. |
 | `DATA_DIR` | Process environment | Data directory. Default `data` in the application folder. |
-| `MEETEOR_LICENSE_SIGNING_PEM` | Process environment | License signing key. Needed only on the server that issues keys. |
 | `MEETEOR_ADMIN_EMAIL` | Process environment or `DATA_DIR/.env` | The one account allowed to use `/admin`. |
 | `LOCAL_CONTROL_TOKEN`, `LOCAL_CONTROL_ALLOW_TOKENLESS` | Process environment or `DATA_DIR/.env` | Remote start and stop. Read at startup. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | `DATA_DIR/.env` | Password-reset email. |
@@ -125,15 +124,13 @@ The server exposes `POST /api/local/start-recording`, `POST /api/local/stop-reco
 
 **Docker:** a request from the host through a published container port normally reaches the app from a container-network address, not loopback, so expect these routes to be refused under the supplied Compose file. This was not tested here. Use a source or desktop installation for remote start and stop.
 
-### Licensing and checkout
+### Licensing
 
-- License keys are signed with an Ed25519 private key, delivered through SecretsBoss as `MEETEOR_LICENSE_SIGNING_PEM`. It must pair with the public key built into the app. Without a matching key, no keys are issued and checkout does not open. Deliver it only to the server that issues keys.
-- `tools/sign-license.js` is an offline signing utility that reads a private key file. Use it only under your approved secret-handling procedure.
-- Checkout needs `STRIPE_SECRET_KEY` and a ready signing key. The success page issues the key for a paid checkout created by this application, and shows the same key if reloaded. Treat that page's address as sensitive.
-- **The app does not email license keys.** The webhook route verifies the signature when both Stripe settings are present and logs the event type; it does not issue or deliver a key. A buyer who loses the success page needs your support process.
-- Users activate from the trial dialog or the desktop activation screen. The checkout confirmation page explains those paths.
-- Prices are written in the application code and shown on the landing and admin pages. AI-provider usage is separate. No automatic app-update service, refund processing, or renewal-key delivery is built in.
-- Replacing the signing key requires a new app release with the matching public key. Keys signed with the old key stop working in that release.
+- The desktop app uses softBoss license format 1 keys (`VB-...`), issued by the Bandera Pass Labs store at purchase. This app only verifies them: it holds the public key `k2026` (in `license.js`) and this product's license id (`PRODUCT` in `license.js`), and checks the key offline at activation and at every start-up. No private key belongs on this server or in this repository.
+- The verifier is `vendor/softboss-license/softboss-license.mjs` (from softBoss-next `sdk/licensing`). Keys for another product, altered keys, expired keys and keys whose updates ended before this build (`BUILD_DATE` in `server.js`) are refused with a plain message.
+- The key is stored in `DATA_DIR/license.key`. **Admin console → Verify Key** checks a pasted key and shows the result.
+- This app no longer issues keys, creates checkout sessions or lists license plans; selling and delivery are done by the store. Test keys are in `tests/fixtures` (made with the published test key; the shipped keyring refuses them).
+- Without a key the packaged desktop app shows only the activation screen. The web demo and an unpackaged development build are not gated.
 
 ### Trial limits and automatic deletion
 
@@ -150,10 +147,9 @@ The server writes `DATA_DIR/meetintel.log` and standard output. It does not writ
 ## Use the admin console
 
 1. Sign in with the administrator account and open `/admin`.
-2. **Overview:** check **Server running**, the counts for meetings and cards and documents, database size, uptime, and whether **Stripe** and **License signing** are ready.
-3. **License Keys:** under **Generate Key**, choose the **Lifetime** or **Annual** plan, select **Generate**, then **Copy key** and deliver it through your approved process. To check a key, paste it under **Verify Key** and select **Verify**.
+2. **Overview:** check **Server running**, the counts for meetings and cards and documents, database size, uptime, and whether **Stripe** is ready.
+3. **License Keys:** paste a key under **Verify Key** and select **Verify** to see whether it is valid for this product and why not if it is not. The console no longer generates keys.
 4. **Users:** review email, tier, trial time used and join date.
-   - **Grant lifetime** (shown for accounts that are not paid) issues a lifetime license to that account. It needs a ready signing key.
    - **Reset pwd** asks you to type a new password of at least 6 characters and **sets it immediately**. It does not send an email. Give the password to the user privately and ask them to change it with **Forgot password?**
    - **Pending Password Resets** appears when users have unexpired reset links. Use **Copy** to deliver a link through an approved private channel, only after confirming who is asking.
 5. **Stripe:** view masked status. To change it, enter the secret key and webhook secret through your approved process and select **Save Stripe config**. The page shows a webhook address on `meetintel.io`; use your own server's `/stripe/webhook` address, with the `checkout.session.completed` event.

@@ -6,7 +6,7 @@ This inventory maps the source to customer help. A route used only by a screen i
 | --- | --- | --- |
 | `login.html:204-233`, `reset.html:46-66`; `server.js:986-1054` | Create account, sign in, forgot and reset password, sign out; `/auth/*`, `/reset` | UM: Create an account, sign in, and sign out; `sign-in`, `reset-password` |
 | `server.js:273-308, 1406-1409, 1646-1650, 1692-1697` | Trial time, document limit, automatic data deletion; `/trial/status` | UM: Trial and license; `free-trial` |
-| `index.html:3599-3621, 3692-3711`, `activate.html:31-63`, `landing.html:1419-1435`, `success.html:108-131`; `server.js:966-984, 1056-1119, 1397-1404` | Activation, checkout, key copy, webhook; `/license/*`, `/checkout/*`, `/stripe/webhook` | UM: Trial and license; Admin: Licensing and checkout; `activate-license`, `license-key-rejected` |
+| `index.html:3599-3621, 3692-3711`, `activate.html:31-63`, `landing.html:1419-1435`; `server.js:966-984, 1056-1119, 1397-1404` | Activation, checkout, key copy, webhook; `/license/*`, `/checkout/*`, `/stripe/webhook` | UM: Trial and license; Admin: Licensing and checkout; `activate-license`, `license-key-rejected` |
 | `index.html:3500-3597, 3643-3689, 2772-2795, 3129-3185`; `server.js:1272-1301, 1571-1617` | Provider, model, keys, setup card, Test AI, error cards; `/user/settings`, `/proxy` | UM: Set up the AI provider; Troubleshooting; `getting-started`, `configure-ai`, `ai-errors` |
 | `index.html:819-866, 932-994, 1803-1837, 3470-3492` | Toolbar, panels, resize, debug log | UM: Find your way around the main screen |
 | `index.html:878-930, 1643-1661, 1739-1801`; `server.js:550-615, 1619-1657` | Whisper, Web Speech, microphone, audio controls, listening modes, hold Space, vocabulary correction; `/transcribe` | UM: Set up transcription and audio; `audio-and-recording`, `microphone-denied`, `no-transcript` |
@@ -37,7 +37,7 @@ This inventory maps the source to customer help. A route used only by a screen i
 | `server.js:942-965` | Vendor assets, `/auth/status`, `/version` | Internal; Admin: Install, Upgrade |
 | Outbound calls in `index.html`, `server.js`, `inference-worker.js` | Data flows | UM: What leaves your computer; `data-privacy` |
 | Install, configuration, data layout: `Dockerfile`, `docker-compose.yml`, `package.json`, `server.js:19-43, 310-344`, `log-redaction.js` | Install, configure, upgrade, back up | Admin guide |
-| `Meeto.vbs`, `scripts/*.js`, `tools/sign-license.js` | Developer and owner utilities | `Meeto.vbs` (a developer launcher for Electron) and `scripts/` are not customer features; the signing tool is in Admin: Licensing and checkout |
+| `Meeto.vbs`, `scripts/*.js` | Developer and owner utilities | `Meeto.vbs` (a developer launcher for Electron) and `scripts/` are not customer features |
 
 ## Absent from this build
 

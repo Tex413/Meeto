@@ -2,7 +2,7 @@
 
 Meeteor captures a live meeting transcript, produces AI insight cards and spoken-question answers, and keeps action items for review and export. **This build uses cloud AI:** cards, answers, extraction and transcript cleanup send meeting text to OpenAI or Anthropic with your own API key. Whisper runs on the app server; Chrome Web Speech uses the browser vendor's speech service.
 
-The product is **Meeteor**. `Meeto` is an earlier name retained in `MEETO_BASE_URL` and `Meeto.vbs`. `Meetintel` is the legacy package, installer and some screen labels; `meetintel.sqlite`, `meetintel.log`, Docker service `meetintel` and `MEETINTEL2-` license keys retain that name for compatibility. They refer to this same product, not other installations.
+The product is **Meeteor**. `Meeto` is an earlier name retained in `MEETO_BASE_URL` and `Meeto.vbs`. `Meetintel` is the legacy package, installer and some screen labels; `meetintel.sqlite`, `meetintel.log` and Docker service `meetintel` retain that name for compatibility. They refer to this same product, not other installations.
 
 ## Install and run from source on Windows
 
