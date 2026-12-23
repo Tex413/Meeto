@@ -38,6 +38,12 @@ async function main() {
     console.log('outside hosts loaded by the page: ' + await page.evaluate(
       "JSON.stringify([...new Set(performance.getEntriesByType('resource').map(r => new URL(r.name).host).filter(h => !/^(localhost|127\\.0\\.0\\.1)(:|$)/.test(h)))])"));
 
+    // With no AI key saved, the first start opens Settings. Close it as a person would.
+    await sleep(1500);
+    if (await page.evaluate("getComputedStyle(document.getElementById('settingsOverlay')).display !== 'none'")) {
+      console.log('first start opened Settings (no AI key saved); closing it');
+      await page.clickSelector('#settingsOverlay .overlay-close');
+    }
     const pressed = Date.now();
     await page.click('listenBtn');
     await page.waitFor("document.querySelector('.overlay-card') && getComputedStyle(document.getElementById('consentAgreeBtn')).display !== 'none'",
