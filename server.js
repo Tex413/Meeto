@@ -1000,6 +1000,12 @@ const server = http.createServer(async (req, res) => {
     return res.end(fs.readFileSync(path.join(__dirname, 'landing.html'), 'utf8'));
   }
 
+  // The licence terms the activation, sign-in and settings screens link to. Public: read before signing in.
+  if (req.method === 'GET' && url === '/eula') {
+    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+    return res.end(fs.readFileSync(path.join(__dirname, 'EULA.md'), 'utf8'));
+  }
+
   // Serves a static file from a vendored npm package's dist directory —
   // client-side libraries we host ourselves rather than depending on a CDN
   // for our own JS (Piper TTS, MediaPipe vision). Blocks path traversal.
@@ -1007,6 +1013,7 @@ const server = http.createServer(async (req, res) => {
     if (rel.includes('..')) { res.writeHead(400); return res.end('bad path'); }
     const filePath = path.join(baseDir, rel);
     const ext = path.extname(filePath).toLowerCase();
+    if (ext === '.map') { res.writeHead(404); return res.end('not found'); }   // no source maps are served
     const contentType = (ext === '.js' || ext === '.mjs' || ext === '.cjs') ? 'application/javascript; charset=utf-8'
       : ext === '.json' ? 'application/json; charset=utf-8'
       : ext === '.wasm' ? 'application/wasm'

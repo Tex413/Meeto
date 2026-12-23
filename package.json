@@ -13,7 +13,7 @@
     "dist": "electron-builder --win",
     "dist:dir": "electron-builder --win --dir",
     "installer": "electron-builder --win nsis",
-    "build": "node --check consent-client.js && node --check consent-gate.js && node --check consent-prompt.js && node --check docs/validate-help.js && node --check document-context.js && node --check inference-worker.js && node --check license.js && node --check local-control.js && node --check log-redaction.js && node --check main.js && node --check mcp-server.js && node --check meeting-delete.js && node --check meeting-tools.js && node --check orphan-sweep.js && node --check preload.js && node --check project-memory.js && node --check scripts/consent-ui-run.js && node --check scripts/kb-check-local.js && node --check scripts/kb-sync.js && node --check scripts/probe-outbound.js && node --check scripts/smoke-inference.js && node --check scripts/trademark-screen.js && node --check server.js && node --check speech-mute.js && node --check stock-ticker.js && node --check trial-cleanup.js",
+    "build": "node --check consent-client.js && node --check consent-gate.js && node --check consent-prompt.js && node --check docs/validate-help.js && node --check document-context.js && node --check inference-worker.js && node --check license.js && node --check local-control.js && node --check log-redaction.js && node --check main.js && node --check mcp-server.js && node --check meeting-delete.js && node --check meeting-tools.js && node --check orphan-sweep.js && node --check preload.js && node --check project-memory.js && node --check scripts/consent-ui-run.js && node --check scripts/kb-check-local.js && node --check scripts/kb-sync.js && node --check scripts/minify-release.js &&node --check scripts/probe-outbound.js && node --check scripts/smoke-inference.js && node --check scripts/trademark-screen.js && node --check server.js && node --check speech-mute.js && node --check stock-ticker.js && node --check trial-cleanup.js",
     "test": "node --test --test-concurrency=3 tests/*.node-test.js",
     "kb:sync": "node scripts/kb-sync.js",
     "kb:check": "node scripts/kb-check-local.js",
@@ -25,7 +25,8 @@
   },
   "devDependencies": {
     "electron": "^45.2.3",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",
@@ -55,6 +56,13 @@
       "output": "dist"
     },
     "npmRebuild": false,
+    "beforePack": "./scripts/minify-release.js",
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "onlyLoadAppFromAsar": true
+    },
     "files": [
       "**/*",
       "!data/**",
@@ -70,6 +78,19 @@
       "LICENSE",
       "NOTICE.md",
       "THIRD_PARTY_NOTICES.md",
+      "EULA.md",
+      "!tests/**",
+      "!scripts/**",
+      "!docs/**",
+      "!config/**",
+      "node_modules/**/{LICENSE,LICENCE,license,licence,NOTICE,COPYING}*.md",
+      "!*.{js,html}",
+      "!build-min/**",
+      {
+        "from": "build-min",
+        "to": ".",
+        "filter": ["*.{js,html}"]
+      },
       "!node_modules/onnxruntime-node/bin/napi-v3/darwin/**",
       "!node_modules/onnxruntime-node/bin/napi-v3/linux/**",
       "!node_modules/onnxruntime-node/bin/napi-v3/win32/arm64/**"
