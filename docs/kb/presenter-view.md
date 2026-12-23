@@ -1,6 +1,6 @@
 ---
-title: How do I show the Meeteor status orb to the room?
-product: Meeteor
+title: How do I show the MinutesBoss status orb to the room?
+product: MinutesBoss
 version: 2.1.0
 tags: [presenter-view, room]
 applies_to: Presence orb, presenter view

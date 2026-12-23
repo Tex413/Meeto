@@ -1,6 +1,6 @@
-# Meeteor user manual
+# MinutesBoss user manual
 
-Product: **Meeteor**. Supported runtime: **2.1.0**. Some of Meeteor's screens and messages show the label `Meetintel`; this manual quotes on-screen text exactly. It describes the application as built. Features that are planned but not built are listed under [Known limitations](#known-limitations).
+Product: **MinutesBoss**. Supported runtime: **2.1.0**. This manual quotes on-screen text exactly. It describes the application as built. Features that are planned but not built are listed under [Known limitations](#known-limitations).
 
 Contents:
 
@@ -83,13 +83,13 @@ If no email arrives, ask your administrator. A server without mail settings does
 
 ### What works without a key
 
-- **Desktop app:** a packaged desktop app without a valid key shows **Activate Meeteor** and nothing else. Meetings, transcription, insight cards and documents need a key. Nothing is lost: your data stays on your computer and works again once you activate.
+- **Desktop app:** a packaged desktop app without a valid key shows **Activate MinutesBoss** and nothing else. Meetings, transcription, insight cards and documents need a key. Nothing is lost: your data stays on your computer and works again once you activate.
 - **Web demo:** the trial above works without a key. A license key is for the desktop app only; the web app does not take one.
 
 ### Activate the desktop app
 
 1. Buy the desktop app from the Bandera Pass Labs store. The store gives you a license key (it begins with `VB-`) and the download, the Windows installer.
-2. Run the installer and start the app. A packaged build without a valid license shows **Activate Meeteor**.
+2. Run the installer and start the app. A packaged build without a valid license shows **Activate MinutesBoss**.
 3. Paste your key into **License key**. You can also paste the text of a `.license` file.
 4. Select **Activate**, or press Ctrl+Enter. The key is checked on your computer, with no internet needed, and the main screen loads. It is checked again every time the app starts.
 
@@ -399,12 +399,12 @@ Use this when you hold the same meeting again and again (a weekly sync, a client
 
 ### Interrupted meetings
 
-If Meeteor or the browser closes or crashes while a meeting is running, the meeting never gets an end time. Meeteor saves the live text about every 15 seconds, so most of it survives.
+If MinutesBoss or the browser closes or crashes while a meeting is running, the meeting never gets an end time. MinutesBoss saves the live text about every 15 seconds, so most of it survives.
 
-1. The next time you open Meeteor, a notice at the top says that a meeting was cut short and names it. It appears once. Select **Open in History** to go to the meeting, or **Dismiss**.
+1. The next time you open MinutesBoss, a notice at the top says that a meeting was cut short and names it. It appears once. Select **Open in History** to go to the meeting, or **Dismiss**.
 2. In **History** the meeting has an orange **Interrupted** mark and its duration says **not ended**. Open it: a message explains that the text is what was saved at the last autosave and the end may be missing.
 3. Select **Finish this meeting**. The meeting gets an end time (the last autosave) and the message disappears. From then on it is like any ended meeting: **Summarize**, **Download transcript**, **Download recap (.md)** and **Ask** all work.
-4. A meeting that is still running in another open window of Meeteor is not shown as interrupted, and **Finish this meeting** refuses it until it has stopped saving for a few minutes.
+4. A meeting that is still running in another open window of MinutesBoss is not shown as interrupted, and **Finish this meeting** refuses it until it has stopped saving for a few minutes.
 5. Nothing is sent to an AI provider by this feature.
 
 ## Delete a meeting

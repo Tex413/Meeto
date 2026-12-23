@@ -1,8 +1,8 @@
-# Meeteor
+# MinutesBoss
 
-Meeteor captures a live meeting transcript, produces AI insight cards and spoken-question answers, and keeps action items for review and export. **This build uses cloud AI:** cards, answers, extraction and transcript cleanup send meeting text to OpenAI or Anthropic with your own API key. Whisper runs on the app server; Chrome Web Speech uses the browser vendor's speech service.
+MinutesBoss captures a live meeting transcript, produces AI insight cards and spoken-question answers, and keeps action items for review and export. **This build uses cloud AI:** cards, answers, extraction and transcript cleanup send meeting text to OpenAI or Anthropic with your own API key. Whisper runs on the app server; Chrome Web Speech uses the browser vendor's speech service.
 
-The product is **Meeteor**. `Meeto` is an earlier name retained in `MEETO_BASE_URL` and `Meeto.vbs`. `Meetintel` is the legacy package, installer and some screen labels; `meetintel.sqlite`, `meetintel.log` and Docker service `meetintel` retain that name for compatibility. They refer to this same product, not other installations.
+The product is **MinutesBoss**, named on 2026-12-23. Earlier builds were labelled Meetintel and Meeto; the hosted demo still runs at `meetintel.io`. An older desktop install's data folder is carried over on first start.
 
 ## Install and run from source on Windows
 
@@ -29,7 +29,7 @@ No configuration file is required for localhost. Data is stored in this folder's
 8. Select **Stop**, wait for the final words, then **End**. Open **History**, where the search box at the top finds a word across all saved meetings, and select the saved meeting. Review **Cards**, **Transcript** and **To-dos**, select **Summarize** for a recap with decisions and open questions (it uses your own AI key), **Download transcript** for a text file and **Download recap (.md)** for a Markdown file with the summary, cards and action items. Tick action items done in the **To-dos** tab. On the list, **Open to-dos** shows every unfinished action item from all saved meetings so you can tick them off, and **Ask your past meetings** answers a plain question from your saved meetings and links the meetings it used (your question and short excerpts of matching meetings go to your AI provider). Use **Rename** to give a meeting a clear title, and the **Project** box (with **New project**) to group meetings; choosing a project in the **Project** box at the top of History limits the list, search, **Open to-dos** and **Ask** to that project. A meeting cut short by a crash or closed window is marked **Interrupted**; open it and select **Finish this meeting**. Use **Export to-dos** there to download saved tasks. If you cannot speak during a live meeting, type a question in the box under the cards and press Enter. **Export CSV** on the toolbar downloads saved card rows, excluding deleted cards; it does not export transcripts or to-dos.
    For a recurring meeting, choose a project in the **Project** box before **Record**: a **Last time** panel shows the previous meeting, its recap and the to-dos still open, you can carry chosen to-dos forward, and you can turn on **Use earlier meetings in this project** (off by default; after a one-time confirmation, recaps and to-dos of earlier meetings in that project are sent to your AI provider with live cards and answers, and an answer says which meeting it used).
 9. In that History detail, select the trash button and confirm deletion. The meeting disappears. Deleting it does not erase separate exports or backups. Uploaded context documents are account-wide; remove them separately under **Documents** when no longer wanted.
-10. Use **Sign out** on the toolbar. To reset a forgotten web password, select **Forgot password?**. Without configured SMTP, no email is sent: the server operator retrieves the one-hour reset link from `data/meetintel.log` or the admin console. Never share that log publicly.
+10. Use **Sign out** on the toolbar. To reset a forgotten web password, select **Forgot password?**. Without configured SMTP, no email is sent: the server operator retrieves the one-hour reset link from `data/minutesboss.log` or the admin console. Never share that log publicly.
 
 Detailed controls and limitations: [user manual](docs/user-manual/README.md), [privacy](docs/kb/data-privacy.md), [known limitations](docs/kb/known-limitations.md), and [all help articles](docs/kb/README.md).
 
@@ -98,21 +98,21 @@ To point Claude Desktop at it, add to its MCP config (`claude_desktop_config.jso
 ```json
 {
   "mcpServers": {
-    "meeteor": {
+    "minutesboss": {
       "command": "node",
-      "args": ["C:\\path\\to\\Meeteor\\mcp-server.js"]
+      "args": ["C:\\path\\to\\MinutesBoss\\mcp-server.js"]
     }
   }
 }
 ```
 
-For Claude Code, add the same server via `claude mcp add meeteor -- node C:\path\to\Meeteor\mcp-server.js`
+For Claude Code, add the same server via `claude mcp add minutesboss -- node C:\path\to\MinutesBoss\mcp-server.js`
 (adjust the path to wherever this repo lives).
 
-Meeteor must already be running (`npm start`) and logged in in a browser tab for either tool to have
+MinutesBoss must already be running (`npm start`) and logged in in a browser tab for either tool to have
 any effect — the MCP server and the Stream Deck tile are just remote triggers for that existing
-session, not a way to run Meeteor headless.
+session, not a way to run MinutesBoss headless.
 
-Set `MEETO_BASE_URL` if Meeteor isn't running on the default `http://127.0.0.1:7432`. If the server has
+Set `MINUTESBOSS_BASE_URL` if MinutesBoss isn't running on the default `http://127.0.0.1:7432`. If the server has
 `LOCAL_CONTROL_TOKEN`, set it in the MCP server's environment too (it does not read `DATA_DIR/.env`). A controller
 that cannot send the bearer header (check your Stream Deck tile) only works with a tokenless setup in the table above.

@@ -50,7 +50,7 @@ test('/transcribe and /transcribe/refine write no transcript text to the log', a
   const proxied = await server.send('POST', '/proxy', { headers, body: 'zebrafish merger' });
   assert.equal(proxied.status, 500);
   const deadline = Date.now() + 5000;
-  const logFile = path.join(dataDir, 'meetintel.log');
+  const logFile = path.join(dataDir, 'minutesboss.log');
   while (!/UNHANDLED SyntaxError/.test(fs.readFileSync(logFile, 'utf8')) && Date.now() < deadline) {
     await new Promise(resolve => setTimeout(resolve, 50));
   }
@@ -65,7 +65,7 @@ test('/transcribe and /transcribe/refine write no transcript text to the log', a
 
 test('startup redacts transcript text already in the log, keeps other lines and is repeatable', async t => {
   const dataDir = tempDataDir(t);
-  const logFile = path.join(dataDir, 'meetintel.log');
+  const logFile = path.join(dataDir, 'minutesboss.log');
   const at = '2026-06-01T10:00:00.000Z';
   fs.writeFileSync(logFile, [
     `${at} POST /transcribe`,

@@ -40,11 +40,11 @@ const ROOM_CAMERA_ENABLED = consentGate.roomCameraEnabled(
 const CONSENT_SCRIPTS = new Set(['/consent-client.js', '/consent-prompt.js']);
 let LOCAL_USER_ID = 1; // resolved during initDb when DESKTOP_MODE is on
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
-const DB_FILE = path.join(DATA_DIR, 'meetintel.sqlite');
+const DB_FILE = path.join(DATA_DIR, 'minutesboss.sqlite');
 const DOCS_DIR = path.join(DATA_DIR, 'documents');
 const MODELS_DIR = path.join(DATA_DIR, 'models');
 const RECORDINGS_DIR = path.join(DATA_DIR, 'recordings');
-const LOG_FILE = path.join(DATA_DIR, 'meetintel.log');
+const LOG_FILE = path.join(DATA_DIR, 'minutesboss.log');
 const ENV_FILE = path.join(DATA_DIR, '.env');
 
 const TRIAL_SECONDS = 20 * 60;
@@ -235,7 +235,7 @@ async function initDb() {
 
 // A meeting that was never ended counts as interrupted once the live page has not saved for this long
 // (it saves every 15 seconds; a hidden browser tab can be slowed to once a minute).
-const LIVE_WINDOW_MS = (Number(process.env.MEETEOR_LIVE_WINDOW_SECONDS) > 0 ? Number(process.env.MEETEOR_LIVE_WINDOW_SECONDS) : 180) * 1000;
+const LIVE_WINDOW_MS = (Number(process.env.MINUTESBOSS_LIVE_WINDOW_SECONDS) > 0 ? Number(process.env.MINUTESBOSS_LIVE_WINDOW_SECONDS) : 180) * 1000;
 
 function saveDb() {
   fs.writeFileSync(DB_FILE, Buffer.from(db.export()));
@@ -311,7 +311,7 @@ function revokeUserSessions(userId) {
 }
 function checkToken(req) {
   if (DESKTOP_MODE) return LOCAL_USER_ID;  // single local user — no auth in the desktop app
-  const m = (req.headers.cookie || '').match(/meetintel_sid=([a-f0-9]{64})/);
+  const m = (req.headers.cookie || '').match(/minutesboss_sid=([a-f0-9]{64})/);
   const token = m ? m[1] : (req.headers.authorization || '').replace('Bearer ', '');
   if (!token) return null;
   const s = sessions.get(token);
@@ -330,11 +330,11 @@ function reqIsHttps(req) {
 }
 function setSessionCookie(res, token, req) {
   const secure = reqIsHttps(req) ? '; Secure' : '';
-  res.setHeader('Set-Cookie', `meetintel_sid=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${8 * 3600}${secure}`);
+  res.setHeader('Set-Cookie', `minutesboss_sid=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${8 * 3600}${secure}`);
 }
 function clearSessionCookie(res, req) {
   const secure = reqIsHttps(req) ? '; Secure' : '';
-  res.setHeader('Set-Cookie', `meetintel_sid=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${secure}`);
+  res.setHeader('Set-Cookie', `minutesboss_sid=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${secure}`);
 }
 
 // ── trial helpers ──────────────────────────────────────────────
@@ -384,9 +384,9 @@ async function sendResetEmail(toEmail, token) {
     await transporter.sendMail({
       from: loadEnvVar('SMTP_FROM') || 'noreply@meetintel.io',
       to: toEmail,
-      subject: 'Reset your Meetintel password',
+      subject: 'Reset your MinutesBoss password',
       text: `Click this link to reset your password (expires in 1 hour):\n\n${url}\n\nIf you didn't request this, ignore this email.`,
-      html: `<p>Click below to reset your Meetintel password (expires in 1 hour):</p><p><a href="${url}">${url}</a></p><p style="color:#888;font-size:12px">If you didn't request this, ignore this email.</p>`
+      html: `<p>Click below to reset your MinutesBoss password (expires in 1 hour):</p><p><a href="${url}">${url}</a></p><p style="color:#888;font-size:12px">If you didn't request this, ignore this email.</p>`
     });
     return { emailed: true };
   }
@@ -450,7 +450,7 @@ function float32ToWav(samples, sampleRate) {
 
 function openaiWhisper(wavBuffer, openaiKey) {
   return new Promise((resolve, reject) => {
-    const boundary = 'meetintel-' + Date.now();
+    const boundary = 'minutesboss-' + Date.now();
     const body = Buffer.concat([
       Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="audio.wav"\r\nContent-Type: audio/wav\r\n\r\n`),
       wavBuffer,
@@ -613,7 +613,7 @@ async function completeWithUserKey(userId, { system, messages, max_tokens }) {
 // Whisper transcription and MiniLM embedding both run in a dedicated worker
 // thread (inference-worker.js) instead of inline here — that CPU-bound work
 // used to block this main thread for the duration of every call, stalling
-// every other route (including the "Meeteor" answer path) behind whatever
+// every other route (including the "MinutesBoss" answer path) behind whatever
 // transcription happened to be in flight. Models are cached in the persistent
 // ./data volume so they download once.
 let _inferenceWorker = null;
@@ -622,7 +622,7 @@ let _inferenceJobId = 0;
 
 function spawnInferenceWorker() {
   const worker = new Worker(path.join(__dirname, 'inference-worker.js'), {
-    workerData: { modelsDir: MODELS_DIR }
+    workerData: { modelsDir: MODELS_DIR, bundledModelsDir: process.env.MINUTESBOSS_BUNDLED_MODELS || '' }
   });
   worker.on('message', msg => {
     if (msg.type === 'ready') { log('Inference worker ready (Whisper base.en quantized + embedder warm).'); return; }
@@ -980,7 +980,7 @@ async function fetchEnergyNews() {
   for (const url of ENERGY_NEWS_FEEDS) {
     if (items.length >= 10) break;
     try {
-      const { status, body } = await httpsGet(url, { 'User-Agent': 'Meetintel/1.0 (board-member energy ticker)' });
+      const { status, body } = await httpsGet(url, { 'User-Agent': 'MinutesBoss/1.0' });
       if (status !== 200) continue;
       items.push(...parseRssItems(body).slice(0, 6));
     } catch(e) { log('Energy news feed failed:', url, e.message); }
@@ -1010,6 +1010,8 @@ const server = http.createServer(async (req, res) => {
     const contentType = (ext === '.js' || ext === '.mjs' || ext === '.cjs') ? 'application/javascript; charset=utf-8'
       : ext === '.json' ? 'application/json; charset=utf-8'
       : ext === '.wasm' ? 'application/wasm'
+      : ext === '.css' ? 'text/css; charset=utf-8'
+      : ext === '.woff2' ? 'font/woff2'
       : 'application/octet-stream';
     try {
       const data = fs.readFileSync(filePath);
@@ -1027,6 +1029,12 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && CONSENT_SCRIPTS.has(url)) {
     res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end(fs.readFileSync(path.join(__dirname, url.slice(1))));
+  }
+
+  // The icon font, shipped with the app so the page waits on no outside host to draw.
+  if (req.method === 'GET' && url.startsWith('/vendor/tabler-icons/')) {
+    return serveVendorFile(decodeURIComponent(url.slice('/vendor/tabler-icons/'.length)),
+      path.join(__dirname, 'vendor', 'tabler-icons'));
   }
 
   // Local Piper TTS (client-side WASM) — the library itself still fetches the
@@ -1154,7 +1162,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'POST' && url === '/auth/logout') {
-    const m = (req.headers.cookie || '').match(/meetintel_sid=([a-f0-9]{64})/);
+    const m = (req.headers.cookie || '').match(/minutesboss_sid=([a-f0-9]{64})/);
     if (m) sessions.delete(m[1]);
     clearSessionCookie(res, req);
     return json(res, 200, { ok: true });
@@ -1239,7 +1247,7 @@ const server = http.createServer(async (req, res) => {
   // These routes mint licences and take over accounts: only the configured admin account may use
   // them. Unset means nobody.
   if (url === '/admin' || url.startsWith('/admin/')) {
-    const adminEmail = (process.env.MEETEOR_ADMIN_EMAIL || loadEnvVar('MEETEOR_ADMIN_EMAIL')).trim().toLowerCase();
+    const adminEmail = (process.env.MINUTESBOSS_ADMIN_EMAIL || loadEnvVar('MINUTESBOSS_ADMIN_EMAIL')).trim().toLowerCase();
     if (!adminEmail || user.email !== adminEmail) return json(res, 403, { error: 'Administrator access required' });
   }
 
@@ -1783,7 +1791,7 @@ const server = http.createServer(async (req, res) => {
     const scope = projectFilterFrom(queryParams.get('project'));
     if (scope.error) return json(res, scope.error.status, scope.error.body);
     const all = meetingTools.collectTodos(accountMeetings(userId, scope.filter), { includeDone });
-    const today = meetingTools.todayFrom(queryParams.get('today') || req.headers['x-meeteor-today']);
+    const today = meetingTools.todayFrom(queryParams.get('today') || req.headers['x-minutesboss-today']);
     const items = meetingTools.arrangeTodos(all, { today, owner: queryParams.get('owner') || '', overdueOnly: queryParams.get('overdue') === '1' });
     return json(res, 200, { items, today, owners: meetingTools.ownersOf(all), has_unassigned: all.some(i => !i.owner) });
   }
@@ -1982,9 +1990,9 @@ const server = http.createServer(async (req, res) => {
     let meta = null;
     try {
       const parsed = JSON.parse(body);
-      if (parsed && parsed.meeteor !== undefined) {
-        const ask = parsed.meeteor && typeof parsed.meeteor === 'object' ? parsed.meeteor : {};
-        delete parsed.meeteor;
+      if (parsed && parsed.minutesboss !== undefined) {
+        const ask = parsed.minutesboss && typeof parsed.minutesboss === 'object' ? parsed.minutesboss : {};
+        delete parsed.minutesboss;
         const project = Number.isInteger(ask.projectId) ? projectMemory.projectRow(userId, ask.projectId) : null;
         if (project) {
           const extra = [];
@@ -2007,7 +2015,7 @@ const server = http.createServer(async (req, res) => {
     const reply = result => {
       let out = result.body;
       if (meta && result.status === 200) {
-        try { out = JSON.stringify({ ...JSON.parse(out), meeteor: meta }); } catch (_) { /* unchanged */ }
+        try { out = JSON.stringify({ ...JSON.parse(out), minutesboss: meta }); } catch (_) { /* unchanged */ }
       }
       res.writeHead(result.status, { 'Content-Type': 'application/json' });
       return res.end(out);
@@ -2271,15 +2279,18 @@ const serverReady = new Promise((resolve, reject) => {
       const localControlNotice = localControl.startupNotice();
       if (localControlNotice) log(localControlNotice);
       runOrphanSweep();   // only once the port is ours, so a second copy never sweeps
-      log(`Meetintel v${VERSION} build ${BUILD} running at http://${HOST}:${PORT}`);
+      log(`MinutesBoss v${VERSION} build ${BUILD} running at http://${HOST}:${PORT}`);
       resolve();
       // Spawn the inference worker now so Whisper/embedder are warm (it logs
       // 'Inference worker ready' itself) before the first real request needs them.
       _inferenceWorker = spawnInferenceWorker();
-      // Board-room ticker: EIA prices refresh every 4h, saved stock symbols every 5min.
-      // Background jobs use the env-var/DEMO_KEY default (not tied to a request's user).
-      setTimeout(() => refreshMarketPrices(false, loadEnvVar('EIA_API_KEY') || 'DEMO_KEY').catch(e => log('EIA prewarm failed:', e.message)), 30_000);
-      setInterval(() => refreshMarketPrices(false, loadEnvVar('EIA_API_KEY') || 'DEMO_KEY').catch(e => log('EIA refresh failed:', e.message)), 4 * 60 * 60 * 1000);
+      // Market prices are requested in the background only when the operator set an EIA key of their own.
+      // Nothing is asked of eia.gov at start otherwise (the shared DEMO_KEY was used before, on every start).
+      if (loadEnvVar('EIA_API_KEY')) {
+        setTimeout(() => refreshMarketPrices(false, loadEnvVar('EIA_API_KEY')).catch(e => log('EIA prewarm failed:', e.message)), 30_000);
+        setInterval(() => refreshMarketPrices(false, loadEnvVar('EIA_API_KEY')).catch(e => log('EIA refresh failed:', e.message)), 4 * 60 * 60 * 1000);
+      }
+      // Saved stock symbols (none by default) refresh every 5 minutes.
       setTimeout(() => stockTicker.refreshConfigured(), 35_000);
       setInterval(() => stockTicker.refreshConfigured(), 5 * 60 * 1000);
     });

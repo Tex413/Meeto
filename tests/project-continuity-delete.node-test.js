@@ -19,7 +19,7 @@ test('deleting a meeting removes it from Last time, from project memory and from
   assert.ok(!after.open_todos.some(i => i.meetingId === first.meetingId), 'its to-dos are gone from the panel');
   const mark = app.sentToProvider().length;
   const r = await ask(app, cookie, { projectId: project.id, meetingId: live, memory: true });
-  assert.ok(!r.body.meeteor.memory.meetings.some(m => m.id === first.meetingId));
+  assert.ok(!r.body.minutesboss.memory.meetings.some(m => m.id === first.meetingId));
   assert.doesNotMatch(app.sentToProvider().slice(mark).join('\n'), /Sync week 1|release plan|Send the release notes/);
 });
 

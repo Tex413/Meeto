@@ -231,3 +231,18 @@ text and attribution with it; this list names them, it does not replace those te
 | @img/sharp-win32-x64 0.35.5 | Apache-2.0 AND LGPL-3.0-or-later | weak copyleft |
 | flatbuffers 1.12.0 | SEE LICENSE IN LICENSE.txt | no licence stated |
 | jszip 3.10.1 | (MIT OR GPL-3.0-or-later) | strong copyleft or source-available |
+
+## Models shipped with the installer
+
+Read from each model's Hugging Face page on 2026-12-23. The licence texts are not yet copied into the build.
+
+| Model | Used for | Licence |
+|---|---|---|
+| Xenova/whisper-base.en (ONNX conversion of openai/whisper-base.en) | Speech to text on this computer | Apache-2.0 |
+| Xenova/all-MiniLM-L6-v2 (ONNX conversion of sentence-transformers/all-MiniLM-L6-v2) | Document search on this computer | Apache-2.0 |
+
+## Icon font shipped with the program
+
+| Files | From | Licence |
+|---|---|---|
+| vendor/tabler-icons (stylesheet and fonts) | @tabler/icons-webfont 3.61.0 | MIT; the licence text is in vendor/tabler-icons/LICENSE |

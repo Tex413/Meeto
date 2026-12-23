@@ -1,6 +1,6 @@
 ---
 title: What are the free trial limits, and is my data deleted?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [trial, license, data-deletion]
 applies_to: Trial badge, trial dialog

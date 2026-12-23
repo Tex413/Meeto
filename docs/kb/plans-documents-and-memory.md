@@ -1,6 +1,6 @@
 ---
-title: Can Meeteor write plans, documents or slides, cite sources or remember earlier meetings?
-product: Meeteor
+title: Can MinutesBoss write plans, documents or slides, cite sources or remember earlier meetings?
+product: MinutesBoss
 version: 2.1.0
 tags: [limitations, documents, memory, sources]
 applies_to: Live meeting screen, cards, History

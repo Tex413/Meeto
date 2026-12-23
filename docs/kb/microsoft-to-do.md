@@ -1,6 +1,6 @@
 ---
 title: How do I send action items to Microsoft To Do?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [tasks, microsoft, integration]
 applies_to: To Do button in the To-dos panel

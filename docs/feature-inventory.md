@@ -1,4 +1,4 @@
-# Meeteor 2.1.0 documentation coverage
+# MinutesBoss 2.1.0 documentation coverage
 
 This inventory maps the source to customer help. A route used only by a screen is listed with that screen's task. Line numbers refer to the source at commit `13a73fb`; rows added later name symbols instead. "UM" is a section of the [user manual](user-manual/README.md); articles are in `docs/kb/`.
 
@@ -26,7 +26,7 @@ This inventory maps the source to customer help. A route used only by a screen i
 | `index.html` (`openAllTodos`, `tickTodo`, `askPastMeetings`, `downloadRecap`); `meeting-tools.js`; `server.js` (`/todos/open`, `/todos/update`, `/meetings/ask`, `/meeting/<id>/recap.md`, `/meeting/<id>/todos.ics`, `/meeting/<id>/todos.txt`) | Open to-dos across meetings, ask past meetings, recap Markdown download | UM: Review past meetings, See all your open to-dos, Ask your past meetings; `open-todos`, `ask-past-meetings`, `download-recap` |
 | `index.html` (`startRenameMeeting`, `saveMeetingTitle`, `loadProjects`, `submitNewProject`, `fileMeetingInProject`, `onProjectFilterChange`, `downloadProjectTodos`, `finishInterruptedMeeting`, `checkInterruptedMeetings`); `meeting-tools.js` (`checkName`, `isInterrupted`, `projectTodosText`); `server.js` (`/meeting/<id>/rename`, `/meeting/<id>/project`, `/meeting/<id>/finish`, `/projects`, `/project/<id>`, `/project/<id>/todos.txt`, `/meetings/interrupted`, `?project=` on `/meetings`, `/meetings/search`, `/todos/open`, `projectId` on `/meetings/ask`) | Rename meetings, projects and project filter, interrupted meetings with banner and Finish, project to-do download | UM: Rename a meeting, Group meetings into projects, Interrupted meetings; `rename-meeting`, `projects`, `interrupted-meeting` |
 | `index.html` (`histSearchInput`, `summarizeMeeting`, `downloadTranscript`, `submitTypedQuestion`); `meeting-tools.js`; `server.js` (`/meetings/search`, `/meeting/<id>/summarize`, `/meeting/<id>/transcript.txt`) | Search saved meetings, recap, transcript download, typed questions | UM: Review past meetings, Type a question; `search-meetings`, `summarize-meeting`, `download-transcript`, `ask-a-question` |
-| `index.html` (`loadLiveProjects`, `onLiveProjectChange`, `loadLastTime`, `carryChosenTodos`, `saveProjectNote`, `onMemoryToggle`, `confirmProjectMemory`, `projectMeeteor`, `sourcesFromAnswer`, `openSourceMeeting`); `project-memory.js`; `server.js` (`/meeting/start` with `projectId`, `/project/<id>/lasttime`, `/project/<id>/note`, `/project/<id>/memory`, `/proxy` `meeteor` field, `/meeting/todos` carry-forward, `/card/save` sources) | Project picker, Last time, carry-forward, project note, consented project memory, source labels | UM: Record a recurring meeting; `recurring-meetings` |
+| `index.html` (`loadLiveProjects`, `onLiveProjectChange`, `loadLastTime`, `carryChosenTodos`, `saveProjectNote`, `onMemoryToggle`, `confirmProjectMemory`, `projectMinutesBoss`, `sourcesFromAnswer`, `openSourceMeeting`); `project-memory.js`; `server.js` (`/meeting/start` with `projectId`, `/project/<id>/lasttime`, `/project/<id>/note`, `/project/<id>/memory`, `/proxy` `minutesboss` field, `/meeting/todos` carry-forward, `/card/save` sources) | Project picker, Last time, carry-forward, project note, consented project memory, source labels | UM: Record a recurring meeting; `recurring-meetings` |
 | `index.html:1499-1512`; `meeting-delete.js`; `server.js:1545-1548` | Delete meeting | UM: Delete a meeting; `delete-meeting` |
 | `trial-cleanup.js`, `orphan-sweep.js`; `server.js` (hourly timer) | Expired-trial cleanup of meetings, cached research, recordings and documents; hourly sweep of leftover research rows and recording files | Admin: Trial limits and automatic deletion, Logs and meeting data; `free-trial` |
 | `index.html:851`; `server.js:1550-1563` | Export CSV; `/export/csv` | UM: Export cards to CSV; `export-csv` |
@@ -37,7 +37,7 @@ This inventory maps the source to customer help. A route used only by a screen i
 | `server.js:942-965` | Vendor assets, `/auth/status`, `/version` | Internal; Admin: Install, Upgrade |
 | Outbound calls in `index.html`, `server.js`, `inference-worker.js` | Data flows | UM: What leaves your computer; `data-privacy` |
 | Install, configuration, data layout: `Dockerfile`, `docker-compose.yml`, `package.json`, `server.js:19-43, 310-344`, `log-redaction.js` | Install, configure, upgrade, back up | Admin guide |
-| `Meeto.vbs`, `scripts/*.js` | Developer and owner utilities | `Meeto.vbs` (a developer launcher for Electron) and `scripts/` are not customer features |
+| `MinutesBoss.vbs`, `scripts/*.js` | Developer and owner utilities | `MinutesBoss.vbs` (a developer launcher for Electron) and `scripts/` are not customer features |
 
 ## Absent from this build
 

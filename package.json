@@ -1,8 +1,9 @@
 {
-  "name": "meetintel",
+  "name": "minutesboss",
+  "productName": "MinutesBoss",
   "version": "2.0.0",
   "description": "Real-time AI meeting assistant",
-  "author": "Meetintel",
+  "author": "Bandera Pass Labs",
   "main": "main.js",
   "scripts": {
     "start": "node server.js",
@@ -12,13 +13,14 @@
     "desktop": "electron main.js",
     "dist": "electron-builder --win",
     "dist:dir": "electron-builder --win --dir",
-    "installer": "electron-builder --win nsis",
-    "build": "node --check consent-client.js && node --check consent-gate.js && node --check consent-prompt.js && node --check docs/validate-help.js && node --check document-context.js && node --check inference-worker.js && node --check license.js && node --check local-control.js && node --check log-redaction.js && node --check main.js && node --check mcp-server.js && node --check meeting-delete.js && node --check meeting-tools.js && node --check orphan-sweep.js && node --check preload.js && node --check project-memory.js && node --check scripts/consent-ui-run.js && node --check scripts/kb-check-local.js && node --check scripts/kb-sync.js && node --check scripts/probe-outbound.js && node --check scripts/smoke-inference.js && node --check scripts/trademark-screen.js && node --check server.js && node --check speech-mute.js && node --check stock-ticker.js && node --check trial-cleanup.js",
+    "models": "node scripts/fetch-models.js",
+    "installer": "node scripts/fetch-models.js && electron-builder --win nsis",
+    "build": "node --check consent-client.js && node --check consent-gate.js && node --check consent-prompt.js && node --check data-carry-over.js && node --check docs/validate-help.js && node --check document-context.js && node --check inference-worker.js && node --check license.js && node --check local-control.js && node --check log-redaction.js && node --check main.js && node --check mcp-server.js && node --check meeting-delete.js && node --check meeting-tools.js && node --check orphan-sweep.js && node --check preload.js && node --check project-memory.js && node --check scripts/consent-ui-run.js && node --check scripts/fetch-models.js && node --check scripts/installed-meeting-check.js && node --check scripts/kb-check-local.js && node --check scripts/kb-sync.js && node --check scripts/probe-outbound.js && node --check scripts/smoke-inference.js && node --check scripts/trademark-screen.js && node --check server.js && node --check speech-mute.js && node --check stock-ticker.js && node --check trial-cleanup.js",
     "test": "node --test --test-concurrency=3 tests/*.node-test.js",
     "kb:sync": "node scripts/kb-sync.js",
     "kb:check": "node scripts/kb-check-local.js",
     "verify": "npm run build && npm test",
-    "docker:build": "docker build -t meetintel .",
+    "docker:build": "docker build -t minutesboss .",
     "docker:up": "docker-compose up -d",
     "docker:down": "docker-compose down",
     "docker:logs": "docker-compose logs -f"
@@ -49,10 +51,11 @@
     }
   },
   "build": {
-    "appId": "io.meetintel.desktop",
-    "productName": "Meeteor",
+    "appId": "com.banderapasslabs.minutesboss",
+    "productName": "MinutesBoss",
     "directories": {
-      "output": "dist"
+      "output": "dist",
+      "buildResources": "assets"
     },
     "npmRebuild": false,
     "files": [
@@ -60,6 +63,8 @@
       "!data/**",
       "!keys/**",
       "!dist/**",
+      "!models-bundle/**",
+      "!tests/**",
       "!*.bak",
       "!Dockerfile",
       "!docker-compose.yml",
@@ -74,6 +79,12 @@
       "!node_modules/onnxruntime-node/bin/napi-v3/linux/**",
       "!node_modules/onnxruntime-node/bin/napi-v3/win32/arm64/**"
     ],
+    "extraResources": [
+      {
+        "from": "models-bundle",
+        "to": "models"
+      }
+    ],
     "asarUnpack": [
       "vendor/softboss-license/**",
       "**/*.node",
@@ -84,12 +95,13 @@
       "node_modules/sql.js/dist/*.wasm"
     ],
     "win": {
+      "icon": "assets/icon.ico",
       "target": [
         "nsis"
       ]
     },
     "nsis": {
-      "artifactName": "meeteor-setup.exe",
+      "artifactName": "minutesboss-setup.exe",
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true

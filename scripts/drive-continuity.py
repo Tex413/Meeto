@@ -15,8 +15,8 @@ PORT = 7614
 BASE = f'http://127.0.0.1:{PORT}'
 os.makedirs(os.path.join(ROOT, 'data'), exist_ok=True)
 os.makedirs(os.path.join(ROOT, 'docs', 'reports'), exist_ok=True)
-data_dir = tempfile.mkdtemp(prefix='meeteor-drive4-', dir=os.path.join(ROOT, 'data'))
-env = dict(os.environ, PORT=str(PORT), DATA_DIR=data_dir, MEETEOR_LIVE_WINDOW_SECONDS='60')
+data_dir = tempfile.mkdtemp(prefix='minutesboss-drive4-', dir=os.path.join(ROOT, 'data'))
+env = dict(os.environ, PORT=str(PORT), DATA_DIR=data_dir, MINUTESBOSS_LIVE_WINDOW_SECONDS='60')
 for k in ('NODE_OPTIONS', 'PUBLIC_URL', 'APP_URL', 'DESKTOP_MODE', 'DESKTOP_DEV'):
     env.pop(k, None)
 env['FLOW_PROVIDER_LOG'] = os.path.join(data_dir, 'provider-requests.log')

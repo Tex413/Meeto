@@ -1,6 +1,6 @@
 ---
 title: Why does my new meeting contain the last meeting's text or to-dos?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [troubleshooting, meeting, transcript]
 applies_to: Clear all button

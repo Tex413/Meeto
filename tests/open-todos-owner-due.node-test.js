@@ -98,7 +98,7 @@ test('the Open to-dos screen shows owner, due date, an Overdue word and filters,
   ui.context.todayLocal = () => TODAY;
   await ui.context.loadAllTodos();
   const html = ui.document.getElementById('histTodoView').innerHTML;
-  assert.equal(headers[0]['X-Meeteor-Today'], TODAY, 'the page says what day it is where the customer sits');
+  assert.equal(headers[0]['X-MinutesBoss-Today'], TODAY, 'the page says what day it is where the customer sits');
   assert.match(html, /Overdue<\/span>/, 'overdue is written as a word, not only coloured');
   assert.match(html, /badge-overdue/);
   assert.match(html, /aria-label="Owner of: Very overdue"[^>]*value|value="Dana"/);
@@ -131,7 +131,7 @@ test('editing owner or due date on the Open to-dos screen is saved and the list 
   const j = view._items.findIndex(x => x.text === 'Due later');
   const box = { value: '2026-02-30', closest: () => ({ querySelector: () => bad }) };
   await ui.context.saveOpenTodoField(j, 'due', box);
-  assert.match(bad.textContent, /Not saved: .*not a date Meeteor can use/);
+  assert.match(bad.textContent, /Not saved: .*not a date MinutesBoss can use/);
   assert.equal(box.value, '2026-12-24', 'the box goes back to the saved date');
 });
 
