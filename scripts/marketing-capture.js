@@ -48,6 +48,14 @@ const SOURCE_PATTERN = /Harborline launch plan/i;
 // A public-domain Piper voice, so the person asking does not sound like the app. The app's Whisper model hears its
 // "Hey Craig" correctly; several other voices, and "Craig" without "Hey", come out as "Cray" or "Craid".
 const QUESTION_VOICE = 'en_US-john-medium';
+// MINUTESBOSS_CAPTURE_MEETING=1 runs one whole invented meeting instead of the advert material: the question and
+// its answer, more talk, to-dos extracted by the model, the meeting ended, then its recap written in History.
+// It writes four 1920x1080 stills: meeting-consent.png, meeting-live.png, meeting-history.png and meeting-todos.png.
+const WHOLE_MEETING = process.env.MINUTESBOSS_CAPTURE_MEETING === '1';
+const MORE_TALK = 'Thank you. Marcus will book the harbor photo shoot by Friday. '
+  + 'Lena will open the test ride calendar next week. I will send the price list to the first six shops. '
+  + 'That is all for today.';
+const MORE_TALK_AFTER_S = 24;
 const TODOS = [
   'Priya: send the dealer kit to the first six shops',
   'Marcus: book the harbor photo shoot',
@@ -171,13 +179,19 @@ async function startApp(cleanups, model) {
 // The microphone input: the question as 16-bit PCM, after a pause and at a normal microphone level
 // (the app boosts its input ten times).
 const synthesizeQuestion = `(async () => {
-  const wav = await (await getPiper()).predict({ text: ${JSON.stringify(QUESTION)}, voiceId: '${QUESTION_VOICE}' });
-  const context = new AudioContext();
-  const audio = await context.decodeAudioData(await wav.arrayBuffer());
-  await context.close();
+  const speak = async text => {
+    const wav = await (await getPiper()).predict({ text, voiceId: '${QUESTION_VOICE}' });
+    const context = new AudioContext();
+    const audio = await context.decodeAudioData(await wav.arrayBuffer());
+    await context.close();
+    return audio;
+  };
+  const audio = await speak(${JSON.stringify(QUESTION)});
   const rate = audio.sampleRate;
   const voice = audio.getChannelData(0);
   const peak = voice.reduce((max, value) => Math.max(max, Math.abs(value)), 0);
+  const more = ${WHOLE_MEETING} ? (await speak(${JSON.stringify(MORE_TALK)})).getChannelData(0) : new Float32Array(0);
+  const morePeak = more.reduce((max, value) => Math.max(max, Math.abs(value)), 0) || 1;
   // The app ends a chunk after 0.6 s of quiet. This voice pauses longer at the comma, and the app would then
   // answer "Hey Craig" before the question arrived, so no pause here is longer than 0.25 s.
   let quiet = 0;
@@ -195,6 +209,9 @@ const synthesizeQuestion = `(async () => {
   view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true);
   view.setUint16(32, 2, true); view.setUint16(34, 16, true); text(36, 'data'); view.setUint32(40, total * 2, true);
   samples.forEach((value, i) => view.setInt16(44 + (lead + i) * 2, Math.round(value / peak * 0.1 * 32767), true));
+  // The rest of the meeting, after the app has answered. It fits inside the minute of quiet that follows.
+  const moreAt = lead + samples.length + rate * ${MORE_TALK_AFTER_S};
+  more.forEach((value, i) => view.setInt16(44 + (moreAt + i) * 2, Math.round(value / morePeak * 0.1 * 32767), true));
   const bytes = new Uint8Array(view.buffer);
   let binary = '';
   for (let i = 0; i < bytes.length; i += 32768) binary += String.fromCharCode(...bytes.subarray(i, i + 32768));
@@ -392,6 +409,38 @@ async function captureStills(devtools, page, downloadDir) {
   await screenshot(devtools, 'action-items-export.png');
 }
 
+// The rest of an invented meeting, as a person would run it: extract the to-dos, end the meeting, open it in
+// History and ask for the recap.
+async function finishMeeting(devtools, page) {
+  await page.waitFor('wordCount(transcript_final) >= 38', 'the rest of the talk to be transcribed', 120_000);
+  console.log('      transcript: ' + await page.evaluate('transcript_final'));
+  await page.clickSelector('.todo-ai-btn');
+  await page.waitFor("document.querySelectorAll('.todo-item').length >= 3", 'the extracted to-dos', 90_000);
+  await page.waitFor("document.querySelectorAll('#cards .card').length >= 2", 'a card from the talk', 90_000);
+  await page.evaluate('document.activeElement.blur(); window.scrollTo(0, 0)');
+  await sleep(500);
+  await screenshot(devtools, 'meeting-live.png');
+  console.log('PASS  the model extracted ' + await page.evaluate("document.querySelectorAll('.todo-item').length")
+    + ' to-dos and the talk produced a card');
+
+  await page.click('endMeetingBtn');
+  await page.waitFor('_meetingEnded === true && !listening', 'the meeting to end', 60_000);
+  await sleep(1500);
+  await page.click('openHistoryBtn');
+  await page.clickSelector('#histList .hist-item');
+  await page.clickSelector('#histSummarizeBtn');
+  await page.waitFor("document.querySelector('#histRecap.hist-recap:not(.busy):not(.error) h4') !== null",
+    'the recap', 90_000);
+  await sleep(500);
+  await screenshot(devtools, 'meeting-history.png');
+  const recap = await page.evaluate("document.getElementById('histRecap').innerText");
+  assert.match(recap, /Decisions/i);
+  await page.click('tabTodos');
+  await sleep(500);
+  await screenshot(devtools, 'meeting-todos.png');
+  console.log('PASS  the ended meeting is in History with its transcript, and the recap was written');
+}
+
 async function reportScreen(devtools) {
   const { data } = await devtools.send('Page.captureScreenshot', { format: 'png' });
   const failure = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'minutesboss-capture-')), 'failure.png');
@@ -443,7 +492,7 @@ async function main() {
         'the app voice', 300_000);
       await sleep(5000);
 
-      await viewport(devtools, 2);
+      await viewport(devtools, WHOLE_MEETING ? 1 : 2);
       await captureConsentDialog(devtools, page);
       await viewport(devtools, 1);
       // Only audio from here on belongs in the recording; the clock starts when the microphone opens.
@@ -459,6 +508,11 @@ async function main() {
       const answer = await page.evaluate("document.querySelector('#cards .card')?.innerText || ''");
       checkAnswer(transcript, answer);
       console.log('PASS  a spoken wake-word question is answered aloud from the uploaded document');
+      if (WHOLE_MEETING) {
+        fs.renameSync(path.join(OUTPUT_DIR, 'consent-dialog.png'), path.join(OUTPUT_DIR, 'meeting-consent.png'));
+        await finishMeeting(devtools, page);
+        return;
+      }
 
       await viewport(devtools, 2);
       await captureStills(devtools, page, workDir);

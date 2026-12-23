@@ -126,4 +126,4 @@ function createDriver(devtools) {
   return { evaluate, waitFor, click, clickSelector };
 }
 
-module.exports = { until, startBrowser, createDriver };
+module.exports = { until, connect, startBrowser, createDriver };
