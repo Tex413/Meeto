@@ -22,7 +22,7 @@ const ROOT = path.join(__dirname, '..');
 const OUTPUT_DIR = path.resolve(process.argv[2] || path.join(ROOT, 'docs', 'marketing', 'captures'));
 const LLM_URL = process.env.SOFTBOSS_LOCAL_LLM_URL;
 // Kept between runs so the speech and search models download once.
-const MODEL_CACHE = path.join(os.tmpdir(), 'meeteor-capture-models');
+const MODEL_CACHE = path.join(os.tmpdir(), 'minutesboss-capture-models');
 const WIDTH = 1920;
 const HEIGHT = 1080;
 const MIN_SECONDS = 20;
@@ -126,7 +126,7 @@ async function localModel() {
 }
 
 async function startApp(cleanups, model) {
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'meeteor-capture-data-'));
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'minutesboss-capture-data-'));
   fs.mkdirSync(MODEL_CACHE, { recursive: true });
   const link = path.join(dataDir, 'models');
   let copiedModels = false;
@@ -148,7 +148,7 @@ async function startApp(cleanups, model) {
   const env = {
     ...process.env,
     DATA_DIR: dataDir, PORT: String(port), DESKTOP_MODE: '1', DESKTOP_DEV: '1', ROOM_CAMERA_DEV: '0',
-    MEETEOR_CAPTURE_LLM_URL: LLM_URL, MEETEOR_CAPTURE_LLM_MODEL: model,
+    MINUTESBOSS_CAPTURE_LLM_URL: LLM_URL, MINUTESBOSS_CAPTURE_LLM_MODEL: model,
   };
   const child = spawn(process.execPath,
     ['--require', path.join(__dirname, 'marketing-capture-preload.js'), path.join(ROOT, 'server.js')], { env });
@@ -394,7 +394,7 @@ async function captureStills(devtools, page, downloadDir) {
 
 async function reportScreen(devtools) {
   const { data } = await devtools.send('Page.captureScreenshot', { format: 'png' });
-  const failure = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'meeteor-capture-')), 'failure.png');
+  const failure = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'minutesboss-capture-')), 'failure.png');
   fs.writeFileSync(failure, Buffer.from(data, 'base64'));
   console.error('screen at failure: ' + failure);
 }
@@ -405,7 +405,7 @@ async function main() {
   const cleanups = [];
   try {
     fs.mkdirSync(OUTPUT_DIR, { recursive: true });
-    const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'meeteor-capture-work-'));
+    const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'minutesboss-capture-work-'));
     cleanups.push(async () => fs.rmSync(workDir, { recursive: true, force: true }));
     const app = await startApp(cleanups, model);
     const microphone = path.join(workDir, 'question.wav');

@@ -74,7 +74,7 @@ async function call(method, route, body) {
 
 async function main() {
   await assertPortFree();
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'meeteor-probe-'));
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'minutesboss-probe-'));
   const child = spawn(process.execPath, ['--require', __filename, SERVER], {
     env: { ...process.env, DATA_DIR: dataDir, PORT: String(PORT), DESKTOP_MODE: '1', DESKTOP_DEV: '1' },
     stdio: ['ignore', 'pipe', 'inherit'],

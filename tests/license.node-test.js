@@ -9,8 +9,8 @@ const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
-const { createLicensing, KEYRING, PRODUCT } = require('../license.js');
-const fixtures = require('./fixtures/verbatimely-test-keys.json');
+const { createLicensing, KEYRING, PRODUCT, EARLIER_PRODUCTS } = require('../license.js');
+const fixtures = require('./fixtures/minutesboss-test-keys.json');
 
 const SERVER = path.join(__dirname, '..', 'server.js');
 const BUILD_DATE = '2026-12-21';
@@ -18,15 +18,16 @@ const testLicensing = () => createLicensing({ keys: fixtures.keys, buildDate: BU
 // Flips one character in the signed part of the key.
 const tamper = key => key.slice(0, 60) + (key[60] === 'A' ? 'B' : 'A') + key.slice(61);
 
-test('the product trusts only k2026 and the verbatimely product', () => {
-  assert.equal(PRODUCT, 'verbatimely');
+test('the product trusts only k2026, for minutesboss and its one earlier license id', () => {
+  assert.equal(PRODUCT, 'minutesboss');
+  assert.deepEqual(EARLIER_PRODUCTS, ['verbatimely']);
   assert.deepEqual(KEYRING, { k2026: '05201544544187f72927019901cdad567ffdf85a33984bd2254464b1c63261b2' });
 });
 
-test('a valid verbatimely key unlocks and carries its edition and add-ons', async () => {
+test('a valid minutesboss key unlocks and carries its edition and add-ons', async () => {
   const result = await testLicensing().verify(fixtures.valid);
   assert.equal(result.valid, true, result.message);
-  assert.equal(result.payload.product, 'verbatimely');
+  assert.equal(result.payload.product, 'minutesboss');
   const addon = await testLicensing().verify(fixtures.addon);
   assert.equal(addon.valid, true, addon.message);
   assert.ok(addon.payload.addons.length > 0);
@@ -84,14 +85,14 @@ function freePort() {
 }
 
 async function startServer(t, { testKeyring = true, desktop = true, port: wantedPort, extraEnv = {} } = {}) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'meeteor-license-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'minutesboss-license-'));
   const preload = path.join(dir, 'preload.cjs');
   fs.writeFileSync(preload, PRELOAD);
   let port = wantedPort || await freePort();
   const env = { ...process.env, DATA_DIR: dir, PORT: String(port) };
   delete env.DESKTOP_DEV;
   delete env.DESKTOP_MODE;
-  delete env.MEETEOR_ADMIN_EMAIL;
+  delete env.MINUTESBOSS_ADMIN_EMAIL;
   Object.assign(env, desktop ? { DESKTOP_MODE: '1' } : {}, extraEnv);
   const args = testKeyring ? ['-r', preload, SERVER] : ['-r', path.join(dir, 'noop.cjs'), SERVER];
   if (!testKeyring) fs.writeFileSync(path.join(dir, 'noop.cjs'), PRELOAD.split('\n').filter(l => l.includes('Worker')).join('\n'));
@@ -136,7 +137,7 @@ async function startServer(t, { testKeyring = true, desktop = true, port: wanted
   return { request, dir, port: () => port, output: () => output };
 }
 
-test('the desktop app stays locked without a key and unlocks with a valid verbatimely key', async t => {
+test('the desktop app stays locked without a key and unlocks with a valid minutesboss key', async t => {
   const app = await startServer(t);
   assert.equal((await app.request('/license/status')).json.licensed, false);
   const res = await app.request('/license/activate', { key: fixtures.valid });
@@ -183,7 +184,7 @@ const register = async (server, email) =>
   (await server.request('/auth/register', { email, password: 'synthetic-pass' })).cookie;
 
 test('only the configured admin reaches the admin routes, and can verify a key', async t => {
-  const web = await startServer(t, { desktop: false, extraEnv: { MEETEOR_ADMIN_EMAIL: 'Admin@example.com' } });
+  const web = await startServer(t, { desktop: false, extraEnv: { MINUTESBOSS_ADMIN_EMAIL: 'Admin@example.com' } });
   const admin = await register(web, 'admin@example.com');
   const user = await register(web, 'user@example.com');
   const reset = { targetUserId: 2, newPassword: 'changed-pass' };
@@ -202,10 +203,10 @@ test('admin routes are closed when no admin is configured', async t => {
   assert.equal((await web.request('/admin/verify-key', { key: fixtures.valid }, user)).status, 403);
 });
 
-test('no MEETINTEL key path remains in the shipped code', () => {
+test('no MINUTESBOSS key path remains in the shipped code', () => {
   const root = path.join(__dirname, '..');
   for (const file of ['server.js', 'license.js', 'activate.html', 'admin.html', 'landing.html', 'index.html']) {
-    assert.doesNotMatch(fs.readFileSync(path.join(root, file), 'utf8'), /MEETINTEL2?-|MEETEOR_LICENSE_SIGNING/, file);
+    assert.doesNotMatch(fs.readFileSync(path.join(root, file), 'utf8'), /MINUTESBOSS2?-|MINUTESBOSS_LICENSE_SIGNING/, file);
   }
   assert.ok(!fs.existsSync(path.join(root, 'tools', 'sign-license.js')));
 });
@@ -227,4 +228,17 @@ test('the license module is loaded by its full file name, so the LICENSE notice 
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   assert.match(server, /require\('\.\/license\.js'\)/);
   assert.doesNotMatch(server, /require\('\.\/license'\)/);
+});
+
+test('a key issued under the earlier license id still unlocks; one for another product does not', async t => {
+  const earlier = await testLicensing().verify(fixtures.earlier_id);
+  assert.equal(earlier.valid, true, earlier.message);
+  assert.equal(earlier.payload.product, 'verbatimely');
+  assert.equal((await testLicensing().verify(tamper(fixtures.earlier_id))).valid, false);
+  // With no earlier ids configured the same key is a different product's key.
+  const strict = createLicensing({ keys: fixtures.keys, earlierProducts: [], buildDate: BUILD_DATE });
+  assert.equal((await strict.verify(fixtures.earlier_id)).reason, 'wrong_product');
+  const app = await startServer(t);
+  assert.equal((await app.request('/license/activate', { key: fixtures.earlier_id })).status, 200);
+  assert.equal((await app.request('/license/status')).json.licensed, true);
 });

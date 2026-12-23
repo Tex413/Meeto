@@ -1,6 +1,6 @@
 ---
 title: Why is my license key rejected?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [license, troubleshooting]
 applies_to: Trial dialog, desktop activation screen

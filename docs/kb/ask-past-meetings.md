@@ -1,13 +1,13 @@
 ---
 title: How do I ask a question about my past meetings?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [history, ask, ai]
 applies_to: History, Ask your past meetings box
 ---
 
 ## Short answer
-Select **History**, type a plain question in the **Ask your past meetings** box, for example *what did we decide about pricing?*, and select **Ask** (or press Enter). Meeteor finds your saved meetings that mention your words, asks your AI provider to answer from short excerpts of them, and shows the answer with links to the meetings it used.
+Select **History**, type a plain question in the **Ask your past meetings** box, for example *what did we decide about pricing?*, and select **Ask** (or press Enter). MinutesBoss finds your saved meetings that mention your words, asks your AI provider to answer from short excerpts of them, and shows the answer with links to the meetings it used.
 
 ## Steps
 1. Make sure [your AI key is saved](configure-ai.md) in **Settings**.

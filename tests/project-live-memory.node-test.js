@@ -19,7 +19,7 @@ test('project memory is off by default: a page that asks for it still sends no e
   const mark = app.sentToProvider().length;
   const r = await ask(app, cookie, { projectId: project.id, meetingId: live, memory: true });
   assert.equal(r.status, 200);
-  assert.equal(r.body.meeteor.memory.used, false);
+  assert.equal(r.body.minutesboss.memory.used, false);
   const sent = app.sentToProvider().slice(mark).join('\n');
   assert.doesNotMatch(sent, /EARLIER MEETINGS|Sync week 1|release plan/);
   assert.doesNotMatch(html.slice(html.indexOf('id="memoryToggle"') - 10, html.indexOf('id="memoryToggle"') + 200), /checked/, 'the toggle is not on by default');
@@ -45,15 +45,15 @@ test('when on, only this project\'s earlier recaps and to-dos are sent, and the 
 
   const before = app.sentToProvider().length;
   const r = await ask(app, cookie, { projectId: project.id, meetingId: live, memory: true });
-  assert.equal(r.body.meeteor.memory.used, true);
+  assert.equal(r.body.minutesboss.memory.used, true);
   const sent = app.sentToProvider().slice(before).join('\n');
   assert.match(sent, /EARLIER MEETINGS IN THIS PROJECT/);
   assert.match(sent, /Sync week 1/);
   assert.match(sent, /Send the release notes/);
   assert.doesNotMatch(sent, /OTHERPROJECTTODO|Secret other project|UNFILEDTODO|Unfiled secret|DELETEDTODO|Doomed meeting|RUNNINGMEETINGTEXT/);
-  assert.ok(r.body.meeteor.memory.meetings.every(m => m.title && m.started_at && m.key));
-  assert.ok(r.body.meeteor.memory.meetings.some(m => m.id === first.meetingId));
-  assert.ok(!r.body.meeteor.memory.meetings.some(m => [other.meetingId, unfiled.meetingId, doomed.meetingId, live].includes(m.id)));
+  assert.ok(r.body.minutesboss.memory.meetings.every(m => m.title && m.started_at && m.key));
+  assert.ok(r.body.minutesboss.memory.meetings.some(m => m.id === first.meetingId));
+  assert.ok(!r.body.minutesboss.memory.meetings.some(m => [other.meetingId, unfiled.meetingId, doomed.meetingId, live].includes(m.id)));
 });
 
 test('what is sent is capped in size and in number of meetings', async t => {
@@ -73,7 +73,7 @@ test('what is sent is capped in size and in number of meetings', async t => {
   const sent = JSON.parse(app.sentToProvider()[before]);
   const system = sent.messages.find(m => m.role === 'system').content;
   const block = system.slice(system.indexOf('EARLIER MEETINGS'));
-  assert.ok(r.body.meeteor.memory.meetings.length <= 5);
+  assert.ok(r.body.minutesboss.memory.meetings.length <= 5);
   assert.ok(block.length < 6600, 'block was ' + block.length);
   assert.ok(!/Follow up item number 20 /.test(block), 'long to-do lists are cut');
 });
@@ -84,7 +84,7 @@ test('cards use memory too, and the live screen has the toggle with an explanati
   await turnMemoryOn(app, cookie, project);
   const live = await startIn(app, cookie, project);
   const r = await ask(app, cookie, { projectId: project.id, meetingId: live, memory: true }, CARDS);
-  assert.equal(r.body.meeteor.memory.used, true);
+  assert.equal(r.body.minutesboss.memory.used, true);
   assert.match(r.body.content[0].text, /"sources":\["M1"\]/);
   assert.match(html, /id="memoryToggle"/);
   assert.match(html, /Use earlier meetings in this project/);

@@ -1,6 +1,6 @@
 ---
 title: How do I delete a past meeting?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [history, delete, privacy]
 applies_to: Meeting history detail

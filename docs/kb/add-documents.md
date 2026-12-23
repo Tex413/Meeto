@@ -1,6 +1,6 @@
 ---
 title: How do I add or remove a document for context?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [documents, context]
 applies_to: Documents panel

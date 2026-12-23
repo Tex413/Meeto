@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Meetintel Admin</title>
+<title>MinutesBoss Admin</title>
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
@@ -145,7 +145,7 @@ hr { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
     <div class="sidebar-logo">
       <div class="sidebar-logo-row">
         <span class="sidebar-logo-icon">☄️</span>
-        <span class="sidebar-logo-name">Meetintel</span>
+        <span class="sidebar-logo-name">MinutesBoss</span>
       </div>
       <div style="margin-top:6px"><span class="sidebar-badge">Admin</span></div>
     </div>
@@ -259,7 +259,7 @@ hr { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
       <div class="section">
         <div class="section-title">Danger Zone</div>
         <p style="font-size:13px; color:var(--text2); margin-bottom:16px;">Actions here cannot be undone.</p>
-        <button class="btn btn-secondary" style="color:var(--red); border-color:rgba(248,113,113,0.2);" onclick="confirmLogout()">Sign out of Meetintel</button>
+        <button class="btn btn-secondary" style="color:var(--red); border-color:rgba(248,113,113,0.2);" onclick="confirmLogout()">Sign out of MinutesBoss</button>
       </div>
     </div>
 
@@ -355,7 +355,7 @@ async function saveStripe() {
 }
 
 function confirmLogout() {
-  if (!confirm('Sign out of Meetintel?')) return;
+  if (!confirm('Sign out of MinutesBoss?')) return;
   fetch('/auth/logout', { method: 'POST' }).then(() => window.location.href = '/');
 }
 

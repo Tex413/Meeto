@@ -1,6 +1,6 @@
 ---
 title: How do I manage insight cards?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [cards, meeting]
 applies_to: Insight cards panel

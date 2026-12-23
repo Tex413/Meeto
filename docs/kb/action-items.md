@@ -1,6 +1,6 @@
 ---
 title: How do I create and export action items?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [tasks, export]
 applies_to: To-dos panel, Export action items button

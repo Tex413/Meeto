@@ -13,9 +13,9 @@ BASE = f'http://127.0.0.1:{PORT}'
 today = datetime.date.today()
 day = lambda n: (today + datetime.timedelta(days=n)).isoformat()
 os.makedirs(os.path.join(ROOT, 'data'), exist_ok=True)
-data_dir = tempfile.mkdtemp(prefix='meeteor-drive-od-', dir=os.path.join(ROOT, 'data'))
+data_dir = tempfile.mkdtemp(prefix='minutesboss-drive-od-', dir=os.path.join(ROOT, 'data'))
 EXTRACT = json.dumps([{'text': 'Send the quote to Acme', 'owner': 'Sam', 'due': day(4)}, {'text': 'Tidy the shared drive', 'owner': '', 'due': ''}])
-env = dict(os.environ, PORT=str(PORT), DATA_DIR=data_dir, MEETEOR_LIVE_WINDOW_SECONDS='2', FLOW_PROVIDER_EXTRACT=EXTRACT)
+env = dict(os.environ, PORT=str(PORT), DATA_DIR=data_dir, MINUTESBOSS_LIVE_WINDOW_SECONDS='2', FLOW_PROVIDER_EXTRACT=EXTRACT)
 for k in ('NODE_OPTIONS', 'PUBLIC_URL', 'APP_URL', 'DESKTOP_MODE', 'DESKTOP_DEV'):
     env.pop(k, None)
 server = subprocess.Popen(['node', '--require', os.path.join(ROOT, 'tests', 'fixtures', 'flow-provider-preload.js'),

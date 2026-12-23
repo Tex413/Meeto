@@ -1,13 +1,13 @@
 ---
 title: How do I see and tick off all my open action items in one place?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [history, action-items, to-do]
 applies_to: History, Open to-dos
 ---
 
 ## Short answer
-Select **History**, then **Open to-dos**. Meeteor lists every unfinished action item from all your saved meetings, newest meeting first, each with the meeting it came from. Tick the box to mark an item done; the change is saved. Nothing is sent to an AI provider.
+Select **History**, then **Open to-dos**. MinutesBoss lists every unfinished action item from all your saved meetings, newest meeting first, each with the meeting it came from. Tick the box to mark an item done; the change is saved. Nothing is sent to an AI provider.
 
 ## Steps
 1. Select **History** (clock icon). Under the search box, select **Open to-dos**.
