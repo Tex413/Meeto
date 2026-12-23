@@ -1,3 +1,12 @@
+# Minifies the first-party files; the minifier and the readable sources stay out of the shipped image.
+FROM node:24-slim AS build
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --ignore-scripts
+COPY *.js *.html ./
+COPY scripts/minify-release.js scripts/
+RUN node scripts/minify-release.js
+
 FROM node:24-slim
 
 WORKDIR /app
@@ -6,8 +15,10 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev
 
-# Copy app source
-COPY *.js *.html *.vbs .gitignore ./
+# Copy the minified app, the license verifier and the legal notices
+COPY --from=build /app/build-min/ ./
+COPY vendor/ vendor/
+COPY *.vbs .gitignore LICENSE NOTICE.md THIRD_PARTY_NOTICES.md EULA.md ./
 
 # Persistent data lives in a mounted volume
 ENV DATA_DIR=/app/data

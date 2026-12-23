@@ -231,3 +231,50 @@ text and attribution with it; this list names them, it does not replace those te
 | @img/sharp-win32-x64 0.35.5 | Apache-2.0 AND LGPL-3.0-or-later | weak copyleft |
 | flatbuffers 1.12.0 | SEE LICENSE IN LICENSE.txt | no licence stated |
 | jszip 3.10.1 | (MIT OR GPL-3.0-or-later) | strong copyleft or source-available |
+
+## Shipped or used beyond the npm lock file
+
+Added by hand; keep these sections when the table above is regenerated.
+
+### In the Windows installer
+
+| Component | Version | Licence | Licence text |
+|---|---|---|---|
+| Electron (includes Node.js) | 45.2.3 | MIT | `LICENSE.electron.txt` in the install folder |
+| Chromium and the libraries inside it | with Electron 45.2.3 | BSD-3-Clause and others | `LICENSES.chromium.html` in the install folder |
+| FFmpeg (`ffmpeg.dll`, inside Electron) | with Electron 45.2.3 | LGPL-2.1-or-later | `LICENSES.chromium.html` |
+| NSIS installer stub | with electron-builder 26 | zlib | https://nsis.sourceforge.io/License |
+
+The Docker image is built from `node:24-slim` (Node.js, MIT, on Debian packages under their own licences, listed in
+`/usr/share/doc` in the image).
+
+### Downloaded while the product runs (not in the installer)
+
+| Component | What it is | Licence | Source |
+|---|---|---|---|
+| Xenova/whisper-base.en | speech-to-text model (ONNX copy of OpenAI Whisper) | MIT (Whisper) | huggingface.co |
+| Xenova/all-MiniLM-L6-v2 | text embedding model | Apache-2.0 | huggingface.co |
+| en_US-norman-medium (diffusionstudio/piper-voices) | spoken-answer voice | dataset (LibriVox) public domain, per its model card | huggingface.co |
+| @diffusionstudio/piper-wasm 1.0.0 (`piper_phonemize`) | text-to-phoneme runtime for the voice | wrapper MIT; compiles in eSpeak NG, GPL-3.0-or-later | cdn.jsdelivr.net |
+| ONNX Runtime Web 1.18.0 WebAssembly | voice inference | MIT | cdnjs.cloudflare.com or the app's own copy |
+| BlazeFace short range, Hand Landmarker (MediaPipe) | room camera models, off in sold builds | Apache-2.0 | storage.googleapis.com |
+| Tabler Icons webfont (`@latest`, not pinned) | interface icons | MIT | cdn.jsdelivr.net |
+
+### Fonts, artwork and sample media
+
+No font, image, audio, video or sample file is in the installer or the Docker image. The pages name Inter and system
+fonts and use whatever the machine has; icons shown as emoji come from the operating system.
+
+## Findings for the owner
+
+Nothing here was removed. Each needs a decision, with an attorney, before selling.
+
+1. **eSpeak NG (GPL-3.0-or-later)** runs inside the spoken-answer voice. The app downloads it from a public CDN rather
+   than shipping it, but whether that is enough for a closed product is not decided yet.
+2. **libvips (LGPL-3.0-or-later)**, in the `@img/sharp-*` packages, ships in the installer. LGPL requires its notice and
+   licence text and that the user can replace the library; it is kept as separate files outside the app archive.
+3. **FFmpeg (LGPL-2.1-or-later)** ships inside Electron as a separate library, with the same kind of duty.
+4. **jszip** is offered under MIT or GPL-3.0-or-later. Proposed: use it under MIT.
+5. **flatbuffers 1.12.0** states "SEE LICENSE IN LICENSE.txt"; that file is the Apache License 2.0.
+6. **Model and voice terms** above come from the publishers' listings. The voice card states only the dataset's licence;
+   the terms for the trained voice itself are not decided yet.

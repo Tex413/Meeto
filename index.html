@@ -1398,8 +1398,9 @@ html, body {
 <script src="/consent-prompt.js"></script>
 <script>
 const APP_BUILD = '__BUILD__';
-const IS_DESKTOP = ('__DESKTOP__' === '1');   // injected by server; A/V recording is desktop-only
-const ROOM_CAMERA_ENABLED = ('__ROOM_CAMERA__' === '1');   // off in sold builds pending counsel
+// Number() keeps the release minifier from deciding these before the server has filled them in.
+const IS_DESKTOP = (Number('__DESKTOP__') === 1);   // injected by server; A/V recording is desktop-only
+const ROOM_CAMERA_ENABLED = (Number('__ROOM_CAMERA__') === 1);   // off in sold builds pending counsel
 let listening = false;
 let transcript_final = '';
 let audioCtx = null, micStream = null, workletNode = null;
@@ -5306,6 +5307,8 @@ init();
       <div class="settings-key-status" id="settingsEiaStatus"></div>
     </div>
     <button class="btn-upgrade" id="saveSettingsBtn" onclick="saveSettings()">Save</button>
+    <p class="sub" id="legalNotice" style="margin:18px 0 0;font-size:11px;text-align:center">&copy; 2026 Bandera Pass Labs. All rights reserved. Meeteor&trade; is a trademark of Bandera Pass Labs.<br>
+      <a href="/eula" target="_blank" style="color:var(--accent)">Licence terms (draft)</a> &middot; <a href="/landing#privacy" target="_blank" style="color:var(--accent)">Privacy</a></p>
   </div>
 </div>
 
