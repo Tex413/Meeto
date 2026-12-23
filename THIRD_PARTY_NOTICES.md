@@ -61,6 +61,8 @@ text and attribution with it; this list names them, it does not replace those te
 | npm | @protobufjs/path | 1.1.2 | BSD-3-Clause |
 | npm | @protobufjs/pool | 1.1.0 | BSD-3-Clause |
 | npm | @protobufjs/utf8 | 1.1.2 | BSD-3-Clause |
+| npm | @tabler/icons | 3.61.0 | MIT |
+| npm | @tabler/icons-webfont | 3.61.0 | MIT |
 | npm | @types/node | 25.9.1 | MIT |
 | npm | @xmldom/xmldom | 0.8.15 | MIT |
 | npm | accepts | 2.0.0 | MIT |

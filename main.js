@@ -24,7 +24,8 @@ function describeStartError(error) {
     + 'Close the program using that port, then open Meeteor again.';
 }
 
-async function openMainWindow(serverStarted) {
+async function openMainWindow(serverStarted, timing) {
+  timing.mark('Electron ready');
   // Grant microphone (and camera) permission to the renderer
   session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
     callback(['media', 'microphone', 'camera', 'audioCapture'].includes(permission));
@@ -46,6 +47,7 @@ async function openMainWindow(serverStarted) {
     width: 1280,
     height: 860,
     title: 'Meeteor',
+    icon: path.join(__dirname, 'assets', 'icon.ico'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -54,22 +56,31 @@ async function openMainWindow(serverStarted) {
   });
 
   mainWindow.setMenuBarVisibility(false);
+  timing.mark('window created');
   const startError = await serverStarted;
   if (startError) {
     dialog.showErrorBox('Meeteor', describeStartError(startError));
     app.quit();
     return;
   }
+  timing.mark('local server ready');
+  mainWindow.webContents.once('did-finish-load', () => timing.mark('page loaded'));
   mainWindow.loadURL(`http://localhost:${PORT}`);
   if (!app.isPackaged) mainWindow.webContents.openDevTools({ mode: 'detach' });
 }
 
 function startDesktopApp() {
+  // Electron knows when the process was created; plain Node, as in the tests, only how long it has run.
+  const startedAt = process.getCreationTime?.() ?? Date.now() - process.uptime() * 1000;
+  const timing = createStartupTimer({ file: path.join(process.env.DATA_DIR, 'meetintel.log'), startedAt });
+  timing.mark('app code running');
+  timing.watchStalls();
   // The server listens on IPv4 loopback only. Without this the window tries [::1] first, where any other
   // program could answer and be given the microphone. The origin stays localhost, so saved settings survive.
   app.commandLine.appendSwitch('host-resolver-rules', 'MAP localhost 127.0.0.1');
   // Required only now, so a second launch never opens the database. Handled at once, before Electron is ready.
   const serverStarted = require('./server').serverReady.then(() => null, error => error);
+  timing.mark('server code loaded');
 
   app.on('second-instance', () => {
     if (!mainWindow) return;
@@ -79,7 +90,7 @@ function startDesktopApp() {
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();
   });
-  app.whenReady().then(() => openMainWindow(serverStarted));
+  app.whenReady().then(() => openMainWindow(serverStarted, timing));
 }
 
 // A busy port is never cleared by killing its owner, which may be another program or this app mid-meeting.

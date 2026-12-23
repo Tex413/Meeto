@@ -77,8 +77,9 @@ function restoreEnvAfter(t, keys) {
 async function launchDesktop(t, { hasLock = true, startError = null } = {}) {
   const calls = { quit: 0, errors: [], loaded: [], switches: [], processCommands: [], serverRequired: 0, focused: 0 };
   const handlers = {};
+  const userData = tempDataDir(t);
   class BrowserWindow {
-    constructor() { this.webContents = { openDevTools() {} }; }
+    constructor() { this.webContents = { openDevTools() {}, once() {} }; }
     setMenuBarVisibility() {}
     loadURL(url) { calls.loaded.push(url); }
     isMinimized() { return false; }
@@ -87,7 +88,7 @@ async function launchDesktop(t, { hasLock = true, startError = null } = {}) {
   const electron = {
     app: {
       isPackaged: true,
-      getPath: () => os.tmpdir(),
+      getPath: () => userData,
       requestSingleInstanceLock: () => hasLock,
       commandLine: { appendSwitch: (...args) => calls.switches.push(args) },
       whenReady: () => Promise.resolve(),

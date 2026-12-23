@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Meeteor</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+<link rel="stylesheet" href="/vendor/tabler-icons/tabler-icons.min.css">
 <style>
 :root {
   --bg: #0d1117;
@@ -260,31 +260,6 @@ html, body {
 }
 .stock-badge.up { color: var(--green); border-color: rgba(34,197,94,0.35); background: var(--green-bg); }
 .stock-badge.down { color: var(--danger-text); border-color: var(--danger-border); background: var(--danger-bg); }
-
-/* ── Intel strip: EIA market ticker + energy news scroller ── */
-.intel-strip {
-  display: flex; align-items: center; gap: 10px;
-  padding: 5px 14px; height: 26px; background: var(--surface);
-  border-bottom: 1px solid var(--border); flex-shrink: 0; overflow: hidden;
-}
-.intel-ticker { display: flex; align-items: center; gap: 16px; flex-shrink: 0; }
-.intel-ticker-item { display: flex; align-items: baseline; gap: 5px; font-size: 11px; white-space: nowrap; }
-.intel-ticker-item .name { color: var(--text3); }
-.intel-ticker-item .price { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
-.intel-refresh {
-  background: none; border: none; color: var(--text3); cursor: pointer;
-  padding: 2px 4px; flex-shrink: 0; display: flex; align-items: center;
-  transition: color 0.15s;
-}
-.intel-refresh:hover { color: var(--text2); }
-.intel-loading { font-size: 11px; color: var(--text3); font-style: italic; }
-
-.intel-news { flex: 1; min-width: 0; overflow: hidden; position: relative; height: 16px; border-left: 1px solid var(--border); padding-left: 12px; }
-.intel-news-track { display: flex; align-items: center; height: 100%; white-space: nowrap; will-change: transform; }
-.intel-news-item { font-size: 11px; color: var(--text2); padding-right: 2rem; }
-.intel-news-item a { color: var(--text2); text-decoration: none; }
-.intel-news-item a:hover { color: var(--text); text-decoration: underline; }
-.intel-news-dot { color: var(--accent); opacity: 0.6; padding-right: 1rem; }
 
 /* ── Key bar ── */
 .key-bar {
@@ -1043,14 +1018,6 @@ html, body {
       <div class="presence-orb" id="presenceOrb" onclick="openPresenterView()" style="cursor:pointer" title="Click to expand for the room"></div>
       <button class="wake-badge" id="wakeBadge" onclick="openSettings()"></button>
       <span class="stock-badge" id="stockBadge" style="display:none"></span>
-    </div>
-  </div>
-
-  <div class="intel-strip" id="intelStrip">
-    <div class="intel-ticker" id="marketTicker"><span class="intel-loading">Loading market prices…</span></div>
-    <button class="intel-refresh" id="marketRefreshBtn" onclick="manualRefreshMarketPrices()" title="Refresh market prices"><i class="ti ti-refresh" aria-hidden="true"></i></button>
-    <div class="intel-news" id="newsTickerWrap">
-      <div class="intel-news-track" id="newsTickerTrack"><span class="intel-loading">Loading headlines…</span></div>
     </div>
   </div>
 
@@ -3108,7 +3075,7 @@ async function init() {
   populateMicList();
   stopViz();
   initLocalControlChannel();
-  initIntelTicker();
+  initStockBadge();
   renderWakeBadge();
   prewarmPiper();
 
@@ -3522,74 +3489,11 @@ function initLocalControlChannel() {
   source.onerror = () => dbg('Local control channel disconnected - EventSource will auto-retry');
 }
 
-// ── Intel ticker: EIA market prices, energy news scroller, stock badge ──
-// Board-room "standing" data — not tied to what's being discussed (that's the
-// meeting-scoped research agent, later). Loaded on init and refreshed on a timer.
-function initIntelTicker() {
-  loadMarketTicker();
-  loadEnergyNews();
+// ── Stock badge ──
+// Board-room "standing" data — not tied to what's being discussed. Loaded on init and refreshed on a timer.
+function initStockBadge() {
   loadStockBadge();
-  setInterval(loadMarketTicker, 5 * 60 * 1000);
   setInterval(loadStockBadge, 5 * 60 * 1000);
-}
-
-async function loadMarketTicker() {
-  try {
-    const r = await fetch('/api/market-prices');
-    const d = await r.json();
-    renderMarketTicker(d.markets || []);
-  } catch(e) { dbg('Market ticker load failed: ' + e.message); }
-}
-function renderMarketTicker(markets) {
-  const el = document.getElementById('marketTicker');
-  if (!el) return;
-  const withPrice = markets.filter(m => m.price != null);
-  if (!withPrice.length) { el.innerHTML = '<span class="intel-loading">Market prices unavailable</span>'; return; }
-  el.innerHTML = withPrice.map(m =>
-    `<div class="intel-ticker-item"><span class="name">${m.name || m.code}</span><span class="price">$${Number(m.price).toFixed(2)} <span style="color:var(--text3);font-weight:400">${m.unit || ''}</span></span></div>`
-  ).join('');
-}
-async function manualRefreshMarketPrices() {
-  const btn = document.getElementById('marketRefreshBtn');
-  if (btn) btn.disabled = true;
-  try { await fetch('/api/market-prices/refresh', { method: 'POST' }); await loadMarketTicker(); }
-  catch(e) { dbg('Market refresh failed: ' + e.message); }
-  finally { if (btn) btn.disabled = false; }
-}
-
-async function loadEnergyNews() {
-  try {
-    const r = await fetch('/api/energy-news');
-    const d = await r.json();
-    renderNewsScroller(d.items || []);
-  } catch(e) { dbg('Energy news load failed: ' + e.message); }
-}
-let _newsRaf = null;
-function renderNewsScroller(items) {
-  const track = document.getElementById('newsTickerTrack');
-  if (!track) return;
-  if (_newsRaf) { cancelAnimationFrame(_newsRaf); _newsRaf = null; }
-  if (!items.length) { track.innerHTML = '<span class="intel-loading">No energy headlines available</span>'; return; }
-
-  const itemHtml = items.map(it => it.link
-    ? `<span class="intel-news-item"><a href="${it.link}" target="_blank" rel="noopener">${it.title}</a></span>`
-    : `<span class="intel-news-item">${it.title}</span>`
-  ).join('<span class="intel-news-dot">&#x25CF;</span>');
-  // Duplicate for a seamless loop (classic marquee trick — pattern from a sibling app's ticker).
-  track.innerHTML = itemHtml + '<span class="intel-news-dot">&#x25CF;</span>' + itemHtml;
-
-  const totalW = track.scrollWidth / 2;
-  let pos = 0;
-  const speed = 0.4; // px/frame, ~24px/s @ 60fps
-  function step() {
-    pos += speed;
-    if (pos >= totalW) pos = 0;
-    track.style.transform = 'translateX(-' + pos + 'px)';
-    _newsRaf = requestAnimationFrame(step);
-  }
-  _newsRaf = requestAnimationFrame(step);
-  track.onmouseenter = () => { if (_newsRaf) { cancelAnimationFrame(_newsRaf); _newsRaf = null; } };
-  track.onmouseleave = () => { if (!_newsRaf) _newsRaf = requestAnimationFrame(step); };
 }
 
 async function loadStockBadge() {
@@ -4108,8 +4012,8 @@ async function researchEntity(entity) {
   } catch(e) { dbg('Entity research failed'); }
 }
 
-// Folded into answerDirectQuestion()'s context — same "researched, handy for
-// an appropriate injection point" idea as the live ticker, but meeting-scoped.
+// Folded into answerDirectQuestion()'s context — "researched, handy for
+// an appropriate injection point", scoped to this meeting.
 async function meetingCompetitorContext() {
   if (!currentMeetingId) return '';
   try {
@@ -4143,7 +4047,7 @@ function dismissSuggestion() {
   addCards([{ tag: 'board-member', title: entity, body: summary }]); // silent record — never spoken
 }
 
-// Answers a question addressed directly to "Meeteor" — same RAG + live-ticker
+// Answers a question addressed directly to "Meeteor" — same RAG + stock-quote
 // context maybeAnalyze() builds, but a short conversational answer (meant to
 // be spoken) instead of a JSON insight-card array.
 async function answerDirectQuestion(question, options = {}) {
@@ -4172,7 +4076,7 @@ async function answerDirectQuestion(question, options = {}) {
   try {
     const ir = await fetch('/api/intel-snapshot');
     const id = await ir.json();
-    if (id.text) intelContext = '\n\nLIVE MARKET DATA (current as of ' + id.asOf + ' — use these exact figures if relevant, do not estimate):\n' + id.text;
+    if (id.text) intelContext = '\n\nSTOCK QUOTE (from Yahoo Finance, current as of ' + id.asOf + ' — use this exact figure if relevant, do not estimate):\n' + id.text;
   } catch(e) { /* non-fatal */ }
 
   const system = `You are ${wakeWordName()}, a virtual board member sitting in on this live meeting. You were just addressed by name and asked a direct question — answer it now.
@@ -4416,14 +4320,12 @@ async function maybeAnalyze() {
     }
   } catch(e) { /* non-fatal */ }
 
-  // Live boardroom ticker (saved stock symbol + EIA commodity prices) — cache-only read,
-  // no network round-trip here, so this doesn't slow down the analysis cycle.
+  // Saved stock quote — cache-only read, no network round-trip here, so this doesn't slow down the analysis cycle.
   let intelContext = '';
   try {
     const ir = await fetch('/api/intel-snapshot');
     const id = await ir.json();
-    const stock = _userSettings.stockSymbol ? _userSettings.stockSymbol + ' stock or ' : '';
-    if (id.text) intelContext = '\n\nLIVE MARKET DATA (current as of ' + id.asOf + ' — use these exact figures if asked about ' + stock + 'commodity prices, do not estimate):\n' + id.text;
+    if (id.text) intelContext = '\n\nSTOCK QUOTE (from Yahoo Finance, current as of ' + id.asOf + ' — use this exact figure if asked about the stock, do not estimate):\n' + id.text;
   } catch(e) { /* non-fatal */ }
 
   // Fire-and-forget: notices competitor mentions and researches them in the
@@ -5090,7 +4992,7 @@ async function doLogout() {
 }
 
 // ── Settings ─────────────────────────────────────────────────
-let _userSettings = { provider: 'openai', model: 'gpt-4o', hasAnthropicKey: false, hasOpenaiKey: false, hasEiaKey: false, stockSymbol: '', tier: 'trial', trialSecondsLeft: null };
+let _userSettings = { provider: 'openai', model: 'gpt-4o', hasAnthropicKey: false, hasOpenaiKey: false,stockSymbol: '', tier: 'trial', trialSecondsLeft: null };
 
 const CLAUDE_MODELS = [
   { id: 'claude-opus-4-7', name: 'Claude Opus 4.7 (most powerful)' },
@@ -5152,10 +5054,8 @@ function renderSettings() {
   modelSel.value = s.model || 'gpt-4o';
   document.getElementById('settingsAnthropicStatus').textContent = s.hasAnthropicKey ? '✓ Key saved' : '';
   document.getElementById('settingsOpenaiStatus').textContent = s.hasOpenaiKey ? '✓ Key saved' : '';
-  document.getElementById('settingsEiaStatus').textContent = s.hasEiaKey ? '✓ Key saved' : '';
   document.getElementById('settingsAnthropicKey').value = '';
   document.getElementById('settingsOpenaiKey').value = '';
-  document.getElementById('settingsEiaKey').value = '';
   document.getElementById('settingsWakeWord').value = wakeWordName();
   document.getElementById('settingsStockSymbol').value = s.stockSymbol || '';
   document.getElementById('settingsInjectionMode').value = INJECTION_MODE;
@@ -5178,10 +5078,8 @@ async function saveSettings() {
   };
   const ak = document.getElementById('settingsAnthropicKey').value.trim();
   const ok = document.getElementById('settingsOpenaiKey').value.trim();
-  const ek = document.getElementById('settingsEiaKey').value.trim();
   if (ak) body.anthropicKey = ak;
   if (ok) body.openaiKey = ok;
-  if (ek) body.eiaApiKey = ek;
   // Sent only when edited, so a failed settings load cannot erase the saved symbol.
   const sym = document.getElementById('settingsStockSymbol').value.trim().toUpperCase();
   if (sym !== (_userSettings.stockSymbol || '')) body.stockSymbol = sym;
@@ -5280,7 +5178,7 @@ init();
       <input type="text" id="settingsWakeWord" placeholder="Craig" autocomplete="off" />
     </div>
     <div class="settings-row">
-      <label for="settingsStockSymbol">Stock symbol <span style="font-weight:400;color:var(--text3)">(optional — shows its quote on the toolbar and includes it with market data sent to the AI; leave blank for none)</span></label>
+      <label for="settingsStockSymbol">Stock symbol <span style="font-weight:400;color:var(--text3)">(optional — shows its quote on the toolbar and includes it in what is sent to the AI; leave blank for none)</span></label>
       <input type="text" id="settingsStockSymbol" placeholder="e.g. a ticker symbol" maxlength="15" autocomplete="off" />
     </div>
     <div class="settings-row">
@@ -5299,11 +5197,6 @@ init();
       <label>Anthropic API Key</label>
       <input type="password" id="settingsAnthropicKey" placeholder="sk-ant-..." autocomplete="off" />
       <div class="settings-key-status" id="settingsAnthropicStatus"></div>
-    </div>
-    <div class="settings-row">
-      <label>EIA.gov API Key <span style="font-weight:400;color:var(--text3)">(market ticker — <a href="https://www.eia.gov/opendata/register.php" target="_blank" rel="noopener" style="color:var(--accent)">free key</a>, works without one via a rate-limited demo key)</span></label>
-      <input type="password" id="settingsEiaKey" placeholder="Leave blank to use DEMO_KEY" autocomplete="off" />
-      <div class="settings-key-status" id="settingsEiaStatus"></div>
     </div>
     <button class="btn-upgrade" id="saveSettingsBtn" onclick="saveSettings()">Save</button>
   </div>
