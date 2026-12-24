@@ -2962,6 +2962,7 @@ async function aiExtractTodos() {
               added++;
             }
           });
+          await saveTodosToDb.queue;   // Extract is finished only once its to-dos are saved
           if (!added) alert('No new action items found — all already captured or none detected.');
         }
       }
@@ -2972,25 +2973,32 @@ async function aiExtractTodos() {
   btn.disabled = false;
 }
 
+// Saves go out one at a time, in the order they were made: each one replaces the whole stored list, so an
+// earlier save that landed after a later one would drop to-dos.
 async function saveTodosToDb() {
   if (!currentMeetingId) return;
-  // Store todos as JSON in a lightweight update
-  try {
-    const r = await fetch('/meeting/todos', {
-      method: 'POST', headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({ id: currentMeetingId, todos: JSON.stringify(todos) })
-    });
-    // The server checks each carried item and keeps its label; take that back so the list shows it.
-    const d = await r.json();
-    if (Array.isArray(d.todos)) {
-      let changed = false;
-      d.todos.forEach(saved => {
-        const mine = todos.find(t => t.id === saved.id);
-        if (mine && JSON.stringify(mine.carried) !== JSON.stringify(saved.carried)) { if (saved.carried) mine.carried = saved.carried; else delete mine.carried; changed = true; }
+  // Taken now, so a save still waiting its turn keeps its own meeting and list.
+  const body = JSON.stringify({ id: currentMeetingId, todos: JSON.stringify(todos) });
+  saveTodosToDb.queue = Promise.resolve(saveTodosToDb.queue).then(async () => {
+    // Store todos as JSON in a lightweight update
+    try {
+      const r = await fetch('/meeting/todos', {
+        method: 'POST', headers: {'Content-Type':'application/json'}, body,
+        signal: AbortSignal.timeout(15000)   // a save that never answers must not hold back the ones behind it
       });
-      if (changed) renderTodos();
-    }
-  } catch(e) {}
+      // The server checks each carried item and keeps its label; take that back so the list shows it.
+      const d = await r.json();
+      if (Array.isArray(d.todos)) {
+        let changed = false;
+        d.todos.forEach(saved => {
+          const mine = todos.find(t => t.id === saved.id);
+          if (mine && JSON.stringify(mine.carried) !== JSON.stringify(saved.carried)) { if (saved.carried) mine.carried = saved.carried; else delete mine.carried; changed = true; }
+        });
+        if (changed) renderTodos();
+      }
+    } catch(e) {}
+  });
+  return saveTodosToDb.queue;
 }
 
 function renderHistoryTodos() {
