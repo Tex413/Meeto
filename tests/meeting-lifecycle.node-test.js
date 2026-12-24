@@ -9,7 +9,6 @@ test('meeting UI starts, autosaves, extracts tasks, ends and reviews durable tra
   const app = await server(t);
   const cookie = await app.register();
   await app.request('POST', '/user/settings', { provider: 'openai', openaiKey: 'sk-flow-valid', model: 'gpt-4o-mini' }, cookie);
-  const writes = [];
   const doFetch = app.fetch(cookie);
   let captureEnded = false;
   const ui = browserFunctions([
@@ -17,7 +16,7 @@ test('meeting UI starts, autosaves, extracts tasks, ends and reviews durable tra
     'saveTodosToDb', 'aiExtractTodos', 'exportTodos', 'exportTodosIcs', 'icsEscape', 'icsFold',
     'loadHistoryList', 'loadMeetingDetail', 'renderRecap', 'showTab', 'setGenProgress', 'exportHistoryTodos',
   ], {
-    fetch(url, options) { const result = doFetch(url, options); if (url === '/meeting/todos') writes.push(result); return result; },
+    fetch: doFetch,
     setInterval: () => 1, clearInterval() {},
     currentMeetingId: null, autoSaveTimer: null, _meetingEnded: false,
     transcript_final: '', cardCount: 0, todos: [], historyTodos: [], currentHistMeetingId: null, _genBusy: false,
@@ -48,7 +47,7 @@ test('meeting UI starts, autosaves, extracts tasks, ends and reviews durable tra
   assert.equal((await app.request('POST', '/card/update', { id: deleted, deleted: true }, cookie)).status, 200);
   ui.context.cardCount = 1;
   await ui.context.aiExtractTodos();
-  await Promise.all(writes);
+  await ui.context.saveTodosToDb.last; // saves go out one at a time
   assert.deepEqual(Array.from(ui.context.todos, item => item.text), ['Send the release notes by Friday', 'Schedule the customer review']);
   assert.equal(new Set(ui.context.todos.map(item => item.id)).size, 2, 'each extracted task has its own identity');
   ui.context.exportTodos();

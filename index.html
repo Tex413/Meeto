@@ -2972,25 +2972,30 @@ async function aiExtractTodos() {
   btn.disabled = false;
 }
 
-async function saveTodosToDb() {
-  if (!currentMeetingId) return;
+function saveTodosToDb() {
+  if (!currentMeetingId) return Promise.resolve();
   // Store todos as JSON in a lightweight update
-  try {
-    const r = await fetch('/meeting/todos', {
-      method: 'POST', headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({ id: currentMeetingId, todos: JSON.stringify(todos) })
-    });
-    // The server checks each carried item and keeps its label; take that back so the list shows it.
-    const d = await r.json();
-    if (Array.isArray(d.todos)) {
-      let changed = false;
-      d.todos.forEach(saved => {
-        const mine = todos.find(t => t.id === saved.id);
-        if (mine && JSON.stringify(mine.carried) !== JSON.stringify(saved.carried)) { if (saved.carried) mine.carried = saved.carried; else delete mine.carried; changed = true; }
+  const body = JSON.stringify({ id: currentMeetingId, todos: JSON.stringify(todos) });
+  // One save at a time: each sends the whole list, so an older one arriving late would drop newer to-dos.
+  saveTodosToDb.last = Promise.resolve(saveTodosToDb.last).then(async () => {
+    try {
+      const r = await fetch('/meeting/todos', {
+        method: 'POST', headers: {'Content-Type':'application/json'}, body,
+        signal: AbortSignal.timeout(15000) // a stuck save must not hold back the ones behind it
       });
-      if (changed) renderTodos();
-    }
-  } catch(e) {}
+      // The server checks each carried item and keeps its label; take that back so the list shows it.
+      const d = await r.json();
+      if (Array.isArray(d.todos)) {
+        let changed = false;
+        d.todos.forEach(saved => {
+          const mine = todos.find(t => t.id === saved.id);
+          if (mine && JSON.stringify(mine.carried) !== JSON.stringify(saved.carried)) { if (saved.carried) mine.carried = saved.carried; else delete mine.carried; changed = true; }
+        });
+        if (changed) renderTodos();
+      }
+    } catch(e) {}
+  });
+  return saveTodosToDb.last;
 }
 
 function renderHistoryTodos() {
