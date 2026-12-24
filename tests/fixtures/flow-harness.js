@@ -93,7 +93,7 @@ function browserFunctions(names, globals = {}) {
   };
   const blobs = [];
   const logs = [];
-  const context = vm.createContext({ console, Blob, Date, setTimeout, clearTimeout, setInterval, clearInterval,
+  const context = vm.createContext({ console, Blob, Date, AbortSignal, setTimeout, clearTimeout, setInterval, clearInterval,
     document, _projects: [], _lastTime: null, _memoryMeetings: [], _projectFilter: '', _todoOwner: '', _todoOverdueOnly: false, _unfiledCount: 0, URL: { createObjectURL(blob) { blobs.push(blob); return 'blob:test'; }, revokeObjectURL() {} },
     alert: message => logs.push(message), dbg: message => logs.push(message), openSettings() {}, ...globals });
   // The History screen's project helpers are loaded alongside whatever else a test asks for.
