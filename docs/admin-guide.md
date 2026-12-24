@@ -176,6 +176,16 @@ No migration command or automatic rollback exists in this repository. The server
 
 After an upgrade that changes a screen, command or limitation, update the help files and reload them into the support tool ([help index](kb/README.md)).
 
+### Load the help files into the live Sulenna server
+
+This step is for the publisher of the help files. Set `AGENTA_URL` to `https://app.sulenna.com` first.
+
+1. With `AGENTA_SERVICE_KEY` set in the environment, run `node scripts/kb-sync.js --stage`.
+2. A Sulenna operator approves the articles in the Sulenna console. Answers do not use them until then.
+3. Run `node scripts/kb-sync.js --verify`. It needs no key and fails if an answer cites the wrong article.
+
+Details and limits are in [Load into Sulenna](kb/README.md#load-into-sulenna).
+
 ## Backup and restore
 
 The data directory (`DATA_DIR`) contains:

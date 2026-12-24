@@ -32,7 +32,7 @@ function fakeAgenta({ tenants = [], articles = [], cite = () => [] } = {}) {
       db.tenants.push(body);
       return reply(body);
     }
-    if (route === '/api/lineup/docs') {
+    if (route === '/api/lineup/docs' || /^\/api\/lineup\/tenants\/[^/]+\/docs$/.test(route)) {
       for (const item of body.articles) {
         const saved = { ...item, tenantId: body.tenantId, product: body.product, version: body.version, sku: '', published: false };
         const index = db.articles.findIndex((a) => a.id === saved.id && a.tenantId === saved.tenantId);
@@ -240,6 +240,86 @@ test('bad tenant settings, a bad article or a failing offline answer check fail 
   assert.match(output, /supportMode must be automated_only/);
   assert.match(output, /broken: missing front matter/);
   assert.match(output, /expects history, ranked first: getting-started/);
+});
+
+const SERVICE_KEY = 'synthetic-service-key-for-tests-only';
+const STAGE_ENV = { AGENTA_URL: 'https://sulenna.example.com', AGENTA_SERVICE_KEY: SERVICE_KEY };
+const kbStems = () => fs.readdirSync(path.join(ROOT, 'docs', 'kb'))
+  .filter((name) => name.endsWith('.md') && name !== 'README.md').map((name) => name.slice(0, -3)).sort();
+
+test('--stage sends every article with only the service key; a repeat reuses the ids', async () => {
+  const agenta = fakeAgenta();
+  const lines = [];
+  const env = { ...STAGE_ENV, AGENTA_ADMIN_KEY: KEY };
+  assert.equal(await main(['--stage'], { env, fetchFn: agenta.fetchFn, log: (line) => lines.push(line) }), 0);
+  for (const call of agenta.calls) {
+    assert.deepEqual([call.method, call.route, call.redirect], ['POST', '/api/lineup/tenants/meeteor/docs', 'error']);
+    assert.equal(call.headers['X-Agenta-Service-Key'], SERVICE_KEY);
+    assert.equal(call.headers['X-Agenta-Admin-Key'], undefined);
+  }
+  const first = agenta.calls.flatMap((call) => call.body.articles.map((article) => article.id));
+  assert.deepEqual([...first].sort(), kbStems().map((stem) => `meeteor-${stem}`));
+  assert.ok(lines.includes(`Staged ${first.length} articles for tenant meeteor.`));
+  assert.match(lines.at(-1), /operator must now approve the articles in the Sulenna console/);
+  assert.equal(lines.join('\n').includes(SERVICE_KEY), false);
+
+  const sentBefore = agenta.calls.length;
+  assert.equal(await main(['--stage'], { env: STAGE_ENV, fetchFn: agenta.fetchFn, log: () => {} }), 0);
+  const repeat = agenta.calls.slice(sentBefore).flatMap((call) => call.body.articles.map((article) => article.id));
+  assert.deepEqual(repeat, first);
+  assert.equal(agenta.db.articles.length, first.length);
+});
+
+test('a rejected or unknown-tenant stage names the tenant and never shows the key', async () => {
+  // The server echoes the key, to show it is not passed on.
+  const answer = (status) => async () => ({ ok: false, status, json: async () => ({ error: `bad ${SERVICE_KEY}` }) });
+  const failure = async (fetchFn, env = STAGE_ENV) => {
+    const error = await main(['--stage'], { env, fetchFn, log: () => {} })
+      .then(() => assert.fail('expected a failure'), (thrown) => thrown);
+    assert.equal(error.message.includes(SERVICE_KEY), false);
+    return error.message;
+  };
+  for (const status of [401, 403]) {
+    assert.match(await failure(answer(status)), /^service key rejected for tenant meeteor/);
+  }
+  assert.match(await failure(answer(404)), /tenant meeteor was not found/);
+  assert.match(await failure(answer(500)), /failed \(500\): bad \[key\]/);
+  // Real fetch rejects this header value before connecting and quotes it in the error.
+  const env = { AGENTA_URL: 'http://127.0.0.1:9', AGENTA_SERVICE_KEY: `${SERVICE_KEY}\nsecond-line` };
+  assert.match(await failure(undefined, env), /could not be reached/);
+});
+
+test('--stage is refused without a key, with a second mode or over remote http', async () => {
+  const log = () => {};
+  const stage = (env) => main(['--stage'], { env, fetchFn: noNetwork, log });
+  assert.equal(await stage({ AGENTA_URL: STAGE_ENV.AGENTA_URL, AGENTA_ADMIN_KEY: KEY }), 2);
+  assert.equal(await main(['--stage', '--apply'], { env: STAGE_ENV, fetchFn: noNetwork, log }), 2);
+  await assert.rejects(stage({ ...STAGE_ENV, AGENTA_URL: 'http://sulenna.example.com' }), /must be https/);
+});
+
+test('--verify sends no key and lists each question that cites the wrong article', async () => {
+  const { answerChecks } = loadSet().manifest;
+  const expected = new Map(answerChecks.map((c) => [c.question, `meeteor-${c.expectArticle}`]));
+  const lines = [];
+  const log = (line) => lines.push(line);
+  const good = fakeAgenta({ cite: (question) => [expected.get(question)] });
+  const keys = { ...STAGE_ENV, AGENTA_ADMIN_KEY: KEY };
+  assert.equal(await main(['--verify'], { env: keys, fetchFn: good.fetchFn, log }), 0);
+  assert.equal(good.db.cases.length, answerChecks.length);
+  for (const call of good.calls) {
+    assert.ok(call.route.startsWith('/api/public/meeteor/cases'));
+    assert.equal(call.headers['X-Agenta-Admin-Key'], undefined);
+    assert.equal(call.headers['X-Agenta-Service-Key'], undefined);
+  }
+
+  const wrong = answerChecks[1].question;
+  const bad = fakeAgenta({ cite: (q) => [q === wrong ? 'meeteor-history' : expected.get(q)] });
+  lines.length = 0;
+  const env = { AGENTA_URL: STAGE_ENV.AGENTA_URL };
+  assert.equal(await main(['--verify'], { env, fetchFn: bad.fetchFn, log }), 1);
+  const failed = lines.filter((line) => line.startsWith('FAIL'));
+  assert.equal(failed.length, 1);
+  assert.ok(failed[0].includes(wrong));
 });
 
 function testTempRoot() {

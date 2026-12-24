@@ -3,6 +3,9 @@
 // Loads docs/kb into the Meeteor tenant in Sulenna (Agenta) and checks that its answers cite the expected articles.
 // Dry run (default, no network):  node scripts/kb-sync.js
 // Load, then check answers:       AGENTA_URL=... AGENTA_ADMIN_KEY=... node scripts/kb-sync.js --apply
+// Stage on a live server:         AGENTA_URL=... AGENTA_SERVICE_KEY=... node scripts/kb-sync.js --stage
+// Check a live server's answers:  AGENTA_URL=... node scripts/kb-sync.js --verify
+// The admin key works only over loopback; on a live server an operator approves what --stage sends.
 // Safe to re-run: existing tenant and article ids are looked up first, and unchanged articles are not written.
 
 const fs = require('node:fs');
@@ -22,6 +25,7 @@ const STOP_WORDS = new Set([
   'when', 'from',
 ]);
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+const MODES = new Set(['--dry-run', '--apply', '--stage', '--verify']);
 
 function parseArticle(stem, raw) {
   const body = raw.replace(/\r\n/g, '\n').trim();
@@ -129,31 +133,43 @@ function loadSet(root = ROOT) {
   return { manifest, tenant, articles, errors };
 }
 
-function createClient({ baseUrl, adminKey, fetchFn = fetch }) {
+function createClient({ baseUrl, adminKey, serviceKey, fetchFn = fetch }) {
   const url = new URL(baseUrl);
-  // The admin key must never cross a network in clear text.
+  // A key must never cross a network in clear text.
   if (url.protocol !== 'https:' && !(url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname))) {
     throw new Error('AGENTA_URL must be https, or http on this computer');
   }
   const base = url.href.replace(/\/+$/, '');
 
-  async function request(route, { body, headers = {}, admin = false } = {}) {
+  // fetch quotes a malformed header value in its error, and a server could echo one back.
+  const redact = (text) => [adminKey, serviceKey].filter(Boolean)
+    .reduce((clean, key) => clean.replaceAll(key, '[key]'), String(text));
+
+  async function request(route, { body, headers = {}, admin = false, service = false } = {}) {
     let response;
     try {
       response = await fetchFn(base + route, {
         method: body ? 'POST' : 'GET',
-        headers: { 'Content-Type': 'application/json', ...(admin ? { 'X-Agenta-Admin-Key': adminKey } : {}), ...headers },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(admin ? { 'X-Agenta-Admin-Key': adminKey } : {}),
+          ...(service ? { 'X-Agenta-Service-Key': serviceKey } : {}),
+          ...headers,
+        },
         redirect: 'error',
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         ...(body ? { body: JSON.stringify(body) } : {}),
       });
     } catch (error) {
-      throw new Error(`Sulenna ${route} could not be reached: ${error.message}`);
+      throw new Error(`Sulenna ${route} could not be reached: ${redact(error.message)}`);
     }
     const data = await response.json().catch(() => null);
     if (!response.ok) {
       const hint = response.status === 429 ? ' (rate limit: wait a minute and run again)' : '';
-      throw new Error(`Sulenna ${route} failed (${response.status}): ${data?.error || 'no detail'}${hint}`);
+      const failure = new Error(`Sulenna ${route} failed (${response.status}): `
+        + `${redact(data?.error || 'no detail')}${hint}`);
+      failure.status = response.status;
+      throw failure;
     }
     if (!data) throw new Error(`Sulenna ${route} returned no JSON`);
     return data;
@@ -237,6 +253,34 @@ async function syncKnowledge({ client, set }) {
   return result;
 }
 
+// Sends every article with the business's own service key. Sulenna stores them unpublished until an operator
+// approves them, and the same ids make a repeat update them in place. It never creates the tenant.
+async function stageKnowledge({ client, set }) {
+  const { manifest, tenant, articles } = set;
+  const { product, version } = manifest;
+  const body = {
+    tenantId: tenant.id,
+    product,
+    version,
+    articles: articles.map(({ stem, title, tags, body: text }) => (
+      { id: articleId(tenant.id, stem), sourceUrl: '', title, body: text, tags }
+    )),
+  };
+  try {
+    await client.request(`/api/lineup/tenants/${encodeURIComponent(tenant.id)}/docs`, { service: true, body });
+  } catch (error) {
+    if (error.status === 401 || error.status === 403) {
+      throw new Error(`service key rejected for tenant ${tenant.id} `
+        + `(${error.status}; check the key and that the tenant exists)`);
+    }
+    if (error.status === 404) {
+      throw new Error(`tenant ${tenant.id} was not found in Sulenna (404); ask an operator to create it`);
+    }
+    throw error;
+  }
+  return { tenantId: tenant.id, staged: articles.length };
+}
+
 // Asks each question as a customer would (no admin key) and reads which articles the reply cites.
 async function checkAnswers({ client, set, tenantId, ids }) {
   const { product, version, answerChecks } = set.manifest;
@@ -255,22 +299,55 @@ async function checkAnswers({ client, set, tenantId, ids }) {
   return results;
 }
 
+async function reportAnswers({ client, set, tenantId, ids, log }) {
+  const checks = await checkAnswers({ client, set, tenantId, ids });
+  for (const check of checks) {
+    log(`${check.ok ? 'PASS' : 'FAIL'} "${check.question}" cited ${check.cited.join(', ') || 'nothing'}`
+      + (check.ok ? '' : `, expected ${check.expectArticle}`));
+  }
+  const passed = checks.filter((check) => check.ok).length;
+  log(`Answer checks: ${passed}/${checks.length} passed.`);
+  return passed === checks.length ? 0 : 1;
+}
+
 async function main(argv = process.argv.slice(2), { env = process.env, fetchFn, log = console.log, root } = {}) {
-  const unknown = argv.filter((arg) => arg !== '--apply' && arg !== '--dry-run');
-  if (unknown.length || (argv.includes('--apply') && argv.includes('--dry-run'))) {
-    log('ERROR: use either --dry-run (default) or --apply');
+  if (argv.some((arg) => !MODES.has(arg)) || new Set(argv).size > 1) {
+    log('ERROR: use one of --dry-run (default), --apply, --stage or --verify');
     return 2;
   }
+  const mode = argv[0] || '--dry-run';
   const set = loadSet(root);
   log(`Loaded ${set.articles.length} articles for ${set.manifest.product} ${set.manifest.version}.`);
   if (set.errors.length) {
     for (const error of set.errors) log(`ERROR: ${error}`);
     return 1;
   }
-  if (!argv.includes('--apply')) {
+  if (mode === '--dry-run') {
     for (const article of set.articles) log(`  ${article.stem}: ${article.title}`);
     log(`Dry run passed (${set.manifest.answerChecks.length} offline answer checks); no server was contacted.`);
     return 0;
+  }
+  if (mode === '--stage') {
+    const serviceKey = env.AGENTA_SERVICE_KEY?.trim();
+    if (!env.AGENTA_URL || !serviceKey) {
+      log('ERROR: --stage needs AGENTA_URL and AGENTA_SERVICE_KEY in the environment');
+      return 2;
+    }
+    const client = createClient({ baseUrl: env.AGENTA_URL, serviceKey, fetchFn });
+    const { tenantId, staged } = await stageKnowledge({ client, set });
+    log(`Staged ${staged} articles for tenant ${tenantId}.`);
+    log('An operator must now approve the articles in the Sulenna console; answers do not use them until then.');
+    return 0;
+  }
+  if (mode === '--verify') {
+    if (!env.AGENTA_URL) {
+      log('ERROR: --verify needs AGENTA_URL in the environment');
+      return 2;
+    }
+    const client = createClient({ baseUrl: env.AGENTA_URL, fetchFn });
+    const tenantId = set.tenant.id;
+    const ids = Object.fromEntries(set.articles.map(({ stem }) => [stem, articleId(tenantId, stem)]));
+    return reportAnswers({ client, set, tenantId, ids, log });
   }
   if (!env.AGENTA_URL || !env.AGENTA_ADMIN_KEY) {
     log('ERROR: --apply needs AGENTA_URL and AGENTA_ADMIN_KEY in the environment');
@@ -281,14 +358,7 @@ async function main(argv = process.argv.slice(2), { env = process.env, fetchFn, 
   log(`Tenant ${synced.tenantId} (${synced.tenantCreated ? 'created' : 'existing'}): `
     + `${synced.created} created, ${synced.updated} updated, ${synced.unchanged} unchanged.`);
   for (const title of synced.stale) log(`WARNING: published in the tenant but not in docs/kb: ${title}`);
-  const checks = await checkAnswers({ client, set, tenantId: synced.tenantId, ids: synced.ids });
-  for (const check of checks) {
-    log(`${check.ok ? 'PASS' : 'FAIL'} "${check.question}" cited ${check.cited.join(', ') || 'nothing'}`
-      + (check.ok ? '' : `, expected ${check.expectArticle}`));
-  }
-  const passed = checks.filter((check) => check.ok).length;
-  log(`Answer checks: ${passed}/${checks.length} passed.`);
-  return passed === checks.length ? 0 : 1;
+  return reportAnswers({ client, set, tenantId: synced.tenantId, ids: synced.ids, log });
 }
 
 if (require.main === module) {
