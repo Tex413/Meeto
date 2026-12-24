@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { server } = require('./fixtures/flow-harness');
 
 test('fresh web account, sign-in, one-time password reset and sign-out protect private surfaces', async t => {
-  const app = await server(t);
+  const app = await server(t, { MINUTESBOSS_ADMIN_EMAIL: 'admin@example.invalid' });
   assert.equal((await app.request('GET', '/auth/status')).body.authenticated, false);
   for (const url of ['/', '/landing', '/reset?token=invalid']) {
     const page = await app.request('GET', url);
@@ -27,8 +27,10 @@ test('fresh web account, sign-in, one-time password reset and sign-out protect p
   const unknown = await app.request('POST', '/auth/forgot', { email: 'nobody@example.invalid' });
   assert.deepEqual(forgot.body, unknown.body, 'reset does not reveal whether an email exists');
   assert.equal(forgot.status, 200);
-  const token = /RESET LINK \(no SMTP\): .*\/reset\?token=([a-f0-9]{64})/.exec(app.output())?.[1];
-  assert.ok(token, 'local installation exposes its reset link in its own server log when SMTP is unset');
+  const admin = await app.register('admin@example.invalid');
+  const links = (await app.request('GET', '/admin/reset-links', undefined, admin)).body;
+  const token = new URL(links[0].url).searchParams.get('token');
+  assert.ok(!app.output().includes(token), 'the reset token is not logged');
   assert.equal((await app.request('POST', '/auth/reset-password', { token: 'invalid', password: 'new-flow-password' })).status, 400);
   assert.equal((await app.request('POST', '/auth/reset-password', { token, password: 'new-flow-password' })).status, 200);
   assert.equal((await app.request('POST', '/auth/reset-password', { token, password: 'another-password' })).status, 400, 'reset link is single use');

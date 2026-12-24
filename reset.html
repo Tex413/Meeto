@@ -44,7 +44,7 @@ input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-bg); }
     <span class="logo-name">MinutesBoss</span>
   </div>
   <h2>Forgot your password?</h2>
-  <p class="subtitle">Request a reset for your email address. With email delivery configured, check your inbox. Otherwise, ask the server operator for the reset link from the local log or admin console.</p>
+  <p class="subtitle">Request a reset for your email address. With email delivery configured, check your inbox. Otherwise, ask your administrator for the reset link from the admin console.</p>
   <label for="forgotEmail">Email</label>
   <input type="email" id="forgotEmail" placeholder="you@example.com" autocomplete="email" onkeydown="if(event.key==='Enter')doForgot()" />
   <button class="btn" id="forgotBtn" onclick="doForgot()">Request reset link</button>
@@ -88,7 +88,7 @@ async function doForgot() {
       body: JSON.stringify({ email })
     });
     if (!response.ok) throw new Error('request_failed');
-    msg.textContent = 'Request accepted. If that email is registered and email delivery is configured, check your inbox. Otherwise, ask the server operator for your reset link from the local log or admin console. Links expire after one hour.';
+    msg.textContent = 'Request accepted. If that email is registered and email delivery is configured, check your inbox. Otherwise, ask your administrator for your reset link from the admin console. Links expire after one hour.';
     msg.className = 'msg ok';
   } catch (_) {
     msg.textContent = 'The reset request could not be completed. Check that MinutesBoss is running, then try again.';

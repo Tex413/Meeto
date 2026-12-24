@@ -63,12 +63,15 @@ function log(...args) {
 }
 process.on('uncaughtException', e => log('UNCAUGHT', describeError(e)));
 process.on('unhandledRejection', e => log('UNHANDLED', describeError(e)));
-// Earlier builds logged transcript text. Redact it before this run adds anything.
-try {
-  const redactedCount = redactLogFile(LOG_FILE);
-  if (redactedCount) log(`Redacted transcript text from ${redactedCount} existing log lines`);
-} catch (e) {
-  log('WARNING: could not redact transcript text from the existing log:', e.code || e.message);
+// Earlier builds logged transcript text and password reset links. Redact them before this run adds anything.
+// meetintel.log is the name before the rename; only the desktop app's data carry-over renames it.
+for (const file of [LOG_FILE, path.join(DATA_DIR, 'meetintel.log')]) {
+  try {
+    const redactedCount = redactLogFile(file);
+    if (redactedCount) log(`Redacted private text from ${redactedCount} existing lines in ${path.basename(file)}`);
+  } catch (e) {
+    log(`WARNING: could not redact private text from ${path.basename(file)}:`, e.code || e.message);
+  }
 }
 
 // ── sqlite ─────────────────────────────────────────────────────
@@ -390,7 +393,8 @@ async function sendResetEmail(toEmail, token) {
     });
     return { emailed: true };
   }
-  log('RESET LINK (no SMTP):', url);
+  // Never the link itself: anyone who can read the log could take over the account with it.
+  log('Password reset requested and SMTP is not configured; the administrator can copy the link from /admin');
   return { emailed: false, url };
 }
 
