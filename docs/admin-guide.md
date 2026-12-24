@@ -100,7 +100,7 @@ While the setting is empty, nobody has access. Other accounts receive **Administ
 1. Add the SMTP settings to `DATA_DIR/.env`. The port defaults to 587; port 465 uses a secure connection. Set `SMTP_FROM`, otherwise a default sender address that is not yours is used.
 2. Request a reset for a test account and confirm the email arrives with a link that opens your server.
 
-**Without `SMTP_HOST`, the reset link is written to the server log** and appears in the admin console. Anyone who can read the log can use a live link, so protect logs.
+**Without `SMTP_HOST`, no email is sent.** The reset link appears only in the admin console under **Users → Pending Password Resets**; it is not written to the log. This needs the administrator account above. If the administrator forgot their own password, the server operator can register another account, set `MINUTESBOSS_ADMIN_EMAIL` to it, request the reset again and copy the link, then restore the setting.
 
 ### Remote start and stop (Stream Deck, MCP)
 
@@ -138,7 +138,7 @@ Web accounts get 20 minutes of Whisper-transcribed audio and 2 document uploads.
 
 ### Logs and meeting data
 
-The server writes `DATA_DIR/minutesboss.log` and standard output. It does not write transcript text there. Earlier builds did, so at each start the server replaces transcript text in that file with `[redacted]`. If it cannot, it logs a warning and starts anyway; fix the file's permissions and restart, or delete the file. This does not reach copies elsewhere, such as container logs, captured console output or backups. Delete any that cover builds that logged transcripts; recreating the Compose container discards its container log. The log can still contain account email addresses and, without SMTP, password-reset links.
+The server writes `DATA_DIR/minutesboss.log` and standard output. It does not write transcript text or password-reset links there. Earlier builds did, so at each start the server replaces both with `[redacted]` in that file and in a `meetintel.log` left in `DATA_DIR` from before the rename. If it cannot, it logs a warning and starts anyway; fix the file's permissions and restart, or delete the file. This does not reach copies elsewhere, such as container logs, captured console output or backups. Delete any that cover builds that logged transcripts or reset links; recreating the Compose container discards its container log. The desktop app also leaves its pre-rename data folder, including its log, untouched. The log can still contain account email addresses.
 
 **Interrupted meetings.** A meeting that is never ended (the app or browser closed or crashed) keeps the text from its last autosave, made every 15 seconds. History shows it as **Interrupted** once it has gone 180 seconds without a save, and the customer ends it with **Finish this meeting**. `MINUTESBOSS_LIVE_WINDOW_SECONDS` in the process environment changes those 180 seconds; it is meant for testing.
 

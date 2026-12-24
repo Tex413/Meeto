@@ -2,9 +2,10 @@
 
 const fs = require('node:fs');
 
-// Lines earlier builds wrote with meeting text in them. Group 1 is the part that is safe to keep.
-// [\s\S] rather than '.', because JSON.stringify leaves U+2028 unescaped and '.' stops there.
-const TRANSCRIPT_LINES = [
+// Lines earlier builds wrote with meeting text or a password reset link in them. Group 1 is the part that is
+// safe to keep. [\s\S] rather than '.', because JSON.stringify leaves U+2028 unescaped and '.' stops there.
+const PRIVATE_LINES = [
+  /^(\S+ RESET LINK \(no SMTP\):) [\s\S]*$/,
   /^(\S+ Transcribe corrected:) [\s\S]*$/,
   /^(\S+ Transcribe: \d+ samples @ [\d.]+ Hz) → [\s\S]*$/,
   /^(\S+ Refine:) [\s\S]*$/,
@@ -22,7 +23,7 @@ function describeError(error) {
 }
 
 function redactLine(line) {
-  const pattern = TRANSCRIPT_LINES.find(candidate => candidate.test(line));
+  const pattern = PRIVATE_LINES.find(candidate => candidate.test(line));
   return pattern ? line.replace(pattern, '$1 [redacted]') : line;
 }
 

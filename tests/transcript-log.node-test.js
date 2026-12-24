@@ -89,12 +89,12 @@ test('startup redacts transcript text already in the log, keeps other lines and 
   assert.ok(once.includes(`${at} proxy: Anthropic response 200 [redacted]\n`));
   assert.ok(once.includes(`${at} Recording saved: meeting-1.webm (2 MB)\n`));
   assert.ok(once.includes(`${at} proxy error: socket hang up\n`));
-  assert.match(once, /Redacted transcript text from 6 existing log lines/);
+  assert.match(once, /Redacted private text from 6 existing lines in minutesboss\.log/);
 
   const second = await startServer(t, { dataDir });
   await second.stop();
   const twice = fs.readFileSync(logFile, 'utf8');
   assert.ok(twice.startsWith(once));
-  assert.equal(twice.match(/Redacted transcript text/g).length, 1);
+  assert.equal(twice.match(/Redacted private text/g).length, 1);
   assert.deepEqual(fs.readdirSync(dataDir).filter(name => name.endsWith('.tmp')), []);
 });
