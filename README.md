@@ -59,7 +59,8 @@ already-open in a logged-in browser tab on the *same machine*:
 
 All three accept only a loopback connection with a loopback `Host` (`localhost`, `127.0.0.1` or `[::1]`), no
 proxy headers (`X-Forwarded-For`, `-Host`, `-Proto`, `X-Real-IP`, `Forwarded`, `Via`, `CF-Connecting-IP`), no
-non-loopback `Origin` and no cross-site `Sec-Fetch-Site`.
+non-loopback `Origin` and no cross-site `Sec-Fetch-Site`. The desktop app applies the same checks to every route,
+because it has no sign-in: a web page open in a browser on the same machine gets 403.
 
 Those checks cannot detect a same-host proxy that rewrites `Host` and adds no forwarding headers (nginx's default
 `proxy_pass http://127.0.0.1:7432` does this), so the two POST endpoints are **refused unless configured**:

@@ -995,6 +995,9 @@ const server = http.createServer(async (req, res) => {
   const url = req.url.split('?')[0];
   const skipLog = ['/auth/status', '/'].includes(url) || url.startsWith('/static');
   if (!skipLog) log(`${req.method} ${url}`);
+  // Desktop mode has no sign-in: this is what keeps a web page in a local browser out, so it precedes every route.
+  // Not sent through json(), which would let that page read the answer.
+  if (DESKTOP_MODE && !localControl.isDirectLocalRequest(req)) { res.writeHead(403); return res.end('forbidden'); }
   if (req.method === 'GET' && url === '/landing') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     return res.end(fs.readFileSync(path.join(__dirname, 'landing.html'), 'utf8'));
