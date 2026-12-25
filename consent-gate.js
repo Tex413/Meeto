@@ -9,7 +9,7 @@ const crypto = require('node:crypto');
 
 // The wording below is an engineering placeholder. Counsel has not approved it (nor the
 // announcement clip for A/V recording). Change the version whenever the text changes.
-const WORDING_VERSION = 'unapproved-draft-1';
+const WORDING_VERSION = 'unapproved-draft-2';
 const WORDING_APPROVED = false;
 
 const MODES = ['microphone', 'webspeech', 'recording', 'camera'];
@@ -23,18 +23,34 @@ function httpError(statusCode, message, code) {
 }
 
 // Where meeting data goes with these settings. Mirrors the key routing in /proxy: an
-// Anthropic key parked in the OpenAI slot is sent to Anthropic.
-function destinationFor({ settings, desktop }) {
+// Anthropic key parked in the OpenAI slot is sent to Anthropic. With LM Studio selected, saved
+// cloud keys and Microsoft sign-ins are not used.
+function destinationFor({ settings, desktop, lmStudioHost }) {
   const s = settings || {};
+  const local = s.ai_provider === 'lmstudio';
   let ai = 'none';
-  if (s.ai_provider === 'anthropic') {
+  if (local) {
+    ai = 'lmstudio';
+  } else if (s.ai_provider === 'anthropic') {
     if (s.anthropic_key) ai = 'anthropic';
   } else if (s.openai_key) {
     ai = s.openai_key.startsWith('sk-ant-') ? 'anthropic' : 'openai';
   }
   const server = desktop ? 'this-computer' : 'app-server';
-  const microsoft = !!s.msft_tokens;
-  return { server, ai, microsoft, key: `${server}|${ai}|${microsoft ? 'microsoft' : 'no-microsoft'}` };
+  const microsoft = !local && !!s.msft_tokens;
+  const aiKey = local ? `${ai}@${lmStudioHost}` : ai;
+  const key = `${server}|${aiKey}|${microsoft ? 'microsoft' : 'no-microsoft'}`;
+  return { server, ai, ...(local && { aiHost: lmStudioHost }), microsoft, key };
+}
+
+function aiSentence(destination) {
+  if (destination.ai === 'none') return 'No cloud AI provider is set up to receive the meeting text.';
+  if (destination.ai === 'lmstudio') {
+    return 'Meeting text is sent to LM Studio, the local AI server set up for this installation at '
+      + `${destination.aiHost}.`;
+  }
+  return `Meeting text is sent to ${AI_NAMES[destination.ai]}, a cloud AI provider, which may also use it `
+    + 'to search the web.';
 }
 
 function buildAnnouncement(modes, destination) {
