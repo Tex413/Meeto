@@ -49,6 +49,13 @@ test('the inline scripts in index.html parse', () => {
   for (const [, source] of scripts) new vm.Script(source, { filename: 'index.html' });
 });
 
+test('package.json declares build, test and verify commands', () => {
+  const { scripts } = require(path.join(ROOT, 'package.json'));
+  assert.ok(scripts.build);
+  assert.ok(scripts.test);
+  assert.ok(scripts.verify.includes('build') && scripts.verify.includes('test'));
+});
+
 // Matching the whole command, so a stub `test` script cannot pass a build-only run off as verified.
 test('npm run verify runs the build and then the node:test suite', () => {
   const { scripts } = require(path.join(ROOT, 'package.json'));
