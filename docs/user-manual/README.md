@@ -36,7 +36,7 @@ Contents:
 ## Before you start
 
 - **Consent comes first.** Meeting capture waits until you complete [the consent step](../kb/meeting-consent.md) with everyone present. The optional A/V announcement clip records the notice and answers before confirmation and is discarded on decline. Its wording is a draft that no lawyer has approved, and what it saves is your statement, not proof of consent.
-- **This build uses cloud AI.** Cards, spoken answers, action-item extraction and transcript cleanup use OpenAI or Anthropic. **AI transcript cleanup** is on by default. Read [What leaves your computer](#what-leaves-your-computer) before a confidential meeting.
+- **This build uses cloud AI unless you select LM Studio.** Cards, spoken answers, action-item extraction and transcript cleanup use the provider chosen in Settings: OpenAI, Anthropic or your organisation's LM Studio server. **AI transcript cleanup** is on by default. Read [What leaves your computer](#what-leaves-your-computer) before a confidential meeting.
 - **Check what the app tells you.** Cards and answers do not reliably name their sources. Verify important facts yourself.
 
 There are two ways to run the app. The **web app** runs in a browser against a server and uses accounts and a free trial. The **desktop app** runs on your own computer as a single local user.
@@ -106,7 +106,9 @@ Do not include a license key in a support message.
 
 ## Set up the AI provider
 
-You need an OpenAI or Anthropic API key for the AI features. Whisper transcription does not need one.
+You need an OpenAI or Anthropic API key for the AI features, or an LM Studio server set up by your administrator. Whisper transcription does not need either.
+
+To use LM Studio, choose **LM Studio (local)** as the **AI Provider** and select **Save**: no key is needed, and the model is set in the server configuration. The steps below are for the cloud providers.
 
 1. Select **Settings** (gear). On first use, when no key is saved, Settings opens by itself and a card says **Add an API key to get started**.
 2. Choose **AI Provider**: **OpenAI** or **Anthropic (Claude)**.
@@ -499,13 +501,13 @@ Each consent record also stores the typed name of the person who confirmed, with
 
 With no AI key saved, the AI requests above are not made, and cards, answers, extraction and cleanup do not work. Whisper transcription still works.
 
-The app also contacts outside services without meeting content: market data (EIA, Yahoo Finance) and energy news feeds; downloads of the transcription, document-indexing and voice models (Hugging Face), voice phonemization files (jsDelivr) and camera models (Google); and the screen icons (jsDelivr). Without access to the icon host, some buttons can appear blank. There is no selectable local AI backend in this build. The saved database and API keys are not encrypted by the app, so protect the data directory and backups.
+The app also contacts outside services without meeting content: market data (EIA, Yahoo Finance) and energy news feeds; downloads of the transcription, document-indexing and voice models (Hugging Face), voice phonemization files (jsDelivr) and camera models (Google); and the screen icons (jsDelivr). Without access to the icon host, some buttons can appear blank. With **LM Studio (local)** selected, the AI requests above go to the configured LM Studio server instead, and Web Speech, web research and Microsoft To Do are blocked. The saved database and API keys are not encrypted by the app, so protect the data directory and backups.
 
 ## Known limitations
 
 - **Consent:** the announcement wording is not approved by counsel, and the record is the host's statement, not proof. The room camera is turned off.
-- **AI backends:** only OpenAI and Anthropic. LM Studio, Claude Code and Codex cannot be selected.
-- **Local use:** meeting text can leave your network, as listed above.
+- **AI backends:** OpenAI, Anthropic and LM Studio. Claude Code and Codex cannot be selected.
+- **Local use:** with a cloud provider, meeting text leaves your network, as listed above. The LM Studio setup has not been verified as fully local.
 - **Sources:** answers are told to name an uploaded document they use, but may not; cards do not name sources.
 - **Spoken voice:** the first model download can take several minutes and needs access to the model and phonemization hosts. If playback fails, answers remain on cards and the host reads the consent announcement aloud.
 - **Asking:** by voice with the wake word, or typed in the question box once consent is recorded. Typed questions are refused before consent.
