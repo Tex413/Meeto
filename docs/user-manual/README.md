@@ -499,13 +499,13 @@ Each consent record also stores the typed name of the person who confirmed, with
 
 With no AI key saved, the AI requests above are not made, and cards, answers, extraction and cleanup do not work. Whisper transcription still works.
 
-The app also contacts outside services without meeting content: market data (EIA, Yahoo Finance) and energy news feeds; downloads of the transcription, document-indexing and voice models (Hugging Face), voice phonemization files (jsDelivr) and camera models (Google); and the screen icons (jsDelivr). Without access to the icon host, some buttons can appear blank. There is no selectable local AI backend in this build. The saved database and API keys are not encrypted by the app, so protect the data directory and backups.
+The app also contacts outside services without meeting content: market data (EIA, Yahoo Finance) and energy news feeds; downloads of the transcription, document-indexing and voice models (Hugging Face), voice phonemization files (jsDelivr) and camera models (Google); and the screen icons (jsDelivr). Without access to the icon host, some buttons can appear blank. With **LM Studio (local)** selected, the AI requests above go to the configured LM Studio server instead, and Web Speech, web research and Microsoft To Do are blocked. The saved database and API keys are not encrypted by the app, so protect the data directory and backups.
 
 ## Known limitations
 
 - **Consent:** the announcement wording is not approved by counsel, and the record is the host's statement, not proof. The room camera is turned off.
-- **AI backends:** only OpenAI and Anthropic. LM Studio, Claude Code and Codex cannot be selected.
-- **Local use:** meeting text can leave your network, as listed above.
+- **AI backends:** OpenAI, Anthropic and LM Studio. Claude Code and Codex cannot be selected.
+- **Local use:** with a cloud provider, meeting text leaves your network, as listed above. The LM Studio setup has not been verified as fully local.
 - **Sources:** answers are told to name an uploaded document they use, but may not; cards do not name sources.
 - **Spoken voice:** the first model download can take several minutes and needs access to the model and phonemization hosts. If playback fails, answers remain on cards and the host reads the consent announcement aloud.
 - **Asking:** by voice with the wake word, or typed in the question box once consent is recorded. Typed questions are refused before consent.
