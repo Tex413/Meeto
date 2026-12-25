@@ -67,6 +67,22 @@ All of these, observed on the build that will be sold:
 
 A Docker installation must also be shown to reach LM Studio on its host or the customer's network.
 
+## Implementation status, 2026-12-25
+
+**The gate has not passed.** The table above describes the build before the LM Studio backend.
+
+Settings now offers LM Studio. `lm-studio.js` reads `LM_STUDIO_URL` and `LM_STUDIO_MODEL` from the environment or
+`DATA_DIR/.env`, connects only to loopback or private-network addresses, forwards no cloud tools and has no cloud
+fallback. With LM Studio selected, consent names that server, and the server refuses Web Speech consent and Microsoft
+To Do routes. Docker Compose takes its host default from `docker-defaults.env`, which `data/.env` overrides.
+
+| Gate item | State |
+| --- | --- |
+| 1-3 | Implemented, with tests against a stand-in server in `tests/lmstudio-gate.node-test.js`. Those tests have not run for this revision (the shared test queue was full), no real model was used and the screen was not exercised. |
+| 4 | Not observed. No whole-session network capture exists for any build. |
+| 5 | No local claim was added. The public landing page is unchanged (see Owner action). |
+| Docker | Not observed. No container was built or run. |
+
 ## How to check
 
 Run `node scripts/probe-outbound.js` (about 45 s). `OUTBOUND` lines are attempted destinations; nothing is sent by the
