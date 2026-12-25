@@ -2979,7 +2979,7 @@ async function saveTodosToDb() {
   if (!currentMeetingId) return;
   // Taken now, so a save still waiting its turn keeps its own meeting and list.
   const body = JSON.stringify({ id: currentMeetingId, todos: JSON.stringify(todos) });
-  saveTodosToDb.queue = Promise.resolve(saveTodosToDb.queue).then(async () => {
+  saveTodosToDb.queue = Promise.resolve().then(async () => {
     // Store todos as JSON in a lightweight update
     try {
       const r = await fetch('/meeting/todos', {
