@@ -11,7 +11,9 @@ const ASK_CONSENT_NOTICE = 'Typed questions go to your AI provider, so they work
 async function typedUi(app, cookie, overrides = {}) {
   const doFetch = app.fetch(cookie);
   const sent = [], cards = [], spoken = [];
-  const ui = browserFunctions(['answerDirectQuestion', 'showAskNotice', 'askKeydown', 'submitTypedQuestion'], {
+  const ui = browserFunctions([
+    'answerDirectQuestion', 'showAskNotice', 'askKeydown', 'submitTypedQuestion', 'showApiError', 'friendlyApiError',
+  ], {
     fetch(url, options) { sent.push({ url, body: options?.body ? JSON.parse(options.body) : null }); return doFetch(url, options); },
     transcript_final: TRANSCRIPT, listening: true, mayShareMeetingText: () => true, ASK_CONSENT_NOTICE,
     wakeWordName: () => 'Craig', setPresenceState() {}, meetingCompetitorContext: async () => '',
@@ -86,5 +88,7 @@ test('a failed answer tells the customer what to do and adds no card', async t =
   await ui.context.submitTypedQuestion();
   const notice = ui.document.getElementById('askNotice');
   assert.match(notice.textContent, /API key.*Settings/i);
+  const [errorCard] = ui.document.getElementById('cards').children;
+  assert.match(errorCard.innerHTML, /Open Settings/, 'the error card offers the way to fix it');
   assert.deepEqual([cards, spoken], [[], []]);
 });

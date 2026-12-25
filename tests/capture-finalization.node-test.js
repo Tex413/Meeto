@@ -150,7 +150,7 @@ test('Web Speech final result arrives before End closes consent and saves, witho
   }
   const saved = [];
   const ui = captureUi(t, {
-    listening: false, window: { SpeechRecognition: Recognition },
+    listening: false, window: { SpeechRecognition: Recognition }, _userSettings: { provider: 'openai' },
     async initAudioGraph() {}, startCountdown() {},
     autoSaveTimer: null, _meetingEnded: false, cardCount: 0,
     async saveTodosToDb() {},
