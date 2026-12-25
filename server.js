@@ -430,7 +430,9 @@ function readRawBody(req) {
   });
 }
 function json(res, code, obj) {
-  res.writeHead(code, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+  // The desktop app has no login and its window is same-origin, so no other origin may read its replies.
+  const cors = DESKTOP_MODE ? {} : { 'Access-Control-Allow-Origin': '*' };
+  res.writeHead(code, { 'Content-Type': 'application/json', ...cors });
   res.end(JSON.stringify(obj));
 }
 
@@ -1004,6 +1006,9 @@ const server = http.createServer(async (req, res) => {
   const url = req.url.split('?')[0];
   const skipLog = ['/auth/status', '/'].includes(url) || url.startsWith('/static');
   if (!skipLog) log(`${req.method} ${url}`);
+  // With no login, a web page in a browser on this machine could otherwise act as the user (DNS rebinding
+  // included). Checked before any route, so none can be added without it.
+  if (DESKTOP_MODE && !localControl.isDirectLocalRequest(req)) return json(res, 403, { error: 'forbidden' });
   if (req.method === 'GET' && url === '/landing') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     return res.end(fs.readFileSync(path.join(__dirname, 'landing.html'), 'utf8'));

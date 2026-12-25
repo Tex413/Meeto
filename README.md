@@ -37,7 +37,7 @@ Detailed controls and limitations: [user manual](docs/user-manual/README.md), [p
 
 After `npm ci`, `npm run desktop` runs the Electron development app. It skips licensing and opens developer tools. `npm run dist` creates the Windows installer under `dist/`; packaging is not a usability test. A packaged installation requires a signed license from the operator, entered on its activation screen. No public download service is included in this repository.
 
-The desktop server uses **7433**, binds only to `127.0.0.1`, and has no account sign-in. Source web (`npm start`) uses **7432** and accounts. Desktop stores its data under Electron's user-data directory, not this checkout's `data`. Never proxy or tunnel the desktop server: any local program can act as its user. Cloud AI still applies to the desktop app.
+The desktop server uses **7433**, binds only to `127.0.0.1`, and has no account sign-in. Source web (`npm start`) uses **7432** and accounts. Desktop stores its data under Electron's user-data directory, not this checkout's `data`. Never proxy or tunnel the desktop server: any local program can act as its user. It refuses requests whose `Host` or `Origin` is not a loopback address, and cross-site browser requests, so web pages from elsewhere cannot use it. Cloud AI still applies to the desktop app.
 
 ## Verify the checkout
 
