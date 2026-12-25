@@ -231,6 +231,8 @@ test('bad tenant settings, a bad article or a failing offline answer check fail 
     fs.writeFileSync(target, change(fs.readFileSync(target, 'utf8')));
   };
   edit('config/tenant.sulenna.json', (text) => text.replace('"automated_only"', '"staffed"'));
+  // Agenta refuses to create a tenant whose accent colour is too light for white button text.
+  edit('config/tenant.sulenna.json', (text) => text.replace('"#2563eb"', '"#3b82f6"'));
   edit('config/sulenna-sync.json', (text) => text.replace('"getting-started" }', '"history" }'));
   fs.writeFileSync(path.join(root, 'docs', 'kb', 'broken.md'), 'no front matter');
 
@@ -238,6 +240,7 @@ test('bad tenant settings, a bad article or a failing offline answer check fail 
   assert.equal(await main([], { root, env: {}, fetchFn: noNetwork, log: (line) => lines.push(line) }), 1);
   const output = lines.join('\n');
   assert.match(output, /supportMode must be automated_only/);
+  assert.match(output, /accentColor needs a contrast of at least 4\.5:1/);
   assert.match(output, /broken: missing front matter/);
   assert.match(output, /expects history, ranked first: getting-started/);
 });
@@ -268,6 +271,29 @@ test('--stage sends every article with only the service key; a repeat reuses the
   const repeat = agenta.calls.slice(sentBefore).flatMap((call) => call.body.articles.map((article) => article.id));
   assert.deepEqual(repeat, first);
   assert.equal(agenta.db.articles.length, first.length);
+});
+
+test('--stage splits a large help set so each request stays under Agenta\'s body limit', async (t) => {
+  const root = fs.mkdtempSync(path.join(testTempRoot(), 'kb-stage-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  for (const folder of ['config', path.join('docs', 'kb')]) {
+    fs.cpSync(path.join(ROOT, folder), path.join(root, folder), { recursive: true });
+  }
+  // Three bytes a character, so a split that counts characters instead of bytes goes over.
+  for (const stem of kbStems().slice(0, 10)) {
+    fs.appendFileSync(path.join(root, 'docs', 'kb', `${stem}.md`), `\n${'€'.repeat(4000)}\n`);
+  }
+  const agenta = fakeAgenta();
+  const lines = [];
+  const log = (line) => lines.push(line);
+  assert.equal(await main(['--stage'], { root, env: STAGE_ENV, fetchFn: agenta.fetchFn, log }), 0);
+
+  assert.ok(agenta.calls.length > 1);
+  // Kestrel's MaxRequestBodySize in Agenta's Program.cs.
+  for (const call of agenta.calls) assert.ok(Buffer.byteLength(JSON.stringify(call.body)) <= 100_000);
+  const sent = agenta.calls.flatMap((call) => call.body.articles.map((article) => article.id));
+  assert.deepEqual(sent.sort(), kbStems().map((stem) => `meeteor-${stem}`));
+  assert.ok(lines.includes(`Staged ${sent.length} articles for tenant meeteor.`));
 });
 
 test('a rejected or unknown-tenant stage names the tenant and never shows the key', async () => {

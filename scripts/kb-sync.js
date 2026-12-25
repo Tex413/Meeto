@@ -20,6 +20,9 @@ const MAX_BODY = 16000;
 const MAX_TAGS = 10;
 const TAG_PATTERN = /^[A-Za-z0-9 _-]{1,40}$/;
 const RETRIEVE_LIMIT = 4;
+// Agenta refuses a larger request body (MaxRequestBodySize in its src/Agenta/Program.cs).
+const MAX_REQUEST_BYTES = 100_000;
+const MIN_CONTRAST = 4.5;
 const STOP_WORDS = new Set([
   'the', 'and', 'this', 'that', 'with', 'have', 'for', 'can', 'you', 'please', 'help', 'what', 'how', 'not', 'does',
   'when', 'from',
@@ -51,6 +54,15 @@ function validateArticle(article, manifest) {
   return errors;
 }
 
+// WCAG 2.x contrast of a #RRGGBB colour against white, as Agenta's BrandingRules.cs computes it.
+function contrastWithWhite(hex) {
+  const [red, green, blue] = [1, 3, 5].map((start) => {
+    const channel = parseInt(hex.slice(start, start + 2), 16) / 255;
+    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 1.05 / (0.2126 * red + 0.7152 * green + 0.0722 * blue + 0.05);
+}
+
 function validateTenant(tenant) {
   const errors = [];
   const filled = (value, max) => typeof value === 'string' && value.trim() !== '' && value.length <= max;
@@ -68,7 +80,11 @@ function validateTenant(tenant) {
   for (const [name, max] of [['agentName', 50], ['welcomeMessage', 500], ['launcherText', 50]]) {
     if (!filled(brand[name], max)) errors.push(`tenant branding.${name} must be 1-${max} characters`);
   }
-  if (!/^#[0-9a-fA-F]{6}$/.test(brand.accentColor || '')) errors.push('tenant branding.accentColor must be #RRGGBB');
+  if (!/^#[0-9a-fA-F]{6}$/.test(brand.accentColor || '')) {
+    errors.push('tenant branding.accentColor must be #RRGGBB');
+  } else if (contrastWithWhite(brand.accentColor) < MIN_CONTRAST) {
+    errors.push(`tenant branding.accentColor needs a contrast of at least ${MIN_CONTRAST}:1 with white button text`);
+  }
   if (!/^(https:\/\/.+)?$/.test(brand.avatarUrl ?? '-')) errors.push('tenant branding.avatarUrl must be empty or https');
   if (!['left', 'right'].includes(brand.widgetPosition)) {
     errors.push('tenant branding.widgetPosition must be left or right');
@@ -253,21 +269,39 @@ async function syncKnowledge({ client, set }) {
   return result;
 }
 
+// Splits the articles so each request, with the fields every one repeats, fits Agenta's body limit.
+function batchArticles(envelope, items) {
+  const bytes = (value) => Buffer.byteLength(JSON.stringify(value));
+  const empty = bytes({ ...envelope, articles: [] });
+  const batches = [];
+  let size = 0;
+  for (const item of items) {
+    const added = bytes(item) + 1; // the comma between articles
+    if (!batches.length || size + added > MAX_REQUEST_BYTES) {
+      batches.push([]);
+      size = empty;
+    }
+    batches.at(-1).push(item);
+    size += added;
+  }
+  return batches;
+}
+
 // Sends every article with the business's own service key. Sulenna stores them unpublished until an operator
-// approves them, and the same ids make a repeat update them in place. It never creates the tenant.
+// approves them, and the same ids make a repeat update them in place, so a run that stopped part way can be
+// repeated. It never creates the tenant.
 async function stageKnowledge({ client, set }) {
   const { manifest, tenant, articles } = set;
   const { product, version } = manifest;
-  const body = {
-    tenantId: tenant.id,
-    product,
-    version,
-    articles: articles.map(({ stem, title, tags, body: text }) => (
-      { id: articleId(tenant.id, stem), sourceUrl: '', title, body: text, tags }
-    )),
-  };
+  const envelope = { tenantId: tenant.id, product, version };
+  const items = articles.map(({ stem, title, tags, body }) => (
+    { id: articleId(tenant.id, stem), sourceUrl: '', title, body, tags }
+  ));
+  const route = `/api/lineup/tenants/${encodeURIComponent(tenant.id)}/docs`;
   try {
-    await client.request(`/api/lineup/tenants/${encodeURIComponent(tenant.id)}/docs`, { service: true, body });
+    for (const batch of batchArticles(envelope, items)) {
+      await client.request(route, { service: true, body: { ...envelope, articles: batch } });
+    }
   } catch (error) {
     if (error.status === 401 || error.status === 403) {
       throw new Error(`service key rejected for tenant ${tenant.id} `
