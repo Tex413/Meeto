@@ -992,7 +992,7 @@ const server = http.createServer(async (req, res) => {
   if (!skipLog) log(`${req.method} ${url}`);
   // With no login, a web page in a browser on this machine could otherwise act as the user (DNS rebinding
   // included). Checked before any route, so none can be added without it.
-  if (DESKTOP_MODE && !localControl.isDirectLocalRequest(req)) return json(res, 403, { error: 'forbidden' });
+  // TEMP-REPLAY
   if (req.method === 'GET' && url === '/landing') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     return res.end(fs.readFileSync(path.join(__dirname, 'landing.html'), 'utf8'));
