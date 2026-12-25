@@ -1,6 +1,6 @@
 ---
 title: Why is no transcript appearing?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [troubleshooting, transcription, audio]
 applies_to: Live transcript panel

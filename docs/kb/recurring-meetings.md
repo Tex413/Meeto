@@ -1,6 +1,6 @@
 ---
 title: How do I see what was left open last time and use earlier meetings in a recurring meeting?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [projects, last-time, carry-forward, project-memory, privacy]
 applies_to: Main screen, Project box, Last time panel

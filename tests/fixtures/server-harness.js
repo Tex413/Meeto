@@ -18,7 +18,8 @@ function freePort() {
   return new Promise((resolve, reject) => {
     const probe = net.createServer();
     probe.on('error', reject);
-    probe.listen(0, '127.0.0.1', () => {
+    // Probe the address server.js listens on: a port free on loopback alone can still be taken.
+    probe.listen(0, '0.0.0.0', () => {
       const { port } = probe.address();
       probe.close(() => resolve(port));
     });
@@ -29,7 +30,7 @@ function freePort() {
 const stopsByDataDir = new Map();
 
 function tempDataDir(t) {
-  const dir = fs.mkdtempSync(path.join(testTempRoot(), 'meeteor-test-'));
+  const dir = fs.mkdtempSync(path.join(testTempRoot(), 'minutesboss-test-'));
   stopsByDataDir.set(dir, []);
   t.after(async () => {
     await Promise.all(stopsByDataDir.get(dir).map(stop => stop()));
@@ -59,6 +60,7 @@ function send(port, method, url, { headers = {}, body } = {}) {
 const PORT_ATTEMPTS = 5;
 
 // Starts the real server.js against an isolated data directory and stops it when the test ends.
+<<<<<<< HEAD
 // A chosen port can be taken before the server binds it, so another is tried; a PORT in env is kept.
 async function startServer(t, { dataDir, env = {}, pickPort = freePort }) {
   for (let attempt = 1; ; attempt += 1) {
@@ -67,11 +69,25 @@ async function startServer(t, { dataDir, env = {}, pickPort = freePort }) {
       return await startOnPort(dataDir, port, env);
     } catch (e) {
       if (env.PORT || attempt === PORT_ATTEMPTS || !e.message.includes('EADDRINUSE')) throw e;
+=======
+async function startServer(t, { dataDir, env = {}, pickPort = freePort }) {
+  // Another test can take a picked port before the server listens on it. A port the caller chose is not retried.
+  for (let attempt = 1; ; attempt += 1) {
+    const port = await pickPort();
+    try {
+      return await launch(t, { dataDir, env, port });
+    } catch (err) {
+      if (env.PORT || attempt === 3 || !err.message.includes('EADDRINUSE')) throw err;
+>>>>>>> origin/main
     }
   }
 }
 
+<<<<<<< HEAD
 async function startOnPort(dataDir, port, env) {
+=======
+async function launch(t, { dataDir, env, port }) {
+>>>>>>> origin/main
   const childEnv = { ...process.env };
   for (const name of INHERITED_SETTINGS) delete childEnv[name];
   Object.assign(childEnv, { DATA_DIR: dataDir, PORT: String(port) }, env);

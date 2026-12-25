@@ -1,6 +1,6 @@
 ---
 title: How do I reset a forgotten password?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [account, password, troubleshooting]
 applies_to: Forgot password page

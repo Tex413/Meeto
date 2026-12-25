@@ -1,6 +1,6 @@
 ---
 title: Can I use LM Studio, Claude Code, Codex or a fully local setup?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [limitations, privacy, ai-provider]
 applies_to: Settings, AI provider

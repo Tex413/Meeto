@@ -13,7 +13,7 @@ const LONG_AGO = '2020-01-01T00:00:00.000Z';
 // Reads or edits the database file of a stopped server (or one that has finished saving).
 async function withDb(dataDir, work, { save = false } = {}) {
   const SQL = await initSqlJs();
-  const file = path.join(dataDir, 'meetintel.sqlite');
+  const file = path.join(dataDir, 'minutesboss.sqlite');
   const db = new SQL.Database(fs.readFileSync(file));
   try {
     const result = work(db);

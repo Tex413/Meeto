@@ -48,10 +48,10 @@ function createLocalModelRequest({ baseUrl, model, request = http.request }) {
   };
 }
 
-if (process.env.MEETEOR_CAPTURE_LLM_URL) {
+if (process.env.MINUTESBOSS_CAPTURE_LLM_URL) {
   https.request = createLocalModelRequest({
-    baseUrl: process.env.MEETEOR_CAPTURE_LLM_URL,
-    model: process.env.MEETEOR_CAPTURE_LLM_MODEL,
+    baseUrl: process.env.MINUTESBOSS_CAPTURE_LLM_URL,
+    model: process.env.MINUTESBOSS_CAPTURE_LLM_MODEL,
   });
 }
 

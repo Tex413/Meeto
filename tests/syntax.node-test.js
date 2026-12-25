@@ -31,7 +31,6 @@ const SOURCES = [
   'scripts/marketing-capture-preload.js',
   'scripts/probe-outbound.js',
   'scripts/smoke-inference.js',
-  'tools/sign-license.js',
 ];
 
 for (const file of SOURCES) {

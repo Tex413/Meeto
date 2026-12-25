@@ -8,7 +8,7 @@ Task #22751, written 2026-11-25. **Status: recommendation, waiting for the owner
 > Approve or change: launch price of **$119 one-time per computer, with 1 year of updates** (no subscription), and
 > **the avatar is not required for the first sale**.
 
-Approving this does not start a launch or resume development: Meeteor is outside the R10659 lineup.
+Approving this does not start a launch or resume development: MinutesBoss is outside the R10659 lineup.
 
 ## Price: $119 one-time per computer
 
@@ -33,7 +33,7 @@ Limits of the evidence:
   and Business $30, Fireflies Pro $18 and Business $29, Granola Business $14, Claude Team standard seat $25. Annual
   billing is lower for Otter, Fireflies and Claude. These products are not like for like. Source: task #22755's
   `docs/market/competitor-prices.md`, which was untracked and unmerged in
-  `C:\Source\softboss-worktrees\Meeteor.task-22755` when read. Claude Meetings, Fathom, Microsoft Facilitator and
+  `C:\Source\softboss-worktrees\MinutesBoss.task-22755` when read. Claude Meetings, Fathom, Microsoft Facilitator and
   AgentCall prices are unverified.
 - The findings of the earlier market scans (#17667, #22652) were not found in this repository and are not used here.
 
@@ -51,7 +51,7 @@ Offer it later as a differentiator. It stays a product pillar; this changes only
 Approving a price does not make the product ready to sell:
 
 1. **A paid customer cannot activate the desktop app.** Checkout calls `generateLicenseKey`, which makes an HMAC
-   `MEETINTEL-` key. The desktop app accepts only an Ed25519 `MEETINTEL2-` key. On 2026-11-25 both functions were
+   (Resolved by task #35400: keys are now softBoss license format 1, issued by the store. Historical text follows.)    `MINUTESBOSS-` key. The desktop app accepts only an Ed25519 `MINUTESBOSS2-` key. On 2026-11-25 both functions were
    run from `server.js` (lifetime and annual): `verifyLicenseV2` rejected both keys. Fixing this includes deciding
    where the private signing key is held, which `ROADMAP.md` leaves with the owner.
 2. `landing.html` promises "Lifetime updates included" and "All current & future features". If approved, this becomes

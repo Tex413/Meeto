@@ -1,7 +1,7 @@
 services:
-  meetintel:
+  minutesboss:
     build: .
-    container_name: meetintel
+    container_name: minutesboss
     ports:
       - "7432:7432"
     volumes:
@@ -25,17 +25,17 @@ services:
       start_period: 15s
 
   # Optional locally managed Cloudflare tunnel. Supply data/cloudflared/config.yml
-  # and its referenced credentials; route your hostname to http://meetintel:7432.
+  # and its referenced credentials; route your hostname to http://minutesboss:7432.
   # Only starts when you run with the "tunnel" profile: docker-compose --profile tunnel up -d
   cloudflared:
     image: cloudflare/cloudflared:latest
-    container_name: meetintel-cloudflared
+    container_name: minutesboss-cloudflared
     restart: unless-stopped
     command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run
     volumes:
       - ./data/cloudflared:/etc/cloudflared:ro
     depends_on:
-      meetintel:
+      minutesboss:
         condition: service_healthy
     networks:
       - default
@@ -44,4 +44,4 @@ services:
 
 networks:
   default:
-    name: meetintel_net
+    name: minutesboss_net

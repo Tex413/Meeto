@@ -1,6 +1,6 @@
 ---
 title: How do I choose the microphone and transcription settings?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [audio, transcription]
 applies_to: STT, Mode and Audio controls

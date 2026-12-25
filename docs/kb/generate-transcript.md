@@ -1,6 +1,6 @@
 ---
 title: How do I generate a transcript from a recording?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [desktop, recording, transcript]
 applies_to: Generate transcript button
