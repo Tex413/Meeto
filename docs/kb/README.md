@@ -81,6 +81,16 @@ This file is an index. It is not a knowledge article.
 3. To try the load without any credential, run `npm run kb:check -- <path to an Agenta checkout>` (needs git, tar and the .NET SDK). It builds Sulenna from that checkout's committed code and starts it on this computer only, with a random key and empty data. It then loads every article, checks the answers, syncs again, and syncs once more with one article edited. It fails if the repeat writes anything, if the article ids or count change, or if an answer cites the wrong article. Everything it created is deleted. It does not load the live tenant.
 4. To load and check a running server, set `AGENTA_URL` (https, or http on the same computer) and `AGENTA_ADMIN_KEY` in the environment, then run `node scripts/kb-sync.js --apply`. The server must accept the admin key. Never put the key in a file or on the command line.
 
+### Load the live server
+
+The live server (`https://app.sulenna.com`) accepts the admin key only from its own computer, so `--apply` from another computer fails. Set `AGENTA_URL` to that address and use the business's service key:
+
+1. With `AGENTA_SERVICE_KEY` set in the environment, run `node scripts/kb-sync.js --stage`. It sends every article to the tenant in `config/tenant.sulenna.json` (`meeteor`). It does not create the tenant; if Sulenna rejects the key or cannot find the tenant, ask a Sulenna operator. Never put the key in a file or on the command line.
+2. A Sulenna operator approves the articles in the Sulenna console. The service key cannot approve them, and answers do not use them until then.
+3. Run `node scripts/kb-sync.js --verify`. It needs no key. It opens one support case per answer-check question and fails, listing the questions, unless each reply cites the expected article.
+
+Running `--stage` again uses the same article ids, so it updates them in place. Expect to have them approved again, and to lose any SKU or source link set on them in the console.
+
 `--apply` does the following:
 
 - It uses the tenant with id `minutesboss`, or the one named `MinutesBoss`. It creates the tenant from the settings file only when neither exists, and never changes an existing tenant. A single-business pilot server refuses to create a tenant other than its own.
@@ -120,7 +130,7 @@ Refresh whenever a release changes a screen, button label, message, command, lim
 
 1. Update the affected articles, the manuals and this index together. When the supported version changes, also update `version` in every article, the version in `docs/validate-help.js` and `config/sulenna-sync.json`, and the version in the loading steps above.
 2. Run the validator and the dry run.
-3. With the admin key, run `--apply` again; it covers new and changed files. The next two steps are for loading by hand.
+3. With the admin key, run `--apply` again; it covers new and changed files. On the live server, use `--stage`, have the articles approved, then run `--verify`. The next two steps are for loading by hand.
 4. For a changed file, update the existing tenant article. The **Knowledge** page cannot edit or delete an article. A Sulenna administrator can update one in place through the admin API: find its `id` in `GET /api/admin/workspace`, then send the complete article with that same `id` to `POST /api/admin/articles` (`id`, `tenantId`, `title`, `product`, `version`, `body`, `sourceUrl`, `published`, `tags`, `sku`). Keep the existing `sku` value. An empty `id` creates a duplicate. Without API access, select **Unpublish** on the old article, then add the new text as a new article.
 5. If a file no longer exists, select **Unpublish** on its tenant article. Unpublished articles are not used in answers. `license-and-errors.md` has been replaced by several single-problem articles; if an earlier copy was loaded, unpublish it.
 6. Repeat the answer checks.
