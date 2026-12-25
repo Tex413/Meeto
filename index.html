@@ -1193,7 +1193,7 @@ html, body {
         <textarea id="ctx" placeholder="e.g. The goal of this meeting, project background, systems involved, roles of the people attending, open questions, and terms or acronyms to know..."></textarea>
         <label class="ai-refine-opt" style="display:flex;align-items:center;gap:6px;margin-top:7px;font-size:11px;font-weight:500;text-transform:none;letter-spacing:0;color:var(--text2);cursor:pointer;">
           <input type="checkbox" id="aiRefineToggle" checked style="width:auto;margin:0;cursor:pointer;" />
-          AI transcript cleanup <span style="color:var(--text3);">(uses your API key)</span>
+          AI transcript cleanup <span style="color:var(--text3);">(uses your AI provider)</span>
         </label>
       </div>
       <div class="docs-panel" id="docsPanel">
@@ -3130,7 +3130,7 @@ async function init() {
   if (IS_DESKTOP) { const rb = document.getElementById('recordBtn'); if (rb) rb.style.display = ''; }
 
   // show setup guidance if no AI key for insight cards
-  if (!_userSettings.hasOpenaiKey && !_userSettings.hasAnthropicKey) {
+  if (_userSettings.provider !== 'lmstudio' && !_userSettings.hasOpenaiKey && !_userSettings.hasAnthropicKey) {
     showSetupCard();
     setTimeout(openSettings, 600);
   }
@@ -3294,6 +3294,11 @@ function dbg(msg) {
 }
 
 async function startWebSpeech(live) {
+  if (_userSettings.provider === 'lmstudio') {
+    alert('Web Speech is disabled with the local AI backend. Switch to Whisper.');
+    setSttMode('whisper');
+    return;
+  }
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { alert('Web Speech API not available in this browser. Switch to Whisper.'); return; }
 
@@ -4041,15 +4046,15 @@ function checkForAddressTrigger() {
 
 // ── Competitor research orchestrator ────────────────────────────
 // Notices companies mentioned in conversation and researches them in the
-// background via Anthropic's web-search tool (Anthropic-only this pass —
-// OpenAI's equivalent needs their separate Responses API). Piggybacks on
-// maybeAnalyze()'s existing ~20s cadence/gating rather than a second timer.
+// background via Anthropic's web-search tool. Names are picked out by the selected
+// provider (Anthropic or LM Studio); the web research itself never runs with the local
+// backend. Piggybacks on maybeAnalyze()'s existing ~20s cadence/gating.
 // Ask-only mode: research lands silently in intel_cache (scope='meeting'),
 // ready if you ask about it. Suggest & approve: also offers to speak up.
 let researchedEntities = new Set();
 
 async function extractEntities(recentText) {
-  if (!currentMeetingId || !mayShareMeetingText() || _userSettings.provider !== 'anthropic') return;
+  if (!currentMeetingId || !mayShareMeetingText() || !['anthropic', 'lmstudio'].includes(_userSettings.provider)) return;
   try {
     const resp = await fetch('/proxy', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -4060,6 +4065,7 @@ async function extractEntities(recentText) {
       })
     });
     const data = await resp.json();
+    if (data.error) { dbg('Entity extraction failed'); showApiError(data.error); return; }
     const raw = data?.content?.[0]?.text?.trim() || '[]';
     const match = raw.match(/\[[\s\S]*\]/);
     const entities = match ? JSON.parse(match[0]) : [];
@@ -4073,6 +4079,7 @@ async function extractEntities(recentText) {
 }
 
 async function researchEntity(entity) {
+  if (_userSettings.provider === 'lmstudio') return;
   try {
     const cr = await fetch(`/api/meeting-cache?meetingId=${currentMeetingId}&category=competitor&key=${encodeURIComponent(entity)}`);
     const cd = await cr.json();
@@ -4199,6 +4206,7 @@ Answer in 1-3 short sentences, conversationally — this will be read aloud, so 
     answer = data?.content?.[0]?.text?.trim();
     noteMemory(data?.meeteor);
     if (answer) { const labelled = sourcesFromAnswer(answer, data?.meeteor); answer = labelled.text; answerSources = labelled.sources; }
+    if (data.error) showApiError(data.error);   // a spoken question has no notice box of its own
     if (!answer) {
       dbg('Addressed question returned no answer');
       if (options.typed) showAskNotice((typeof data?.error === 'string' && data.error) || data?.error?.message || 'The AI did not return an answer. Check your key in Settings and try again.');
@@ -4319,6 +4327,7 @@ async function refineTurns(includeLast) {
   }
   if (!jobs.length) return;
   _refining = true;
+  let refineError = '';
   try {
     for (const i of jobs) {
       if (!mayShareMeetingText()) break;
@@ -4332,10 +4341,14 @@ async function refineTurns(includeLast) {
           const { text } = await resp.json();
           // apply only if this turn hasn't changed/reset during the await
           if (turnChunks[i] === original && text && text.trim()) turnChunks[i] = text.trim();
+        } else {
+          const failure = await resp.json();
+          if (failure.error === 'ai_failed') refineError = failure.message;
         }
-      } catch(e) { /* leave turn as-is on failure */ }
+      } catch(e) { dbg('Transcript cleanup failed: ' + e.message); }   // the turn stays as heard
       turnRefined[i] = true;
     }
+    if (refineError) showApiError(refineError);   // once per pass, not once per turn
     renderTranscript();
   } finally { _refining = false; }
 }
@@ -4725,6 +4738,10 @@ function deleteCard(btn) {
 
 function friendlyApiError(raw) {
   const s = (typeof raw === 'string' ? raw : JSON.stringify(raw)).toLowerCase();
+  // First, so a local failure is never explained as a cloud key, billing or internet problem.
+  if (s.startsWith('lm studio:')) {
+    return { title: 'Local AI (LM Studio) error', body: String(raw).substring(0, 300), action: 'settings' };
+  }
   if (s.includes('no anthropic api key') || s.includes('no openai api key') || s.includes('add your')) {
     return { title: 'API key not configured', body: 'Open Settings and add your Anthropic or OpenAI key to enable insight cards.', action: 'settings' };
   }
@@ -5108,7 +5125,7 @@ async function loadUserSettings() {
   try {
     const r = await fetch('/user/settings').then(r => r.json());
     _userSettings = r;
-    if (r.provider === 'anthropic' ? r.hasAnthropicKey : r.hasOpenaiKey) {
+    if (r.provider === 'lmstudio' || (r.provider === 'anthropic' ? r.hasAnthropicKey : r.hasOpenaiKey)) {
       document.getElementById('setupCard')?.remove();
     }
     updateTrialBadge();
@@ -5149,7 +5166,7 @@ function renderSettings() {
   const modelSel = document.getElementById('settingsModel');
   providerSel.value = s.provider || 'openai';
   updateModelOptions();
-  modelSel.value = s.model || 'gpt-4o';
+  if (s.provider !== 'lmstudio') modelSel.value = s.model || 'gpt-4o';
   document.getElementById('settingsAnthropicStatus').textContent = s.hasAnthropicKey ? '✓ Key saved' : '';
   document.getElementById('settingsOpenaiStatus').textContent = s.hasOpenaiKey ? '✓ Key saved' : '';
   document.getElementById('settingsEiaStatus').textContent = s.hasEiaKey ? '✓ Key saved' : '';
@@ -5164,6 +5181,13 @@ function renderSettings() {
 function updateModelOptions() {
   const provider = document.getElementById('settingsProvider').value;
   const modelSel = document.getElementById('settingsModel');
+  modelSel.disabled = provider === 'lmstudio';
+  if (provider === 'lmstudio') {
+    // The model is server configuration. The saved value is only known once LM Studio is the saved provider.
+    const name = _userSettings.provider === 'lmstudio' ? _userSettings.model : 'Set in the server configuration';
+    modelSel.replaceChildren(new Option(name, name));
+    return;
+  }
   const models = provider === 'anthropic' ? CLAUDE_MODELS : OPENAI_MODELS;
   modelSel.innerHTML = models.map(m => `<option value="${m.id}">${m.name}</option>`).join('');
   if (models.some(m => m.id === _userSettings.model)) modelSel.value = _userSettings.model;
@@ -5172,10 +5196,9 @@ function updateModelOptions() {
 async function saveSettings() {
   const btn = document.getElementById('saveSettingsBtn');
   btn.disabled = true; btn.textContent = 'Saving…';
-  const body = {
-    provider: document.getElementById('settingsProvider').value,
-    model: document.getElementById('settingsModel').value
-  };
+  const body = { provider: document.getElementById('settingsProvider').value };
+  // The local model comes from server configuration; keep the saved cloud model for switching back.
+  if (body.provider !== 'lmstudio') body.model = document.getElementById('settingsModel').value;
   const ak = document.getElementById('settingsAnthropicKey').value.trim();
   const ok = document.getElementById('settingsOpenaiKey').value.trim();
   const ek = document.getElementById('settingsEiaKey').value.trim();
@@ -5262,13 +5285,14 @@ init();
   <div class="overlay-card">
     <button class="overlay-close" onclick="closeSettings()">×</button>
     <h3>Settings</h3>
-    <p class="sub">Configure your AI provider and API keys. Keys are saved in the server database and used to authenticate provider requests. AI features send meeting text and relevant document excerpts to the selected cloud provider.</p>
+    <p class="sub">Configure your AI provider and API keys. Keys are saved in the server database and used to authenticate provider requests. AI features send meeting text and relevant document excerpts to the selected provider: a cloud service, or your own LM Studio server.</p>
 
     <div class="settings-row">
       <label>AI Provider</label>
       <select id="settingsProvider" onchange="updateModelOptions()">
         <option value="openai">OpenAI</option>
         <option value="anthropic">Anthropic (Claude)</option>
+        <option value="lmstudio">LM Studio (local)</option>
       </select>
     </div>
     <div class="settings-row">
