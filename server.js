@@ -268,8 +268,7 @@ const handleConsent = consentGate.createConsentRouter({
   store: consents,
   sendJson: json,
   readBody,
-  ownsMeeting: (meetingId, userId) =>
-    !!dbGet('SELECT id FROM meetings WHERE id = ? AND user_id = ?', [meetingId, userId]),
+  ownsMeeting: meetingOwnedBy,
   getDestination: consentDestination,
   cameraEnabled: ROOM_CAMERA_ENABLED,
 });
