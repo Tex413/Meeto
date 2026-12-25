@@ -55,6 +55,13 @@ test('package.json declares build, test and verify commands', () => {
   assert.ok(scripts.verify.includes('build') && scripts.verify.includes('test'));
 });
 
+// Matching the whole command, so a stub `test` script cannot pass a build-only run off as verified.
+test('npm run verify runs the build and then the node:test suite', () => {
+  const { scripts } = require(path.join(ROOT, 'package.json'));
+  assert.equal(scripts.verify, 'npm run build && npm test');
+  assert.match(scripts.test, /^node --test( --test-concurrency=\d+)? tests\/\*\.node-test\.js$/);
+});
+
 // A mistyped step ("node--check") breaks `npm run build` while every file in it still parses.
 test('every build step is node --check on a file that exists', () => {
   const { scripts } = require(path.join(ROOT, 'package.json'));
