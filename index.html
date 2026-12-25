@@ -4,8 +4,8 @@
 <script type="importmap">{"imports":{"onnxruntime-web/wasm":"/vendor/piper-ort-shim.js"}}</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Meeteor</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+<title>MinutesBoss</title>
+<link rel="stylesheet" href="/vendor/tabler-icons/tabler-icons.min.css">
 <style>
 :root {
   --bg: #0d1117;
@@ -52,8 +52,10 @@ html, body {
 }
 
 /* ── App grid ── */
-.app { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto 1fr; height: 100vh; }
-.main-area { display: flex; overflow: hidden; height: 100%; }
+/* A column, so the meeting area takes what is left however many of the bars above it are showing. */
+.app { display: flex; flex-direction: column; height: 100vh; }
+.app > * { flex-shrink: 0; min-width: 0; }
+.main-area { display: flex; overflow: hidden; flex: 1 1 0; min-height: 0; }
 
 /* ── Topbar ── */
 .topbar {
@@ -70,7 +72,7 @@ html, body {
 }
 
 /* On a narrower window the toolbar wraps onto a second row instead of pushing History, Settings and the rest off screen. */
-@media (max-width: 1700px) { .topbar { flex-wrap: wrap; height: auto; min-height: 48px; padding-top: 6px; padding-bottom: 6px; row-gap: 6px; } }
+@media (max-width: 2300px) { .topbar { flex-wrap: wrap; height: auto; min-height: 48px; padding-top: 6px; padding-bottom: 6px; row-gap: 6px; } }
 .tb-brand { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .brand-icon {
   width: 26px; height: 26px;
@@ -1001,7 +1003,7 @@ html, body {
     <!-- Brand -->
     <div class="tb-brand">
       <div class="brand-icon">☄️</div>
-      <span class="brand-name">Meeteor</span>
+      <span class="brand-name">MinutesBoss</span>
     </div>
     <div class="topbar-sep"></div>
     <!-- Session -->
@@ -1038,7 +1040,7 @@ html, body {
     <button class="btn small" onclick="doLogout()" title="Sign out"><i class="ti ti-lock" aria-hidden="true"></i></button>
     <div class="topbar-sep"></div>
     <!-- Board-member presence + stock badge (hidden until a symbol is saved in Settings) -->
-    <div class="presence-group" title="Meeteor">
+    <div class="presence-group" title="MinutesBoss">
       <span class="camera-badge" id="cameraBadge"></span>
       <div class="presence-orb" id="presenceOrb" onclick="openPresenterView()" style="cursor:pointer" title="Click to expand for the room"></div>
       <button class="wake-badge" id="wakeBadge" onclick="openSettings()"></button>
@@ -1046,7 +1048,7 @@ html, body {
     </div>
   </div>
 
-  <div class="intel-strip" id="intelStrip">
+  <div class="intel-strip" id="intelStrip" style="display:none">
     <div class="intel-ticker" id="marketTicker"><span class="intel-loading">Loading market prices…</span></div>
     <button class="intel-refresh" id="marketRefreshBtn" onclick="manualRefreshMarketPrices()" title="Refresh market prices"><i class="ti ti-refresh" aria-hidden="true"></i></button>
     <div class="intel-news" id="newsTickerWrap">
@@ -1087,7 +1089,7 @@ html, body {
       <section class="ps-col ps-memory" data-tab="memory" id="memoryCol" aria-label="Project memory">
         <h4><i class="ti ti-brain" aria-hidden="true"></i> Project memory</h4>
         <label class="mem-opt"><input type="checkbox" id="memoryToggle" onchange="onMemoryToggle(this)"> <span>Use earlier meetings in this project</span></label>
-        <p class="hint" id="memoryHint">Off by default. When on, recaps and to-dos from this project's earlier meetings (at most 5, about 6,000 characters) are sent to your AI provider with each live card and spoken answer, so Meeteor can say what you decided last time. Nothing from other projects or unfiled meetings is sent.</p>
+        <p class="hint" id="memoryHint">Off by default. When on, recaps and to-dos from this project's earlier meetings (at most 5, about 6,000 characters) are sent to your AI provider with each live card and spoken answer, so MinutesBoss can say what you decided last time. Nothing from other projects or unfiled meetings is sent.</p>
         <div class="mem-confirm" id="memoryConfirm" role="alertdialog" aria-label="Confirm project memory">
           Earlier meeting text will be sent to <strong id="memoryProvider">your AI provider</strong>: recaps and to-dos from this project's earlier meetings, with each live card and spoken answer. Their privacy terms apply. You confirm this once for this project and can turn it off at any time.
           <div class="row"><button class="btn small primary" onclick="confirmProjectMemory()">Yes, use earlier meetings</button><button class="btn small" onclick="cancelProjectMemory()">Keep it off</button></div>
@@ -1593,7 +1595,7 @@ async function newLiveProject() {
     if (!r.ok) { alert(d.message || 'The project was not made. Try another name.'); return; }
     await loadLiveProjects(d.id);
     if (currentMeetingId) await onLiveProjectChange();
-  } catch (e) { alert('The project was not made: Meeteor did not respond. Try again.'); }
+  } catch (e) { alert('The project was not made: MinutesBoss did not respond. Try again.'); }
 }
 
 async function onLiveProjectChange() {
@@ -1602,7 +1604,7 @@ async function onLiveProjectChange() {
     try {
       const r = await fetch('/meeting/' + currentMeetingId + '/project', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ projectId: liveProjectId() }) });
       if (!r.ok) alert('The running meeting could not be moved to that project. You can file it from History afterwards.');
-    } catch (e) { alert('The running meeting could not be moved: Meeteor did not respond. You can file it from History afterwards.'); }
+    } catch (e) { alert('The running meeting could not be moved: MinutesBoss did not respond. You can file it from History afterwards.'); }
   }
   setStripOpen(true);
   await loadLastTime();
@@ -1722,7 +1724,7 @@ async function saveProjectNote() {
     const d = await r.json();
     status.textContent = r.ok ? 'Saved.' : (d.message || 'The note was not saved. Try again.');
     if (r.ok && _lastTime) _lastTime.project.note = d.note;
-  } catch (e) { status.textContent = 'The note was not saved: Meeteor did not respond. Try again.'; }
+  } catch (e) { status.textContent = 'The note was not saved: MinutesBoss did not respond. Try again.'; }
 }
 
 async function setProjectMemory(id, enabled, confirmed) {
@@ -1733,7 +1735,7 @@ async function setProjectMemory(id, enabled, confirmed) {
     if (_lastTime) _lastTime.project = d.project;
     renderLastTime();
     return true;
-  } catch (e) { alert('Project memory could not be changed: Meeteor did not respond. Try again.'); return false; }
+  } catch (e) { alert('Project memory could not be changed: MinutesBoss did not respond. Try again.'); return false; }
 }
 async function onMemoryToggle(box) {
   const id = liveProjectId();
@@ -1772,7 +1774,7 @@ function noteMemory(meta) {
   renderMemoryUsed();
 }
 // What the live page asks of /proxy for this project. The server decides whether earlier meetings are sent.
-function projectMeeteor(extra) {
+function projectMinutesBoss(extra) {
   const id = liveProjectId();
   if (!id) return undefined;
   return Object.assign({ projectId: id, meetingId: currentMeetingId || 0, memory: !!(_lastTime && _lastTime.project.memory.enabled) }, extra || {});
@@ -2306,7 +2308,7 @@ async function submitNewProject(formId) {
       loadHistoryList();
     }
   } catch (e) {
-    error.textContent = 'Meeteor did not respond, so the project was not created. Check that the app is still running, then try again.';
+    error.textContent = 'MinutesBoss did not respond, so the project was not created. Check that the app is still running, then try again.';
   }
 }
 
@@ -2356,7 +2358,7 @@ async function fileMeetingInProject(value) {
     setMeetingProjectSelect(d.project_id);
     loadHistoryList();
   } catch (e) {
-    alert('Meeteor did not respond, so the meeting was not moved. Check that the app is still running, then try again.');
+    alert('MinutesBoss did not respond, so the meeting was not moved. Check that the app is still running, then try again.');
   }
 }
 
@@ -2390,7 +2392,7 @@ async function saveMeetingTitle() {
     document.getElementById('histRenameForm').style.display = 'none';
     loadHistoryList();
   } catch (e) {
-    error.textContent = 'Meeteor did not respond, so the title was not changed. Check that the app is still running, then try again.';
+    error.textContent = 'MinutesBoss did not respond, so the title was not changed. Check that the app is still running, then try again.';
   }
 }
 
@@ -2406,7 +2408,7 @@ async function finishInterruptedMeeting() {
     document.getElementById('histInterrupted').style.display = 'none';
     loadHistoryList();
   } catch (e) {
-    error.textContent = 'Meeteor did not respond, so the meeting was not finished. Check that the app is still running, then try again.';
+    error.textContent = 'MinutesBoss did not respond, so the meeting was not finished. Check that the app is still running, then try again.';
   }
 }
 
@@ -2562,7 +2564,7 @@ async function summarizeMeeting() {
   } catch (e) {
     if (id !== currentHistMeetingId) return;
     box.className = 'hist-recap error';
-    box.textContent = 'Meeteor did not respond, so no recap was made. Check that the app is still running, then try again.';
+    box.textContent = 'MinutesBoss did not respond, so no recap was made. Check that the app is still running, then try again.';
   } finally {
     btn.disabled = false;
   }
@@ -2631,12 +2633,12 @@ async function loadAllTodos() {
   const view = document.getElementById('histTodoView');
   view.innerHTML = '<p style="padding:12px;font-size:12px;color:var(--text3);">Loading your to-dos...</p>';
   try {
-    const r = await fetch('/todos/open' + (openTodosQuery() ? '?' + openTodosQuery() : ''), { headers: { 'X-Meeteor-Today': todayLocal() } });
+    const r = await fetch('/todos/open' + (openTodosQuery() ? '?' + openTodosQuery() : ''), { headers: { 'X-MinutesBoss-Today': todayLocal() } });
     const d = await r.json();
     if (!r.ok) throw new Error(d.message || 'failed');
     renderAllTodos(d.items || [], d);
   } catch (e) {
-    view.innerHTML = '<div class="hist-empty"><i class="ti ti-alert-triangle" aria-hidden="true"></i>The to-dos could not be loaded. Check that Meeteor is still running, then press Open to-dos again.<br><button class="btn small" onclick="closeTodoView()">Back to meetings</button></div>';
+    view.innerHTML = '<div class="hist-empty"><i class="ti ti-alert-triangle" aria-hidden="true"></i>The to-dos could not be loaded. Check that MinutesBoss is still running, then press Open to-dos again.<br><button class="btn small" onclick="closeTodoView()">Back to meetings</button></div>';
   }
 }
 
@@ -2682,7 +2684,7 @@ async function saveOpenTodoField(i, field, el) {
     const r = await fetch('/todos/update', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ meetingId: t.meetingId, id: t.id, index: t.index, text: t.text, [field]: el.value }) });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.message || 'Meeteor did not respond. Try again.');
+    if (!r.ok) throw new Error(d.message || 'MinutesBoss did not respond. Try again.');
     await loadAllTodos();
   } catch (e) {
     el.value = t[field] || '';
@@ -2703,7 +2705,7 @@ async function tickTodo(i, done) {
     await loadAllTodos();
   } catch (e) {
     if (box) box.checked = !done;
-    alert('That change was not saved: ' + (e.message && e.message !== 'failed' ? e.message : 'Meeteor did not respond. Try again.'));
+    alert('That change was not saved: ' + (e.message && e.message !== 'failed' ? e.message : 'MinutesBoss did not respond. Try again.'));
   }
 }
 
@@ -2761,7 +2763,7 @@ async function askPastMeetings() {
       + '</ul><div class="answer-note">Written by AI from short excerpts of those meetings. Open a meeting to check the answer against its transcript.</div>';
   } catch (e) {
     box.className = 'hist-answer error';
-    box.textContent = 'Meeteor did not respond, so the question was not answered. Check that the app is still running, then try again.';
+    box.textContent = 'MinutesBoss did not respond, so the question was not answered. Check that the app is still running, then try again.';
   } finally {
     btn.disabled = false;
   }
@@ -2941,7 +2943,7 @@ async function aiExtractTodos() {
       method: 'POST', headers: {'Content-Type':'application/json'},
       body: JSON.stringify({
         model: 'claude-sonnet-4-20250514',
-        max_tokens: 900, meeteor: projectMeeteor({ memory: false }),
+        max_tokens: 900, minutesboss: projectMinutesBoss({ memory: false }),
         system: extractSystemPrompt(),
         messages: [{ role: 'user', content: 'Transcript:\n\n' + transcript.split(' ').slice(-400).join(' ') }]
       })
@@ -3012,7 +3014,7 @@ async function saveHistoryTodoField(i, field, el) {
     const r = await fetch('/todos/update', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ meetingId: currentHistMeetingId, id: t.id === undefined ? null : t.id, index: i, text: t.text, [field]: el.value }) });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.message || 'Meeteor did not respond. Try again.');
+    if (!r.ok) throw new Error(d.message || 'MinutesBoss did not respond. Try again.');
     if (d[field]) t[field] = d[field]; else delete t[field];
     renderHistoryTodos();
   } catch (e) {
@@ -3045,7 +3047,7 @@ async function tickHistoryTodo(i, done) {
     const row = document.getElementById('histTodos').querySelectorAll('.todo-row')[i];
     if (row) row.classList.toggle('done', done);
   } catch (e) {
-    alert('That change was not saved: Meeteor did not respond. Try again.');
+    alert('That change was not saved: MinutesBoss did not respond. Try again.');
     await loadMeetingDetail(currentHistMeetingId, document.getElementById('histDetailTitle').textContent);
   }
 }
@@ -3112,10 +3114,10 @@ async function init() {
   renderWakeBadge();
   prewarmPiper();
 
-  dbg('━━ Meeteor v' + APP_BUILD + ' ━━');
+  dbg('━━ MinutesBoss v' + APP_BUILD + ' ━━');
   const bb = document.getElementById('buildBadge');
   if (bb) bb.textContent = 'v' + APP_BUILD;
-  dbg('Meeteor ready — provider=' + (_userSettings.provider || 'openai') +
+  dbg('MinutesBoss ready — provider=' + (_userSettings.provider || 'openai') +
       ' model=' + (_userSettings.model || 'gpt-4o') +
       ' anthropicKey=' + (_userSettings.hasAnthropicKey ? '✓' : '✗') +
       ' tier=' + _userSettings.tier);
@@ -3526,11 +3528,23 @@ function initLocalControlChannel() {
 // Board-room "standing" data — not tied to what's being discussed (that's the
 // meeting-scoped research agent, later). Loaded on init and refreshed on a timer.
 function initIntelTicker() {
+  loadStockBadge();
+  setInterval(loadStockBadge, 5 * 60 * 1000);
+  applyIntelStrip();
+}
+// The market and headline strip is an option for people who saved an EIA key in Settings. Without one
+// the strip stays hidden and the page asks for no prices or headlines.
+let _intelStripStarted = false;
+function applyIntelStrip() {
+  const strip = document.getElementById('intelStrip');
+  if (!strip) return;
+  const wanted = !!_userSettings.hasEiaKey;
+  strip.style.display = wanted ? '' : 'none';
+  if (!wanted || _intelStripStarted) return;
+  _intelStripStarted = true;
   loadMarketTicker();
   loadEnergyNews();
-  loadStockBadge();
   setInterval(loadMarketTicker, 5 * 60 * 1000);
-  setInterval(loadStockBadge, 5 * 60 * 1000);
 }
 
 async function loadMarketTicker() {
@@ -3703,7 +3717,7 @@ function stopPresenceAmpLoop() {
 }
 
 // Click the topbar orb to blow it up full-screen — meant for propping the
-// laptop up facing the room so the board can see Meeteor "listening" from
+// laptop up facing the room so the board can see MinutesBoss "listening" from
 // across the table, where the 20px topbar version is invisible.
 function openPresenterView() {
   document.getElementById('presenterView')?.classList.add('open');
@@ -3828,8 +3842,8 @@ function stopRoomCamera() {
 
 function queueChunk(samples, isMe, nativeRate) {
   // Don't transcribe our own spoken answer — without this the mic picks the
-  // TTS playback back up, pollutes the transcript, and can re-trigger "meeteor".
-  if (_speaking) { dbg('Chunk: dropped (Meeteor is speaking)'); return; }
+  // TTS playback back up, pollutes the transcript, and can re-trigger "minutesboss".
+  if (_speaking) { dbg('Chunk: dropped (MinutesBoss is speaking)'); return; }
   let energy = 0;
   for (let i = 0; i < samples.length; i++) energy += samples[i] * samples[i];
   const rms = Math.sqrt(energy / samples.length);
@@ -4001,7 +4015,7 @@ function pushTurn(text, isMe) {
 // turn-merging pushTurn() already does, rather than a second segmentation
 // pass: if the current turn keeps growing (the speaker is still talking),
 // the timer restarts; it only fires once the turn's gone quiet a moment.
-// Configurable (Settings) rather than hardcoded "Meeteor" — that's a made-up
+// Configurable (Settings) rather than hardcoded "MinutesBoss" — that's a made-up
 // brand word Whisper has never seen in training data and mishears constantly,
 // especially with an accent; an ordinary name like "Craig" transcribes far
 // more reliably. Changing it takes effect immediately, no reload needed.
@@ -4143,7 +4157,7 @@ function dismissSuggestion() {
   addCards([{ tag: 'board-member', title: entity, body: summary }]); // silent record — never spoken
 }
 
-// Answers a question addressed directly to "Meeteor" — same RAG + live-ticker
+// Answers a question addressed directly to "MinutesBoss" — same RAG + live-ticker
 // context maybeAnalyze() builds, but a short conversational answer (meant to
 // be spoken) instead of a JSON insight-card array.
 async function answerDirectQuestion(question, options = {}) {
@@ -4191,21 +4205,21 @@ Answer in 1-3 short sentences, conversationally — this will be read aloud, so 
     const resp = await fetch('/proxy', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: 'claude-sonnet-4-20250514', max_tokens: 300, system, meeteor: projectMeeteor(),
+        model: 'claude-sonnet-4-20250514', max_tokens: 300, system, minutesboss: projectMinutesBoss(),
         messages: [{ role: 'user', content: question }]
       })
     });
     const data = await resp.json();
     answer = data?.content?.[0]?.text?.trim();
-    noteMemory(data?.meeteor);
-    if (answer) { const labelled = sourcesFromAnswer(answer, data?.meeteor); answer = labelled.text; answerSources = labelled.sources; }
+    noteMemory(data?.minutesboss);
+    if (answer) { const labelled = sourcesFromAnswer(answer, data?.minutesboss); answer = labelled.text; answerSources = labelled.sources; }
     if (!answer) {
       dbg('Addressed question returned no answer');
       if (options.typed) showAskNotice((typeof data?.error === 'string' && data.error) || data?.error?.message || 'The AI did not return an answer. Check your key in Settings and try again.');
     }
   } catch(e) {
     dbg('Addressed question fetch failed: ' + e.message);
-    if (options.typed) showAskNotice('Meeteor did not respond, so the question was not answered. Try again.');
+    if (options.typed) showAskNotice('MinutesBoss did not respond, so the question was not answered. Try again.');
   }
   if (!answer) { setPresenceState(listening ? 'listening' : 'idle'); return; }
 
@@ -4491,7 +4505,7 @@ If nothing noteworthy, return [].`;
       headers: {'Content-Type':'application/json'},
       body: JSON.stringify({
         model: 'claude-sonnet-4-20250514',
-        max_tokens: maxTokens, meeteor: projectMeeteor(),
+        max_tokens: maxTokens, minutesboss: projectMinutesBoss(),
         system,
         messages: [{role:'user', content:'Recent transcript (~200 words):\n\n"' + recent + '"\n\nSurface relevant insight cards.'}]
       })
@@ -4511,8 +4525,8 @@ If nothing noteworthy, return [].`;
       if (arrMatch) {
         try {
           const items = JSON.parse(arrMatch[0]);
-          noteMemory(data.meeteor);
-          if (Array.isArray(items) && items.length) { attachCardSources(items, data.meeteor); addCards(items); }
+          noteMemory(data.minutesboss);
+          if (Array.isArray(items) && items.length) { attachCardSources(items, data.minutesboss); addCards(items); }
           else dbg('Analysis: no cards generated');
         } catch(e) { dbg('AI card response could not be parsed'); }
       } else {
@@ -4765,7 +4779,7 @@ function showSetupCard() {
   el.className = 'card';
   el.id = 'setupCard';
   el.style.cssText = 'border-color:rgba(99,102,241,0.4)';
-  el.innerHTML = `<span class="tag" style="background:rgba(99,102,241,0.15);color:#6366f1">setup needed</span><div class="card-title">Add an API key to get started</div><div class="card-body">Meeteor needs an Anthropic or OpenAI key to generate insight cards. Your key is stored in this server’s database and sent to the selected provider to authenticate requests. Meeting text and relevant document excerpts are sent for AI features.<br><button id="_setupBtn" style="margin-top:8px;font-size:11px;padding:4px 12px;border-radius:6px;border:1px solid rgba(99,102,241,0.4);background:rgba(99,102,241,0.1);color:#6366f1;cursor:pointer">Open Settings →</button></div>`;
+  el.innerHTML = `<span class="tag" style="background:rgba(99,102,241,0.15);color:#6366f1">setup needed</span><div class="card-title">Add an API key to get started</div><div class="card-body">MinutesBoss needs an Anthropic or OpenAI key to generate insight cards. Your key is stored in this server’s database and sent to the selected provider to authenticate requests. Meeting text and relevant document excerpts are sent for AI features.<br><button id="_setupBtn" style="margin-top:8px;font-size:11px;padding:4px 12px;border-radius:6px;border:1px solid rgba(99,102,241,0.4);background:rgba(99,102,241,0.1);color:#6366f1;cursor:pointer">Open Settings →</button></div>`;
   el.querySelector('#_setupBtn').onclick = openSettings;
   area.appendChild(el);
 }
@@ -5030,10 +5044,10 @@ function exportTodosIcs() {
   const open = todos.filter(t => !t.done);
   if (!open.length) { alert('No open to-do items.'); return; }
   const now = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-  const title = document.getElementById('meetingTitle')?.value.trim() || 'Meeteor Tasks';
+  const title = document.getElementById('meetingTitle')?.value.trim() || 'MinutesBoss Tasks';
   const vtodos = open.map((t, i) => [
     'BEGIN:VTODO',
-    'UID:meeteor-' + (Date.now() + i) + '@meeteor',
+    'UID:minutesboss-' + (Date.now() + i) + '@minutesboss',
     'DTSTAMP:' + now,
     icsFold('SUMMARY:' + icsEscape(t.text)),
     ...(/^\d{4}-\d{2}-\d{2}$/.test(t.due || '') ? ['DUE;VALUE=DATE:' + t.due.replace(/-/g, '')] : []),
@@ -5042,7 +5056,7 @@ function exportTodosIcs() {
     'PRIORITY:5',
     'END:VTODO'
   ].join('\r\n')).join('\r\n');
-  const ics = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Meeteor//Tasks//1.0//EN\r\nCALSCALE:GREGORIAN\r\n' + vtodos + '\r\nEND:VCALENDAR\r\n';
+  const ics = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//MinutesBoss//Tasks//1.0//EN\r\nCALSCALE:GREGORIAN\r\n' + vtodos + '\r\nEND:VCALENDAR\r\n';
   const blob = new Blob([ics], { type: 'text/calendar' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -5108,6 +5122,7 @@ async function loadUserSettings() {
   try {
     const r = await fetch('/user/settings').then(r => r.json());
     _userSettings = r;
+    if (typeof applyIntelStrip === 'function') applyIntelStrip();   // absent when a test loads this function alone
     if (r.provider === 'anthropic' ? r.hasAnthropicKey : r.hasOpenaiKey) {
       document.getElementById('setupCard')?.remove();
     }
@@ -5326,7 +5341,7 @@ init();
     <button class="btn-upgrade" onclick="window.open('/landing#pricing','_blank')">See pricing →</button>
     <p class="sub" style="text-align:center;margin-top:12px;margin-bottom:0">Already have a license key?</p>
     <div class="license-input-row">
-      <input type="text" id="licenseKeyInput" placeholder="MEETINTEL2-..." />
+      <input type="text" id="licenseKeyInput" placeholder="Paste your license key" />
       <button id="activateLicenseBtn" onclick="activateLicense()">Activate</button>
     </div>
   </div>

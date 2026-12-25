@@ -33,7 +33,7 @@ test('a card that drew on a meeting keeps the link, and it comes back with title
   const live = await startIn(app, cookie, project);
   const r = await ask(app, cookie, { projectId: project.id, meetingId: live, memory: true });
   assert.match(r.body.content[0].text, /\[M1\]/);
-  const used = r.body.meeteor.memory.meetings.find(m => m.key === 'M1');
+  const used = r.body.minutesboss.memory.meetings.find(m => m.key === 'M1');
   assert.equal(used.title, 'Sync week 2', 'the newest earlier meeting is M1');
   assert.ok(used.started_at);
   const saved = await app.request('POST', '/card/save', { meetingId: live, cards: [

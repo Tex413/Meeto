@@ -1,6 +1,6 @@
 ---
-title: How do I ask Meeteor a spoken question?
-product: Meeteor
+title: How do I ask MinutesBoss a spoken question?
+product: MinutesBoss
 version: 2.1.0
 tags: [voice, questions, typed]
 applies_to: Wake word setting, question box, live meeting screen

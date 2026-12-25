@@ -1,6 +1,6 @@
 ---
 title: What does Export CSV include?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [export, cards, privacy]
 applies_to: Export CSV button

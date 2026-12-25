@@ -18,7 +18,8 @@ function freePort() {
   return new Promise((resolve, reject) => {
     const probe = net.createServer();
     probe.on('error', reject);
-    probe.listen(0, '127.0.0.1', () => {
+    // Probe the address server.js listens on: a port free on loopback alone can still be taken.
+    probe.listen(0, '0.0.0.0', () => {
       const { port } = probe.address();
       probe.close(() => resolve(port));
     });
@@ -29,7 +30,7 @@ function freePort() {
 const stopsByDataDir = new Map();
 
 function tempDataDir(t) {
-  const dir = fs.mkdtempSync(path.join(testTempRoot(), 'meeteor-test-'));
+  const dir = fs.mkdtempSync(path.join(testTempRoot(), 'minutesboss-test-'));
   stopsByDataDir.set(dir, []);
   t.after(async () => {
     await Promise.all(stopsByDataDir.get(dir).map(stop => stop()));
@@ -57,8 +58,19 @@ function send(port, method, url, { headers = {}, body } = {}) {
 }
 
 // Starts the real server.js against an isolated data directory and stops it when the test ends.
-async function startServer(t, { dataDir, env = {} }) {
-  const port = await freePort();
+async function startServer(t, { dataDir, env = {}, pickPort = freePort }) {
+  // Another test can take a picked port before the server listens on it. A port the caller chose is not retried.
+  for (let attempt = 1; ; attempt += 1) {
+    const port = await pickPort();
+    try {
+      return await launch(t, { dataDir, env, port });
+    } catch (err) {
+      if (env.PORT || attempt === 3 || !err.message.includes('EADDRINUSE')) throw err;
+    }
+  }
+}
+
+async function launch(t, { dataDir, env, port }) {
   const childEnv = { ...process.env };
   for (const name of INHERITED_SETTINGS) delete childEnv[name];
   Object.assign(childEnv, { DATA_DIR: dataDir, PORT: String(port) }, env);

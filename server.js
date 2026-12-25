@@ -4,7 +4,7 @@ const path = require('path');
 const crypto = require('crypto');
 const https = require('https');
 const { Worker } = require('worker_threads');
-const { createLicensing, CHECKOUT_PRODUCT } = require('./license');
+const { createLicensing } = require('./license.js');
 const { describeError, redactLogFile } = require('./log-redaction');
 const { createMeetingDeleter } = require('./meeting-delete');
 const { createTrialCleanup } = require('./trial-cleanup');
@@ -21,6 +21,7 @@ const projectMemoryLib = require('./project-memory');
 // is actually being served (visible in the debug log and at /version).
 const VERSION = '2.1.0';
 const BUILD = 17;
+const BUILD_DATE = '2026-12-23'; // a license whose updates ended before this day does not cover this build
 const STARTED = new Date().toISOString();
 
 const PORT = parseInt(process.env.PORT || '7432');
@@ -39,11 +40,11 @@ const ROOM_CAMERA_ENABLED = consentGate.roomCameraEnabled(
 const CONSENT_SCRIPTS = new Set(['/consent-client.js', '/consent-prompt.js']);
 let LOCAL_USER_ID = 1; // resolved during initDb when DESKTOP_MODE is on
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
-const DB_FILE = path.join(DATA_DIR, 'meetintel.sqlite');
+const DB_FILE = path.join(DATA_DIR, 'minutesboss.sqlite');
 const DOCS_DIR = path.join(DATA_DIR, 'documents');
 const MODELS_DIR = path.join(DATA_DIR, 'models');
 const RECORDINGS_DIR = path.join(DATA_DIR, 'recordings');
-const LOG_FILE = path.join(DATA_DIR, 'meetintel.log');
+const LOG_FILE = path.join(DATA_DIR, 'minutesboss.log');
 const ENV_FILE = path.join(DATA_DIR, '.env');
 
 const TRIAL_SECONDS = 20 * 60;
@@ -224,7 +225,7 @@ async function initDb() {
       u = dbGet(`SELECT id FROM users WHERE email = 'local@desktop'`);
     }
     LOCAL_USER_ID = u.id;
-    loadLicense();
+    await loadLicense();
     log('Desktop mode: single local user id', LOCAL_USER_ID, '— licensed:', !!_license);
   }
 
@@ -234,7 +235,7 @@ async function initDb() {
 
 // A meeting that was never ended counts as interrupted once the live page has not saved for this long
 // (it saves every 15 seconds; a hidden browser tab can be slowed to once a minute).
-const LIVE_WINDOW_MS = (Number(process.env.MEETEOR_LIVE_WINDOW_SECONDS) > 0 ? Number(process.env.MEETEOR_LIVE_WINDOW_SECONDS) : 180) * 1000;
+const LIVE_WINDOW_MS = (Number(process.env.MINUTESBOSS_LIVE_WINDOW_SECONDS) > 0 ? Number(process.env.MINUTESBOSS_LIVE_WINDOW_SECONDS) : 180) * 1000;
 
 function saveDb() {
   fs.writeFileSync(DB_FILE, Buffer.from(db.export()));
@@ -310,7 +311,7 @@ function revokeUserSessions(userId) {
 }
 function checkToken(req) {
   if (DESKTOP_MODE) return LOCAL_USER_ID;  // single local user — no auth in the desktop app
-  const m = (req.headers.cookie || '').match(/meetintel_sid=([a-f0-9]{64})/);
+  const m = (req.headers.cookie || '').match(/minutesboss_sid=([a-f0-9]{64})/);
   const token = m ? m[1] : (req.headers.authorization || '').replace('Bearer ', '');
   if (!token) return null;
   const s = sessions.get(token);
@@ -329,11 +330,11 @@ function reqIsHttps(req) {
 }
 function setSessionCookie(res, token, req) {
   const secure = reqIsHttps(req) ? '; Secure' : '';
-  res.setHeader('Set-Cookie', `meetintel_sid=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${8 * 3600}${secure}`);
+  res.setHeader('Set-Cookie', `minutesboss_sid=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${8 * 3600}${secure}`);
 }
 function clearSessionCookie(res, req) {
   const secure = reqIsHttps(req) ? '; Secure' : '';
-  res.setHeader('Set-Cookie', `meetintel_sid=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${secure}`);
+  res.setHeader('Set-Cookie', `minutesboss_sid=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${secure}`);
 }
 
 // ── trial helpers ──────────────────────────────────────────────
@@ -383,9 +384,9 @@ async function sendResetEmail(toEmail, token) {
     await transporter.sendMail({
       from: loadEnvVar('SMTP_FROM') || 'noreply@meetintel.io',
       to: toEmail,
-      subject: 'Reset your Meetintel password',
+      subject: 'Reset your MinutesBoss password',
       text: `Click this link to reset your password (expires in 1 hour):\n\n${url}\n\nIf you didn't request this, ignore this email.`,
-      html: `<p>Click below to reset your Meetintel password (expires in 1 hour):</p><p><a href="${url}">${url}</a></p><p style="color:#888;font-size:12px">If you didn't request this, ignore this email.</p>`
+      html: `<p>Click below to reset your MinutesBoss password (expires in 1 hour):</p><p><a href="${url}">${url}</a></p><p style="color:#888;font-size:12px">If you didn't request this, ignore this email.</p>`
     });
     return { emailed: true };
   }
@@ -449,7 +450,7 @@ function float32ToWav(samples, sampleRate) {
 
 function openaiWhisper(wavBuffer, openaiKey) {
   return new Promise((resolve, reject) => {
-    const boundary = 'meetintel-' + Date.now();
+    const boundary = 'minutesboss-' + Date.now();
     const body = Buffer.concat([
       Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="audio.wav"\r\nContent-Type: audio/wav\r\n\r\n`),
       wavBuffer,
@@ -612,7 +613,7 @@ async function completeWithUserKey(userId, { system, messages, max_tokens }) {
 // Whisper transcription and MiniLM embedding both run in a dedicated worker
 // thread (inference-worker.js) instead of inline here — that CPU-bound work
 // used to block this main thread for the duration of every call, stalling
-// every other route (including the "Meeteor" answer path) behind whatever
+// every other route (including the "MinutesBoss" answer path) behind whatever
 // transcription happened to be in flight. Models are cached in the persistent
 // ./data volume so they download once.
 let _inferenceWorker = null;
@@ -621,7 +622,7 @@ let _inferenceJobId = 0;
 
 function spawnInferenceWorker() {
   const worker = new Worker(path.join(__dirname, 'inference-worker.js'), {
-    workerData: { modelsDir: MODELS_DIR }
+    workerData: { modelsDir: MODELS_DIR, bundledModelsDir: process.env.MINUTESBOSS_BUNDLED_MODELS || '' }
   });
   worker.on('message', msg => {
     if (msg.type === 'ready') { log('Inference worker ready (Whisper base.en quantized + embedder warm).'); return; }
@@ -806,25 +807,31 @@ function ensureUserSettings(userId) {
   if (!s) db.run(`INSERT INTO user_settings (user_id) VALUES (${userId})`);
 }
 
-// ── Ed25519 desktop license (offline-verifiable; unforgeable) ──────
-// Keys are signed with the PRIVATE key (fulfilment server, or tools/sign-license.js);
-// the app verifies with this embedded PUBLIC key. Format and signing: license.js.
-const LICENSE_PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----
-MCowBQYDK2VwAyEAx2WzvIFxDl4HTErb8FJTlzLnP0cbB2KMd5K5S3N4IOM=
------END PUBLIC KEY-----`;
+// ── softBoss license format 1 (offline, Ed25519; unforgeable) ──────
+// Keys are issued by the Bandera Pass Labs store at purchase. The app holds only the public
+// keyring (license.js) and checks the key fully offline, again at every start-up.
 const LICENSE_FILE = path.join(DATA_DIR, 'license.key');
-let _license = null; // cached verified payload (desktop only)
+let _license = null; // verification result of the installed key (desktop only); null when none/invalid
 
-const licensing = createLicensing({ publicKey: LICENSE_PUBLIC_KEY });
-const verifyLicenseV2 = licensing.verify;
-function loadLicense() {
-  try { if (fs.existsSync(LICENSE_FILE)) _license = verifyLicenseV2(fs.readFileSync(LICENSE_FILE, 'utf8')); }
-  catch(e) { _license = null; }
+const licensing = createLicensing({ buildDate: BUILD_DATE });
+async function loadLicense() {
+  _license = null;
+  try {
+    if (!fs.existsSync(LICENSE_FILE)) return null;
+    const r = await licensing.verify(fs.readFileSync(LICENSE_FILE, 'utf8'));
+    if (r.valid) _license = r;
+    else log('Installed license refused:', r.reason);
+  } catch (e) { log('Could not read the installed license:', e.message); }
   return _license;
+}
+// A license that expires while the app is open stops unlocking at once, without a restart.
+function licenseCurrent() {
+  const exp = _license?.payload.expires;
+  return !!_license && !(exp && new Date().toISOString().slice(0, 10) > exp);
 }
 // Hosted/web mode is never license-gated (it uses the trial system). Desktop is,
 // except in an unpackaged dev build (DESKTOP_DEV) so the app is testable locally.
-function isLicensed() { return (DESKTOP_MODE && !DESKTOP_DEV) ? !!(_license || loadLicense()) : true; }
+function isLicensed() { return (DESKTOP_MODE && !DESKTOP_DEV) ? licenseCurrent() : true; }
 
 // ── Intel ticker: EIA market prices, energy news, stock quotes ──
 // All results land in intel_cache (scope='global' for the standing boardroom
@@ -973,7 +980,7 @@ async function fetchEnergyNews() {
   for (const url of ENERGY_NEWS_FEEDS) {
     if (items.length >= 10) break;
     try {
-      const { status, body } = await httpsGet(url, { 'User-Agent': 'Meetintel/1.0 (board-member energy ticker)' });
+      const { status, body } = await httpsGet(url, { 'User-Agent': 'MinutesBoss/1.0' });
       if (status !== 200) continue;
       items.push(...parseRssItems(body).slice(0, 6));
     } catch(e) { log('Energy news feed failed:', url, e.message); }
@@ -1003,6 +1010,8 @@ const server = http.createServer(async (req, res) => {
     const contentType = (ext === '.js' || ext === '.mjs' || ext === '.cjs') ? 'application/javascript; charset=utf-8'
       : ext === '.json' ? 'application/json; charset=utf-8'
       : ext === '.wasm' ? 'application/wasm'
+      : ext === '.css' ? 'text/css; charset=utf-8'
+      : ext === '.woff2' ? 'font/woff2'
       : 'application/octet-stream';
     try {
       const data = fs.readFileSync(filePath);
@@ -1020,6 +1029,12 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && CONSENT_SCRIPTS.has(url)) {
     res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end(fs.readFileSync(path.join(__dirname, url.slice(1))));
+  }
+
+  // The icon font, shipped with the app so the page waits on no outside host to draw.
+  if (req.method === 'GET' && url.startsWith('/vendor/tabler-icons/')) {
+    return serveVendorFile(decodeURIComponent(url.slice('/vendor/tabler-icons/'.length)),
+      path.join(__dirname, 'vendor', 'tabler-icons'));
   }
 
   // Local Piper TTS (client-side WASM) — the library itself still fetches the
@@ -1063,21 +1078,23 @@ const server = http.createServer(async (req, res) => {
   // always "licensed" (trial system handles access there).
   if (req.method === 'GET' && url === '/license/status') {
     if (!DESKTOP_MODE) return json(res, 200, { licensed: true, mode: 'web' });
-    const lic = _license || loadLicense();
-    return json(res, 200, lic
-      ? { licensed: true, plan: lic.plan, email: lic.email || null, updatesUntil: lic.updatesUntil || null }
-      : { licensed: false });
+    if (!_license) await loadLicense();
+    if (!licenseCurrent()) return json(res, 200, { licensed: false });
+    const p = _license.payload;
+    return json(res, 200, { licensed: true, edition: p.edition, addons: p.addons, seats: p.seats,
+      updatesUntil: p.updates_until, expires: p.expires, message: _license.message });
   }
 
   // Activate a desktop license (public in desktop mode; verifies Ed25519, stores it).
+  // Accepts a pasted key or the text of a .license file.
   if (req.method === 'POST' && url === '/license/activate' && DESKTOP_MODE) {
     const body = JSON.parse(await readBody(req));
-    const lic = verifyLicenseV2(body.key || '');
-    if (!lic) return json(res, 400, { error: 'Invalid or unrecognized license key.' });
-    try { fs.writeFileSync(LICENSE_FILE, (body.key || '').trim()); } catch(e) { return json(res, 500, { error: 'Could not save license.' }); }
-    _license = lic;
-    log('Desktop license activated:', lic.plan, lic.email || '');
-    return json(res, 200, { ok: true, plan: lic.plan });
+    const r = await licensing.verify(body.key);
+    if (!r.valid) return json(res, 400, { error: r.message, reason: r.reason });
+    try { fs.writeFileSync(LICENSE_FILE, String(body.key).trim()); } catch(e) { return json(res, 500, { error: 'Could not save license.' }); }
+    _license = r;
+    log('Desktop license activated:', r.payload.edition, r.payload.license_id);
+    return json(res, 200, { ok: true, edition: r.payload.edition, message: r.message });
   }
 
   if (req.method === 'POST' && url === '/auth/register') {
@@ -1145,63 +1162,13 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'POST' && url === '/auth/logout') {
-    const m = (req.headers.cookie || '').match(/meetintel_sid=([a-f0-9]{64})/);
+    const m = (req.headers.cookie || '').match(/minutesboss_sid=([a-f0-9]{64})/);
     if (m) sessions.delete(m[1]);
     clearSessionCookie(res, req);
     return json(res, 200, { ok: true });
   }
 
-  // ── Checkout + Stripe webhook (public) ───────────────────────
-  if (req.method === 'POST' && url === '/checkout/create') {
-    const body = JSON.parse(await readBody(req));
-    const stripeKey = loadEnvVar('STRIPE_SECRET_KEY');
-    if (!stripeKey) return json(res, 500, { error: 'Stripe not configured' });
-    // Never take a payment that cannot be fulfilled.
-    if (!licensing.signingReady()) return json(res, 503, { error: 'Checkout is not available yet' });
-    try {
-      const Stripe = require('stripe');
-      const stripe = Stripe(stripeKey);
-      const isAnnual = body.plan === 'annual';
-      const session = await stripe.checkout.sessions.create({
-        mode: isAnnual ? 'subscription' : 'payment',
-        metadata: { product: CHECKOUT_PRODUCT },
-        line_items: [{ price_data: {
-          currency: 'usd',
-          product_data: { name: isAnnual ? 'Meetintel Annual License' : 'Meetintel Lifetime License' },
-          unit_amount: isAnnual ? 2995 : 11900,
-          ...(isAnnual ? { recurring: { interval: 'year' } } : {})
-        }, quantity: 1 }],
-        success_url: `${PUBLIC_URL}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${PUBLIC_URL}/checkout/cancel`
-      });
-      return json(res, 200, { url: session.url });
-    } catch(e) { return json(res, 500, { error: e.message }); }
-  }
-
-  if (req.method === 'GET' && url.startsWith('/checkout/success')) {
-    const params = new URLSearchParams(req.url.split('?')[1] || '');
-    const sessionId = params.get('session_id') || '';
-    const stripeKey = loadEnvVar('STRIPE_SECRET_KEY');
-    let licenseKey = '', planType = 'lifetime';
-    if (stripeKey && sessionId) {
-      try {
-        const Stripe = require('stripe');
-        const session = await Stripe(stripeKey).checkout.sessions.retrieve(sessionId);
-        const issued = licensing.issueForCheckout(session);
-        if (issued) ({ key: licenseKey, plan: planType } = issued);
-      } catch(e) { log('Stripe success error:', e.message); }
-    }
-    const html = fs.readFileSync(path.join(__dirname, 'success.html'), 'utf8')
-      .replace('{{LICENSE_KEY}}', licenseKey)
-      .replace('{{PLAN_TYPE}}', planType === 'annual' ? 'Annual' : 'Lifetime');
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    return res.end(html);
-  }
-
-  if (req.method === 'GET' && url === '/checkout/cancel') {
-    res.writeHead(302, { 'Location': '/landing#pricing' }); return res.end();
-  }
-
+  // ── Stripe webhook (public) ──────────────────────────────────
   if (req.method === 'POST' && url === '/stripe/webhook') {
     const rawBody = await readRawBody(req);
     const webhookSecret = loadEnvVar('STRIPE_WEBHOOK_SECRET');
@@ -1280,7 +1247,7 @@ const server = http.createServer(async (req, res) => {
   // These routes mint licences and take over accounts: only the configured admin account may use
   // them. Unset means nobody.
   if (url === '/admin' || url.startsWith('/admin/')) {
-    const adminEmail = (process.env.MEETEOR_ADMIN_EMAIL || loadEnvVar('MEETEOR_ADMIN_EMAIL')).trim().toLowerCase();
+    const adminEmail = (process.env.MINUTESBOSS_ADMIN_EMAIL || loadEnvVar('MINUTESBOSS_ADMIN_EMAIL')).trim().toLowerCase();
     if (!adminEmail || user.email !== adminEmail) return json(res, 403, { error: 'Administrator access required' });
   }
 
@@ -1307,7 +1274,7 @@ const server = http.createServer(async (req, res) => {
     const paid = db.exec("SELECT COUNT(*) FROM users WHERE tier='paid'")[0]?.values[0][0] || 0;
     let dbSize = 0; try { dbSize = fs.statSync(DB_FILE).size; } catch(e) {}
     return json(res, 200, { meetings: mtg, cards: crd, docs: doc, users: usr, paidUsers: paid, dbSize,
-      stripeConfigured: !!loadEnvVar('STRIPE_SECRET_KEY'), licenseSigningReady: licensing.signingReady(),
+      stripeConfigured: !!loadEnvVar('STRIPE_SECRET_KEY'),
       uptime: Math.round(process.uptime()) });
   }
 
@@ -1329,26 +1296,12 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, { ok: true });
   }
 
-  if (req.method === 'POST' && url === '/admin/grant-license') {
-    const body = JSON.parse(await readBody(req));
-    const plan = body.licenseType === 'annual' ? 'annual' : 'lifetime';
-    const target = dbGet('SELECT id, email FROM users WHERE id = ?', [parseInt(body.targetUserId, 10) || 0]);
-    if (!target) return json(res, 404, { error: 'User not found' });
-    let key;
-    try { key = licensing.issue({ plan, email: target.email }); }
-    catch(e) { return json(res, 503, { error: e.message }); }
-    db.run('UPDATE users SET tier=\'paid\', license_key=?, license_type=? WHERE id=?', [key, plan, target.id]);
-    saveDb();
-    return json(res, 200, { ok: true, key });
-  }
-
   if (req.method === 'GET' && url === '/admin/config') {
     const sk = loadEnvVar('STRIPE_SECRET_KEY');
     const wh = loadEnvVar('STRIPE_WEBHOOK_SECRET');
     return json(res, 200, {
       stripeKey: sk ? sk.substring(0, 7) + '...' + sk.slice(-4) : '',
-      webhookSecret: wh ? wh.substring(0, 6) + '...' : '',
-      licenseSigningReady: licensing.signingReady()
+      webhookSecret: wh ? wh.substring(0, 6) + '...' : ''
     });
   }
 
@@ -1359,16 +1312,10 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, { ok: true });
   }
 
-  if (req.method === 'POST' && url === '/admin/generate-key') {
-    const body = JSON.parse(await readBody(req));
-    try { return json(res, 200, { key: licensing.issue({ plan: body.type === 'annual' ? 'annual' : 'lifetime' }) }); }
-    catch(e) { return json(res, 503, { error: e.message }); }
-  }
-
   if (req.method === 'POST' && url === '/admin/verify-key') {
     const body = JSON.parse(await readBody(req));
-    const info = verifyLicenseV2(body.key || '');
-    return json(res, 200, info ? { valid: true, ...info } : { valid: false });
+    const r = await licensing.verify(body.key);
+    return json(res, 200, { valid: r.valid, reason: r.reason, message: r.message, payload: r.payload });
   }
 
   // ── user settings ────────────────────────────────────────────
@@ -1496,11 +1443,11 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'POST' && url === '/license/activate') {
     const body = JSON.parse(await readBody(req));
-    const info = verifyLicenseV2(body.key || '');
-    if (!info) return json(res, 400, { error: 'Invalid license key' });
-    db.run('UPDATE users SET tier=\'paid\', license_key=?, license_type=? WHERE id=?', [body.key.trim(), info.plan, userId]);
+    const r = await licensing.verify(body.key);
+    if (!r.valid) return json(res, 400, { error: r.message, reason: r.reason });
+    db.run('UPDATE users SET tier=\'paid\', license_key=?, license_type=? WHERE id=?', [String(body.key).trim(), r.payload.edition, userId]);
     saveDb();
-    return json(res, 200, { ok: true, type: info.plan });
+    return json(res, 200, { ok: true, type: r.payload.edition, message: r.message });
   }
 
   if (req.method === 'GET' && url === '/trial/status') {
@@ -1844,7 +1791,7 @@ const server = http.createServer(async (req, res) => {
     const scope = projectFilterFrom(queryParams.get('project'));
     if (scope.error) return json(res, scope.error.status, scope.error.body);
     const all = meetingTools.collectTodos(accountMeetings(userId, scope.filter), { includeDone });
-    const today = meetingTools.todayFrom(queryParams.get('today') || req.headers['x-meeteor-today']);
+    const today = meetingTools.todayFrom(queryParams.get('today') || req.headers['x-minutesboss-today']);
     const items = meetingTools.arrangeTodos(all, { today, owner: queryParams.get('owner') || '', overdueOnly: queryParams.get('overdue') === '1' });
     return json(res, 200, { items, today, owners: meetingTools.ownersOf(all), has_unassigned: all.some(i => !i.owner) });
   }
@@ -2043,9 +1990,9 @@ const server = http.createServer(async (req, res) => {
     let meta = null;
     try {
       const parsed = JSON.parse(body);
-      if (parsed && parsed.meeteor !== undefined) {
-        const ask = parsed.meeteor && typeof parsed.meeteor === 'object' ? parsed.meeteor : {};
-        delete parsed.meeteor;
+      if (parsed && parsed.minutesboss !== undefined) {
+        const ask = parsed.minutesboss && typeof parsed.minutesboss === 'object' ? parsed.minutesboss : {};
+        delete parsed.minutesboss;
         const project = Number.isInteger(ask.projectId) ? projectMemory.projectRow(userId, ask.projectId) : null;
         if (project) {
           const extra = [];
@@ -2068,7 +2015,7 @@ const server = http.createServer(async (req, res) => {
     const reply = result => {
       let out = result.body;
       if (meta && result.status === 200) {
-        try { out = JSON.stringify({ ...JSON.parse(out), meeteor: meta }); } catch (_) { /* unchanged */ }
+        try { out = JSON.stringify({ ...JSON.parse(out), minutesboss: meta }); } catch (_) { /* unchanged */ }
       }
       res.writeHead(result.status, { 'Content-Type': 'application/json' });
       return res.end(out);
@@ -2332,15 +2279,18 @@ const serverReady = new Promise((resolve, reject) => {
       const localControlNotice = localControl.startupNotice();
       if (localControlNotice) log(localControlNotice);
       runOrphanSweep();   // only once the port is ours, so a second copy never sweeps
-      log(`Meetintel v${VERSION} build ${BUILD} running at http://${HOST}:${PORT}`);
+      log(`MinutesBoss v${VERSION} build ${BUILD} running at http://${HOST}:${PORT}`);
       resolve();
       // Spawn the inference worker now so Whisper/embedder are warm (it logs
       // 'Inference worker ready' itself) before the first real request needs them.
       _inferenceWorker = spawnInferenceWorker();
-      // Board-room ticker: EIA prices refresh every 4h, saved stock symbols every 5min.
-      // Background jobs use the env-var/DEMO_KEY default (not tied to a request's user).
-      setTimeout(() => refreshMarketPrices(false, loadEnvVar('EIA_API_KEY') || 'DEMO_KEY').catch(e => log('EIA prewarm failed:', e.message)), 30_000);
-      setInterval(() => refreshMarketPrices(false, loadEnvVar('EIA_API_KEY') || 'DEMO_KEY').catch(e => log('EIA refresh failed:', e.message)), 4 * 60 * 60 * 1000);
+      // Market prices are requested in the background only when the operator set an EIA key of their own.
+      // Nothing is asked of eia.gov at start otherwise (the shared DEMO_KEY was used before, on every start).
+      if (loadEnvVar('EIA_API_KEY')) {
+        setTimeout(() => refreshMarketPrices(false, loadEnvVar('EIA_API_KEY')).catch(e => log('EIA prewarm failed:', e.message)), 30_000);
+        setInterval(() => refreshMarketPrices(false, loadEnvVar('EIA_API_KEY')).catch(e => log('EIA refresh failed:', e.message)), 4 * 60 * 60 * 1000);
+      }
+      // Saved stock symbols (none by default) refresh every 5 minutes.
       setTimeout(() => stockTicker.refreshConfigured(), 35_000);
       setInterval(() => stockTicker.refreshConfigured(), 5 * 60 * 1000);
     });

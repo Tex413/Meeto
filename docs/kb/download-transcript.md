@@ -1,6 +1,6 @@
 ---
 title: How do I download a meeting transcript?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [history, transcript, export]
 applies_to: History, Download transcript button

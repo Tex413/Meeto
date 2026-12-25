@@ -17,8 +17,8 @@ async function server(t, extraEnv = {}) {
     probe.listen(0, '0.0.0.0', () => { const p = probe.address().port; probe.close(() => resolve(p)); });
   });
   const env = { ...process.env };
-  for (const key of ['NODE_OPTIONS', 'PUBLIC_URL', 'APP_URL', 'DESKTOP_MODE', 'DESKTOP_DEV', 'MEETEOR_ADMIN_EMAIL', 'MEETEOR_LICENSE_SIGNING_PEM', 'LOCAL_CONTROL_TOKEN', 'LOCAL_CONTROL_ALLOW_TOKENLESS']) delete env[key];
-  Object.assign(env, { PORT: String(port), DATA_DIR: dataDir, FLOW_PROVIDER_LOG: path.join(dataDir, 'provider-requests.log'), MEETEOR_LIVE_WINDOW_SECONDS: '6' }, extraEnv);
+  for (const key of ['NODE_OPTIONS', 'PUBLIC_URL', 'APP_URL', 'DESKTOP_MODE', 'DESKTOP_DEV', 'MINUTESBOSS_ADMIN_EMAIL', 'MINUTESBOSS_LICENSE_SIGNING_PEM', 'LOCAL_CONTROL_TOKEN', 'LOCAL_CONTROL_ALLOW_TOKENLESS']) delete env[key];
+  Object.assign(env, { PORT: String(port), DATA_DIR: dataDir, FLOW_PROVIDER_LOG: path.join(dataDir, 'provider-requests.log'), MINUTESBOSS_LIVE_WINDOW_SECONDS: '6' }, extraEnv);
   let output = '';
   let child = null;
   let exit = null;
@@ -67,7 +67,7 @@ async function server(t, extraEnv = {}) {
 // capture/voice synthesis are verified separately; this checks their orchestration.
 const PROJECT_HELPERS = ['projectScopeValue', 'projectScopeName', 'loadProjects', 'renderProjectControls', 'setMeetingProjectSelect',
   // The live page's project helpers: what the cards and answers send about the project, and the labels they get back.
-  'esc', 'fmtDay', 'liveProjectId', 'projectMeeteor', 'noteMemory', 'renderMemoryUsed', 'sourcesFromAnswer', 'attachCardSources', 'sourceLine', 'setStripOpen', 'loadLastTime', 'carriedLabel',
+  'esc', 'fmtDay', 'liveProjectId', 'projectMinutesBoss', 'noteMemory', 'renderMemoryUsed', 'sourcesFromAnswer', 'attachCardSources', 'sourceLine', 'setStripOpen', 'loadLastTime', 'carriedLabel',
   // Owner and due date helpers used by the to-do screens.
   'escAttr', 'todayLocal', 'fmtDue', 'dueBadge', 'todoMetaHtml', 'ownerDueText', 'ownerDueSuffix', 'renderHistoryTodos', 'saveHistoryTodoField', 'extractSystemPrompt', 'meetingDayForExtract', 'parseExtractedTodos', 'openTodosQuery', 'saveOpenTodoField', 'setTodoFilter'];
 function browserFunctions(names, globals = {}) {

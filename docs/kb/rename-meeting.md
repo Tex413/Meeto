@@ -1,13 +1,13 @@
 ---
 title: How do I rename a meeting?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [history, rename, title]
 applies_to: History, meeting detail
 ---
 
 ## Short answer
-Open the meeting in **History**, select **Rename**, type the new title and select **Save title**. The new title shows in the list, in search results, in the names of downloaded files and in the sources of an answer to [Ask your past meetings](ask-past-meetings.md). It is kept when you restart Meeteor.
+Open the meeting in **History**, select **Rename**, type the new title and select **Save title**. The new title shows in the list, in search results, in the names of downloaded files and in the sources of an answer to [Ask your past meetings](ask-past-meetings.md). It is kept when you restart MinutesBoss.
 
 ## Steps
 1. Select **History** and open the meeting.

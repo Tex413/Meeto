@@ -1,70 +1,82 @@
 'use strict';
 
-// Runs the real server.js with a synthetic keypair and a fake Stripe. The preload swaps the
-// embedded public key only inside these child processes; the product has no such override.
+// Format 1 keys: license.js is checked with the published TEST keyring, and the real server.js is
+// started in desktop mode with that keyring swapped in only inside the child process.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const crypto = require('node:crypto');
 const fs = require('node:fs');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
-const { spawn, spawnSync } = require('node:child_process');
-const { createLicensing } = require('../license');
+const { spawn } = require('node:child_process');
+const { createLicensing, KEYRING, PRODUCT, EARLIER_PRODUCTS } = require('../license.js');
+const fixtures = require('./fixtures/minutesboss-test-keys.json');
 
 const SERVER = path.join(__dirname, '..', 'server.js');
-const pemOptions = {
-  publicKeyEncoding: { type: 'spki', format: 'pem' },
-  privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
-};
-const pair = crypto.generateKeyPairSync('ed25519', pemOptions);
-const otherPair = crypto.generateKeyPairSync('ed25519', pemOptions);
+const BUILD_DATE = '2026-12-21';
+const testLicensing = () => createLicensing({ keys: fixtures.keys, buildDate: BUILD_DATE });
+// Flips one character in the signed part of the key.
+const tamper = key => key.slice(0, 60) + (key[60] === 'A' ? 'B' : 'A') + key.slice(61);
 
-const paid = {
-  payment_status: 'paid',
-  status: 'complete',
-  mode: 'payment',
-  created: 1795000000,
-  metadata: { product: 'meetintel' },
-  customer_details: { email: 'buyer@example.com' },
-};
-const SESSIONS = {
-  cs_paid: paid,
-  cs_annual: { ...paid, mode: 'subscription' },
-  cs_unpaid: { ...paid, payment_status: 'unpaid' },
-  cs_open: { ...paid, payment_status: 'unpaid', status: 'open' },
-  cs_foreign: { ...paid, metadata: {} },
-};
+test('the product trusts only k2026, for minutesboss and its one earlier license id', () => {
+  assert.equal(PRODUCT, 'minutesboss');
+  assert.deepEqual(EARLIER_PRODUCTS, ['verbatimely']);
+  assert.deepEqual(KEYRING, { k2026: '05201544544187f72927019901cdad567ffdf85a33984bd2254464b1c63261b2' });
+});
 
+test('a valid minutesboss key unlocks and carries its edition and add-ons', async () => {
+  const result = await testLicensing().verify(fixtures.valid);
+  assert.equal(result.valid, true, result.message);
+  assert.equal(result.payload.product, 'minutesboss');
+  const addon = await testLicensing().verify(fixtures.addon);
+  assert.equal(addon.valid, true, addon.message);
+  assert.ok(addon.payload.addons.length > 0);
+});
+
+test('a key for another product is refused', async () => {
+  const result = await testLicensing().verify(fixtures.other_product);
+  assert.equal(result.valid, false);
+  assert.equal(result.reason, 'wrong_product');
+  // The license id is internal: the refusal a customer reads must not print it.
+  assert.doesNotMatch(result.message, new RegExp(PRODUCT, 'i'));
+});
+
+test('a tampered key is refused', async () => {
+  const result = await testLicensing().verify(tamper(fixtures.valid));
+  assert.equal(result.valid, false);
+  assert.notEqual(result.reason, 'valid');
+});
+
+test('expired keys and keys whose updates ended before the build are refused', async () => {
+  assert.equal((await testLicensing().verify(fixtures.expired)).reason, 'expired');
+  assert.equal((await testLicensing().verify(fixtures.updates_ended)).reason, 'updates_ended');
+});
+
+test('empty input and keys signed by an unknown key id are refused', async () => {
+  assert.equal((await testLicensing().verify('')).valid, false);
+  assert.equal((await testLicensing().verify(undefined)).valid, false);
+  // The shipped keyring does not know the published test key.
+  const result = await createLicensing({ buildDate: BUILD_DATE }).verify(fixtures.valid);
+  assert.equal(result.valid, false);
+  assert.equal(result.reason, 'unknown_key');
+});
+
+// A preload that gives license.js the TEST keyring; the product has no such override.
 const PRELOAD = `
-const crypto = require('crypto');
 const Module = require('module');
-const sessions = ${JSON.stringify(SESSIONS)};
-const realCreatePublicKey = crypto.createPublicKey;
-crypto.createPublicKey = input => realCreatePublicKey(
-  typeof input === 'string' && input.includes('BEGIN PUBLIC KEY') ? process.env.TEST_PUBLIC_PEM : input);
-// Keep the inference worker from loading or downloading models.
-require('worker_threads').Worker = class extends require('events') {
-  postMessage({ id, type }) {
-    if (type === 'transcribe') setImmediate(() => this.emit('message', {
-      id, result: { text: 'Synthetic licensed meeting transcript.' }
-    }));
-  }
-};
+const keys = ${JSON.stringify(fixtures.keys)};
+require('worker_threads').Worker = class extends require('events') { postMessage() {} };
 const load = Module._load;
 Module._load = function (request, ...rest) {
-  if (request !== 'stripe') return load.call(this, request, ...rest);
-  return () => ({ checkout: { sessions: {
-    retrieve: async id => { if (!sessions[id]) throw new Error('No such session'); return sessions[id]; },
-    create: async () => ({ url: 'https://checkout.invalid/session' }),
-  } } });
+  const loaded = load.call(this, request, ...rest);
+  if (request !== './license.js') return loaded;
+  return { ...loaded, createLicensing: options => loaded.createLicensing({ ...options, keys }) };
 };
 `;
 
 function freePort() {
   return new Promise(resolve => {
     const probe = net.createServer();
-    // Match server.js: wildcard listeners reserve the port across local interfaces.
     probe.listen(0, '0.0.0.0', () => {
       const { port } = probe.address();
       probe.close(() => resolve(port));
@@ -72,136 +84,87 @@ function freePort() {
   });
 }
 
-async function startServer(t, extraEnv = {}, initialPort = null) {
-  const dir = fs.mkdtempSync(path.join(testTempRoot(), 'meeteor-license-'));
-  // .cjs: a "type": "module" package.json above the temp directory must not change how this loads.
+async function startServer(t, { testKeyring = true, desktop = true, port: wantedPort, extraEnv = {} } = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'minutesboss-license-'));
   const preload = path.join(dir, 'preload.cjs');
   fs.writeFileSync(preload, PRELOAD);
-  fs.writeFileSync(path.join(dir, '.env'), 'STRIPE_SECRET_KEY=fake\n');
-  let port = initialPort || await freePort();
-  const env = { ...process.env, DATA_DIR: dir, TEST_PUBLIC_PEM: pair.publicKey };
-  delete env.DESKTOP_MODE;
+  let port = wantedPort || await freePort();
+  const env = { ...process.env, DATA_DIR: dir, PORT: String(port) };
   delete env.DESKTOP_DEV;
-  delete env.MEETEOR_LICENSE_SIGNING_PEM;
-  delete env.MEETEOR_ADMIN_EMAIL;
+  delete env.DESKTOP_MODE;
+  delete env.MINUTESBOSS_ADMIN_EMAIL;
+  Object.assign(env, desktop ? { DESKTOP_MODE: '1' } : {}, extraEnv);
+  const args = testKeyring ? ['-r', preload, SERVER] : ['-r', path.join(dir, 'noop.cjs'), SERVER];
+  if (!testKeyring) fs.writeFileSync(path.join(dir, 'noop.cjs'), PRELOAD.split('\n').filter(l => l.includes('Worker')).join('\n'));
   let child;
   let exited;
   t.after(async () => {
-    if (child && exited) {
+    if (child) {
       child.kill();
       await exited;
     }
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   });
   let output = '';
+  // A port can be taken between choosing it and listening on it: pick another and start again.
   while (true) {
-    child = spawn(process.execPath, ['-r', preload, SERVER], {
-      env: { ...env, PORT: String(port), ...extraEnv },
-    });
+    output = '';
+    child = spawn(process.execPath, args, { env: { ...env, PORT: String(port) } });
     exited = new Promise(resolve => child.once('exit', resolve));
     const started = await new Promise((resolve, reject) => {
-      let settled = false;
-      const timer = setTimeout(() => {
-        if (!settled) { settled = true; reject(new Error(`server did not start: ${output}`)); }
-      }, 20000);
+      const timer = setTimeout(() => reject(new Error(`server did not start: ${output}`)), 20000);
       child.stdout.on('data', chunk => {
         output += chunk;
-        if (!settled && output.includes('running at')) { settled = true; clearTimeout(timer); resolve(true); }
+        if (output.includes('running at')) { clearTimeout(timer); resolve(true); }
       });
       child.stderr.on('data', chunk => { output += chunk; });
-      child.once('exit', () => {
-        if (!settled) { settled = true; clearTimeout(timer); resolve(false); }
-      });
+      child.once('exit', () => { clearTimeout(timer); resolve(false); });
     });
     if (started) break;
     if (!output.includes('EADDRINUSE')) throw new Error(`server exited before starting: ${output}`);
     port = await freePort();
-    output = '';
   }
-  const base = `http://127.0.0.1:${port}`;
-  const request = async (url, { body, cookie } = {}) => {
-    const res = await fetch(base + url, {
+  const request = async (url, body, cookie) => {
+    const res = await fetch(`http://127.0.0.1:${port}${url}`, {
       method: body ? 'POST' : 'GET',
-      headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) },
+      headers: cookie ? { cookie } : {},
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(10000),
     });
-    return { status: res.status, text: await res.text(), cookie: (res.headers.get('set-cookie') || '').split(';')[0] };
+    const sessionCookie = (res.headers.get('set-cookie') || '').split(';')[0];
+    return { status: res.status, json: await res.json().catch(() => null), cookie: sessionCookie };
   };
-  return { request, dataDir: dir, output: () => output };
+  return { request, dir, port: () => port, output: () => output };
 }
 
-test('the shipped signing CLI mints a key that unlocks consented desktop transcription; web needs no licence', async t => {
-  const cliRoot = fs.mkdtempSync(path.join(testTempRoot(), 'license-cli-'));
-  t.after(() => fs.rmSync(cliRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
-  fs.mkdirSync(path.join(cliRoot, 'tools'));
-  fs.mkdirSync(path.join(cliRoot, 'keys'));
-  const shipped = path.join(__dirname, '..', 'tools', 'sign-license.js');
-  const copied = path.join(cliRoot, 'tools', 'sign-license.js');
-  // The utility resolves its private key relative to __dirname. An exact copy
-  // preserves its real CLI contract without ever touching the owner's keys/.
-  fs.copyFileSync(shipped, copied);
-  assert.deepEqual(fs.readFileSync(copied), fs.readFileSync(shipped));
-  const missing = spawnSync(process.execPath, [copied, 'lifetime'], { encoding: 'utf8', windowsHide: true });
-  assert.equal(missing.status, 1);
-  assert.match(missing.stderr, /Missing keys\/license-private.pem/);
-  fs.writeFileSync(path.join(cliRoot, 'keys', 'license-private.pem'), pair.privateKey);
-  const minted = spawnSync(process.execPath, [copied, 'lifetime', 'cli-buyer@example.invalid', '365'], {
-    encoding: 'utf8', windowsHide: true,
-  });
-  assert.equal(minted.status, 0, minted.stderr);
-  const key = minted.stdout.trim();
-  assert.match(key, /^MEETINTEL2-[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/);
-  const verified = createLicensing({ publicKey: pair.publicKey, env: {} }).verify(key);
-  assert.equal(verified.plan, 'lifetime');
-  assert.equal(verified.email, 'cli-buyer@example.invalid');
-  const updateWindow = new Date(verified.updatesUntil) - new Date(verified.purchasedAt);
-  // The CLI reads the clock twice; allow the milliseconds between those reads.
-  assert.ok(updateWindow >= 365 * 86400000 && updateWindow < 365 * 86400000 + 1000);
+test('the desktop app stays locked without a key and unlocks with a valid minutesboss key', async t => {
+  const app = await startServer(t);
+  assert.equal((await app.request('/license/status')).json.licensed, false);
+  const res = await app.request('/license/activate', { key: fixtures.valid });
+  assert.equal(res.status, 200, JSON.stringify(res.json));
+  const status = (await app.request('/license/status')).json;
+  assert.equal(status.licensed, true);
+  assert.ok(status.edition);
+  assert.ok(fs.existsSync(path.join(app.dir, 'license.key')));
+});
 
-  const desktop = await startServer(t, { DESKTOP_MODE: '1' });
-  const audio = Buffer.from(new Float32Array(1600).buffer).toString('base64');
-  assert.equal(JSON.parse((await desktop.request('/license/status')).text).licensed, false);
-  let transcribed = await desktop.request('/transcribe', { body: { audio, sampleRate: 16000 } });
-  assert.equal(transcribed.status, 402);
-  assert.equal(JSON.parse(transcribed.text).error, 'license_required');
-  const foreign = createLicensing({ publicKey: otherPair.publicKey, env: { MEETEOR_LICENSE_SIGNING_PEM: otherPair.privateKey } }).issue({ plan: 'lifetime' });
-  for (const invalid of ['', 'unknown-license', 'MEETINTEL2-bad.bad', foreign, key.replace('MEETINTEL2-', 'MEETINTEL2-A')]) {
-    const rejected = await desktop.request('/license/activate', { body: { key: invalid } });
-    assert.equal(rejected.status, 400, 'malformed, tampered or unknown-signer key must be refused');
-    assert.equal(JSON.parse((await desktop.request('/license/status')).text).licensed, false);
+test('the desktop app refuses a tampered key and a key for another product', async t => {
+  const app = await startServer(t);
+  for (const key of [tamper(fixtures.valid), fixtures.other_product, 'not a key', '']) {
+    const res = await app.request('/license/activate', { key });
+    assert.equal(res.status, 400, key);
+    assert.ok(res.json.error);
+    assert.doesNotMatch(res.json.error, new RegExp(PRODUCT, 'i'), key);
   }
-  assert.equal((await desktop.request('/license/activate', { body: { key } })).status, 200);
-  assert.equal(fs.readFileSync(path.join(desktop.dataDir, 'license.key'), 'utf8'), key);
-  assert.equal(JSON.parse((await desktop.request('/license/status')).text).licensed, true);
-  assert.match((await desktop.request('/')).text, /id="startMeetingBtn"/);
+  assert.equal((await app.request('/license/status')).json.licensed, false);
+  assert.ok(!fs.existsSync(path.join(app.dir, 'license.key')));
+});
 
-  async function consentedTranscription(app, cookie) {
-    const start = await app.request('/meeting/start', { cookie, body: { title: 'License check meeting' } });
-    assert.equal(start.status, 200, start.text);
-    const meetingId = JSON.parse(start.text).id;
-    const preview = JSON.parse((await app.request(`/consent/preview?meetingId=${meetingId}&modes=microphone`, { cookie })).text);
-    const granted = await app.request('/consent/grant', { cookie, body: {
-      meetingId, modes: ['microphone'], wordingVersion: preview.wordingVersion, destinationKey: preview.destination.key,
-      confirmer: 'Synthetic host', announcedBy: 'speech', announcementRecorded: false, everyoneAgreed: true,
-    } });
-    assert.equal(granted.status, 200, granted.text);
-    const consentId = JSON.parse(granted.text).consentId;
-    return app.request('/transcribe', { cookie, body: { meetingId, consentId, audio, sampleRate: 16000 } });
-  }
-  transcribed = await consentedTranscription(desktop);
-  assert.equal(transcribed.status, 200, transcribed.text);
-  assert.equal(JSON.parse(transcribed.text).text, 'Synthetic licensed meeting transcript.');
-  assert.doesNotMatch(desktop.output(), /Synthetic licensed meeting transcript/);
-
-  const web = await startServer(t);
-  const registered = await web.request('/auth/register', { body: { email: 'web-license@example.invalid', password: 'synthetic-password' } });
-  assert.equal(registered.status, 200);
-  assert.deepEqual(JSON.parse((await web.request('/license/status')).text), { licensed: true, mode: 'web' });
-  const webTranscript = await consentedTranscription(web, registered.cookie);
-  assert.equal(webTranscript.status, 200, webTranscript.text);
-  assert.equal(JSON.parse(webTranscript.text).text, 'Synthetic licensed meeting transcript.');
-  assert.equal(fs.existsSync(path.join(web.dataDir, 'license.key')), false);
+test('the shipped keyring refuses a key made with the published test key', async t => {
+  const app = await startServer(t, { testKeyring: false });
+  const res = await app.request('/license/activate', { key: fixtures.valid });
+  assert.equal(res.status, 400);
+  assert.equal(res.json.reason, 'unknown_key');
 });
 
 test('an occupied selected port is replaced with a usable port', async t => {
@@ -209,106 +172,73 @@ test('an occupied selected port is replaced with a usable port', async t => {
   await new Promise(resolve => blocker.listen(0, '0.0.0.0', resolve));
   const occupiedPort = blocker.address().port;
   try {
-    const server = await startServer(t, signingEnv, occupiedPort);
-    assert.match(server.output(), /running at/);
-    assert.doesNotMatch(server.output(), new RegExp(`:${occupiedPort}(?:\\D|$)`));
+    const server = await startServer(t, { desktop: false, port: occupiedPort });
+    assert.notEqual(server.port(), occupiedPort);
+    assert.equal((await server.request('/version')).status, 200);
   } finally {
     await new Promise(resolve => blocker.close(resolve));
   }
 });
 
-async function successKey(server, sessionId) {
-  const res = await server.request(`/checkout/success?session_id=${sessionId}`);
-  assert.equal(res.status, 200);
-  return res.text.match(/<span id="keyText">(.*?)<\/span>/)[1];
-}
+const register = async (server, email) =>
+  (await server.request('/auth/register', { email, password: 'synthetic-pass' })).cookie;
 
-const signingEnv = { MEETEOR_LICENSE_SIGNING_PEM: pair.privateKey };
-
-test('a paid checkout key activates the desktop app', async t => {
-  const web = await startServer(t, signingEnv);
-  const desktop = await startServer(t, { DESKTOP_MODE: '1' });
-  for (const [id, plan] of [['cs_paid', 'lifetime'], ['cs_annual', 'annual']]) {
-    const key = await successKey(web, id);
-    assert.match(key, /^MEETINTEL2-/);
-    const res = await desktop.request('/license/activate', { body: { key } });
-    assert.equal(res.status, 200, res.text);
-    assert.equal(JSON.parse(res.text).plan, plan);
-    const status = JSON.parse((await desktop.request('/license/status')).text);
-    assert.equal(status.licensed, true);
-    assert.equal(status.email, 'buyer@example.com');
-  }
-});
-
-test('reloading the success page returns the same key', async t => {
-  const web = await startServer(t, signingEnv);
-  const first = await successKey(web, 'cs_paid');
-  await new Promise(resolve => setTimeout(resolve, 20));
-  assert.equal(await successKey(web, 'cs_paid'), first);
-  const payload = createLicensing({ publicKey: pair.publicKey, env: {} }).verify(first);
-  assert.equal(payload.purchasedAt, new Date(paid.created * 1000).toISOString());
-});
-
-test('unpaid, foreign and unknown sessions get no key', async t => {
-  const web = await startServer(t, signingEnv);
-  for (const id of ['cs_unpaid', 'cs_open', 'cs_foreign', 'cs_missing']) {
-    assert.equal(await successKey(web, id), '', id);
-  }
-});
-
-test('without a matching signing key nothing is issued and checkout takes no payment', async t => {
-  for (const extraEnv of [{}, { MEETEOR_LICENSE_SIGNING_PEM: otherPair.privateKey }]) {
-    const web = await startServer(t, extraEnv);
-    assert.equal(await successKey(web, 'cs_paid'), '');
-    const res = await web.request('/checkout/create', { body: { plan: 'lifetime' } });
-    assert.equal(res.status, 503);
-    assert.ok(!web.output().includes('PRIVATE KEY'));
-  }
-});
-
-test('a signing PEM with escaped newlines works and checkout opens', async t => {
-  const web = await startServer(t, { MEETEOR_LICENSE_SIGNING_PEM: pair.privateKey.replace(/\n/g, '\\n') });
-  assert.match(await successKey(web, 'cs_paid'), /^MEETINTEL2-/);
-  assert.equal((await web.request('/checkout/create', { body: { plan: 'annual' } })).status, 200);
-});
-
-test('only the configured admin can mint licences, and the keys verify', async t => {
-  const web = await startServer(t, { ...signingEnv, MEETEOR_ADMIN_EMAIL: 'Admin@example.com' });
-  const register = async email =>
-    (await web.request('/auth/register', { body: { email, password: 'synthetic-pass' } })).cookie;
-  const admin = await register('admin@example.com');
-  const user = await register('user@example.com');
-
-  for (const url of ['/admin/generate-key', '/admin/grant-license', '/admin/reset-password']) {
-    const res = await web.request(url, { cookie: user, body: { targetUserId: 2, newPassword: 'changed-pass' } });
-    assert.equal(res.status, 403, url);
-  }
-  assert.equal((await web.request('/admin/reset-links', { cookie: user })).status, 403);
-
-  const generated = JSON.parse((await web.request('/admin/generate-key', { cookie: admin, body: { type: 'annual' } })).text);
-  const checked = JSON.parse((await web.request('/admin/verify-key', { cookie: admin, body: { key: generated.key } })).text);
-  assert.equal(checked.valid, true);
-  assert.equal(checked.plan, 'annual');
-
-  const granted = JSON.parse((await web.request('/admin/grant-license',
-    { cookie: admin, body: { targetUserId: 2, licenseType: 'lifetime' } })).text);
-  assert.match(granted.key, /^MEETINTEL2-/);
-  const missing = await web.request('/admin/grant-license', { cookie: admin, body: { targetUserId: 999 } });
-  assert.equal(missing.status, 404);
-
-  const redeemed = await web.request('/license/activate', { cookie: user, body: { key: generated.key } });
-  assert.deepEqual(JSON.parse(redeemed.text), { ok: true, type: 'annual' });
+test('only the configured admin reaches the admin routes, and can verify a key', async t => {
+  const web = await startServer(t, { desktop: false, extraEnv: { MINUTESBOSS_ADMIN_EMAIL: 'Admin@example.com' } });
+  const admin = await register(web, 'admin@example.com');
+  const user = await register(web, 'user@example.com');
+  const reset = { targetUserId: 2, newPassword: 'changed-pass' };
+  assert.equal((await web.request('/admin/reset-password', reset, user)).status, 403);
+  assert.equal((await web.request('/admin/reset-links', undefined, user)).status, 403);
+  assert.equal((await web.request('/admin/verify-key', { key: fixtures.valid }, user)).status, 403);
+  const checked = await web.request('/admin/verify-key', { key: fixtures.valid }, admin);
+  assert.equal(checked.json.valid, true, JSON.stringify(checked.json));
+  const refused = await web.request('/admin/verify-key', { key: fixtures.other_product }, admin);
+  assert.equal(refused.json.reason, 'wrong_product');
 });
 
 test('admin routes are closed when no admin is configured', async t => {
-  const web = await startServer(t, signingEnv);
-  const { cookie } = await web.request('/auth/register',
-    { body: { email: 'user@example.com', password: 'synthetic-pass' } });
-  assert.equal((await web.request('/admin/generate-key', { cookie, body: { type: 'lifetime' } })).status, 403);
+  const web = await startServer(t, { desktop: false });
+  const user = await register(web, 'user@example.com');
+  assert.equal((await web.request('/admin/verify-key', { key: fixtures.valid }, user)).status, 403);
 });
 
-function testTempRoot() {
-  const root = path.join(__dirname, '..', 'data', 'test-tmp');
-  fs.mkdirSync(root, { recursive: true });
-  return root;
-}
+test('no MINUTESBOSS key path remains in the shipped code', () => {
+  const root = path.join(__dirname, '..');
+  for (const file of ['server.js', 'license.js', 'activate.html', 'admin.html', 'landing.html', 'index.html']) {
+    assert.doesNotMatch(fs.readFileSync(path.join(root, file), 'utf8'), /MINUTESBOSS2?-|MINUTESBOSS_LICENSE_SIGNING/, file);
+  }
+  assert.ok(!fs.existsSync(path.join(root, 'tools', 'sign-license.js')));
+});
+
+test('the activation screen and the packaged build carry the legal notices', () => {
+  const root = path.join(__dirname, '..');
+  assert.match(fs.readFileSync(path.join(root, 'activate.html'), 'utf8'), /&copy; 2026 Bandera Pass Labs\. All rights reserved\./);
+  const packaged = require('../package.json').build.files;
+  const excluded = packaged.indexOf('!**/*.{md,map}');
+  for (const file of ['LICENSE', 'NOTICE.md', 'THIRD_PARTY_NOTICES.md']) {
+    assert.ok(fs.existsSync(path.join(root, file)), file);
+    // A later pattern wins: the notices must come after the rule that drops Markdown files.
+    assert.ok(packaged.indexOf(file) > excluded, file + ' is packaged');
+  }
+});
+
+test('the license module is loaded by its full file name, so the LICENSE notice file cannot shadow it', () => {
+  // On Windows require('./license') finds the LICENSE text file first and the server fails to start.
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  assert.match(server, /require\('\.\/license\.js'\)/);
+  assert.doesNotMatch(server, /require\('\.\/license'\)/);
+});
+
+test('a key issued under the earlier license id still unlocks; one for another product does not', async t => {
+  const earlier = await testLicensing().verify(fixtures.earlier_id);
+  assert.equal(earlier.valid, true, earlier.message);
+  assert.equal(earlier.payload.product, 'verbatimely');
+  assert.equal((await testLicensing().verify(tamper(fixtures.earlier_id))).valid, false);
+  // With no earlier ids configured the same key is a different product's key.
+  const strict = createLicensing({ keys: fixtures.keys, earlierProducts: [], buildDate: BUILD_DATE });
+  assert.equal((await strict.verify(fixtures.earlier_id)).reason, 'wrong_product');
+  const app = await startServer(t);
+  assert.equal((await app.request('/license/activate', { key: fixtures.earlier_id })).status, 200);
+  assert.equal((await app.request('/license/status')).json.licensed, true);
+});

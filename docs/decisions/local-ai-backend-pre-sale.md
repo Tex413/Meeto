@@ -1,6 +1,6 @@
 # Is the LM Studio backend required before the first sale?
 
-Task #22753, written 2026-11-25. **Decision: yes.** Meeteor is not sold, or described as local, until the LM Studio
+Task #22753, written 2026-11-25. **Decision: yes.** MinutesBoss is not sold, or described as local, until the LM Studio
 backend ships and passes the gate below. The decision applies the owner's charter; it changes no price, code path or
 public page.
 

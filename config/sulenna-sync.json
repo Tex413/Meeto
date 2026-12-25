@@ -1,11 +1,11 @@
 {
-  "product": "Meeteor",
+  "product": "MinutesBoss",
   "version": "2.1.0",
   "tenantFile": "config/tenant.sulenna.json",
   "articleDir": "docs/kb",
   "exclude": ["README.md"],
   "answerChecks": [
-    { "question": "How do I get started with Meeteor?", "expectArticle": "getting-started" },
+    { "question": "How do I get started with MinutesBoss?", "expectArticle": "getting-started" },
     { "question": "Does my meeting data leave my computer?", "expectArticle": "data-privacy" },
     { "question": "What are the known limitations of this version?", "expectArticle": "known-limitations" },
     { "question": "How do I buy and activate a license?", "expectArticle": "activate-license" },
@@ -16,7 +16,7 @@
     { "question": "Why is no transcript appearing from my microphone with Whisper?", "expectArticle": "no-transcript" },
     { "question": "How do I fix \"Microphone access denied\"?", "expectArticle": "microphone-denied" },
     { "question": "Can I use LM Studio, Claude Code, Codex or a fully local setup?", "expectArticle": "local-ai-and-other-backends" },
-    { "question": "Can Meeteor write plans, documents or slides, cite sources or remember earlier meetings?", "expectArticle": "plans-documents-and-memory" },
+    { "question": "Can MinutesBoss write plans, documents or slides, cite sources or remember earlier meetings?", "expectArticle": "plans-documents-and-memory" },
     { "question": "How do I delete a past meeting?", "expectArticle": "delete-meeting" },
     { "question": "How do I connect Microsoft To Do and choose a list to send tasks?", "expectArticle": "microsoft-to-do" }
   ]

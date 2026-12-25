@@ -1,0 +1,23 @@
+Copyright (c) 2026 Bandera Pass Labs. All rights reserved.
+
+MinutesBoss is proprietary software. No licence to use, copy, modify, merge,
+publish, distribute, sublicense or sell copies of it, or of any part of it, is
+granted except under a written agreement with Bandera Pass Labs, including the end user
+licence agreement or terms of use that came with the copy or service you use.
+
+Unless that agreement says otherwise, you may not reverse engineer, decompile
+or disassemble MinutesBoss, remove or alter any copyright, trademark or licence
+notice, or use it to build a competing product, except where the law that
+applies to you gives you that right despite this restriction.
+
+Third-party components bundled with or required by MinutesBoss remain under
+their own licences; see THIRD_PARTY_NOTICES.md.
+
+MinutesBoss and the Bandera Pass Labs name and logos are trademarks of Bandera Pass Labs. Other
+names are the property of their owners.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+
+SPDX-License-Identifier: LicenseRef-BPL-Proprietary

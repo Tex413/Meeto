@@ -41,7 +41,7 @@ test('the note goes to the AI provider with live cards and answers like the Cont
   await ask(app, cookie, { projectId: other.id });
   assert.equal(app.sentToProvider().slice(mark + 1).join('\n').includes('TTM'), false);
   const bare = await app.request('POST', '/proxy', { max_tokens: 50, system: 'plain', messages: [{ role: 'user', content: 'hi' }] }, cookie);
-  assert.equal(bare.body.meeteor, undefined, 'a call that names no project is unchanged');
+  assert.equal(bare.body.minutesboss, undefined, 'a call that names no project is unchanged');
 });
 
 test('the live page lets the customer write and save the note', () => {

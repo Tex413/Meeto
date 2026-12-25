@@ -11,8 +11,8 @@ WIDTH = int(sys.argv[1]) if len(sys.argv) > 1 else 900
 PORT = 7613
 BASE = f'http://127.0.0.1:{PORT}'
 os.makedirs(os.path.join(ROOT, 'data'), exist_ok=True)
-data_dir = tempfile.mkdtemp(prefix='meeteor-drive3-', dir=os.path.join(ROOT, 'data'))
-env = dict(os.environ, PORT=str(PORT), DATA_DIR=data_dir, MEETEOR_LIVE_WINDOW_SECONDS='2')
+data_dir = tempfile.mkdtemp(prefix='minutesboss-drive3-', dir=os.path.join(ROOT, 'data'))
+env = dict(os.environ, PORT=str(PORT), DATA_DIR=data_dir, MINUTESBOSS_LIVE_WINDOW_SECONDS='2')
 for k in ('NODE_OPTIONS', 'PUBLIC_URL', 'APP_URL', 'DESKTOP_MODE', 'DESKTOP_DEV'):
     env.pop(k, None)
 server = subprocess.Popen(['node', '--require', os.path.join(ROOT, 'tests', 'fixtures', 'flow-provider-preload.js'),
