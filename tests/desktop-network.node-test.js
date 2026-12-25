@@ -47,6 +47,58 @@ test('hosted mode still accepts non-loopback connections', async t => {
   assert.equal(await connect('127.0.0.1', server.port), 'connected');
 });
 
+// What a web page in a browser on this machine would send, by DNS rebinding or a cross-site request.
+const WEB_PAGE_HEADERS = {
+  'rebound Host': { host: 'meet.example.com' },
+  'look-alike Host': { host: 'localhost.example.com' },
+  'cross-site Origin': { origin: 'https://evil.example.com' },
+  'opaque Origin': { origin: 'null' },
+  'cross-site fetch': { 'sec-fetch-site': 'cross-site' },
+};
+
+// JSON routes, routes that write their own headers, public routes and signed-in ones, and an unknown path.
+const DESKTOP_ROUTES = [
+  ['GET', '/'], ['GET', '/version'], ['GET', '/auth/status'], ['GET', '/license/status'], ['POST', '/license/activate'],
+  ['GET', '/speech-mute.js'], ['GET', '/api/local/events'], ['POST', '/api/local/start-recording'],
+  ['POST', '/api/local/stop-recording'], ['GET', '/meetings'], ['GET', '/meetings/export'], ['GET', '/admin'],
+  ['POST', '/settings'], ['OPTIONS', '/settings'], ['GET', '/no-such-route'],
+];
+
+test('desktop mode refuses web-page requests on every route', async t => {
+  const server = await startServer(t, { dataDir: tempDataDir(t), env: { DESKTOP_MODE: '1' } });
+
+  for (const [name, headers] of Object.entries(WEB_PAGE_HEADERS)) {
+    for (const [method, url] of DESKTOP_ROUTES) {
+      const res = await server.send(method, url, { headers });
+      assert.deepEqual([res.status, res.body], [403, { error: 'forbidden' }], `${name} ${method} ${url}`);
+      assert.equal(res.headers['access-control-allow-origin'], undefined, `${name} ${method} ${url}`);
+    }
+  }
+});
+
+test('desktop mode serves the app window and grants no other origin read access', async t => {
+  const server = await startServer(t, { dataDir: tempDataDir(t), env: { DESKTOP_MODE: '1' } });
+  const host = `localhost:${server.port}`;
+
+  for (const headers of [
+    { host, 'sec-fetch-site': 'none' }, // the window's first navigation
+    { host, origin: `http://${host}`, 'sec-fetch-site': 'same-origin' },
+  ]) {
+    for (const url of ['/', '/auth/status', '/meetings']) {
+      const res = await server.send('GET', url, { headers });
+      assert.equal(res.status, 200, url);
+      assert.equal(res.headers['access-control-allow-origin'], undefined, url);
+    }
+  }
+});
+
+test('hosted mode still serves requests addressed to its public name', async t => {
+  const server = await startServer(t, { dataDir: tempDataDir(t) });
+  const headers = { host: 'meet.example.com', origin: 'https://meet.example.com' };
+
+  assert.equal((await server.send('GET', '/version', { headers })).status, 200);
+});
+
 test('a busy port fails startup and leaves the process holding it running', async t => {
   const holder = http.createServer((req, res) => res.end('holder'));
   await new Promise(resolve => holder.listen(0, '127.0.0.1', resolve));
