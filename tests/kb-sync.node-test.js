@@ -253,13 +253,13 @@ test('--stage sends every article with only the service key; a repeat reuses the
   const env = { ...STAGE_ENV, AGENTA_ADMIN_KEY: KEY };
   assert.equal(await main(['--stage'], { env, fetchFn: agenta.fetchFn, log: (line) => lines.push(line) }), 0);
   for (const call of agenta.calls) {
-    assert.deepEqual([call.method, call.route, call.redirect], ['POST', '/api/lineup/tenants/meeteor/docs', 'error']);
+    assert.deepEqual([call.method, call.route, call.redirect], ['POST', '/api/lineup/tenants/minutesboss/docs', 'error']);
     assert.equal(call.headers['X-Agenta-Service-Key'], SERVICE_KEY);
     assert.equal(call.headers['X-Agenta-Admin-Key'], undefined);
   }
   const first = agenta.calls.flatMap((call) => call.body.articles.map((article) => article.id));
-  assert.deepEqual([...first].sort(), kbStems().map((stem) => `meeteor-${stem}`));
-  assert.ok(lines.includes(`Staged ${first.length} articles for tenant meeteor.`));
+  assert.deepEqual([...first].sort(), kbStems().map((stem) => `minutesboss-${stem}`));
+  assert.ok(lines.includes(`Staged ${first.length} articles for tenant minutesboss.`));
   assert.match(lines.at(-1), /operator must now approve the articles in the Sulenna console/);
   assert.equal(lines.join('\n').includes(SERVICE_KEY), false);
 
@@ -280,9 +280,9 @@ test('a rejected or unknown-tenant stage names the tenant and never shows the ke
     return error.message;
   };
   for (const status of [401, 403]) {
-    assert.match(await failure(answer(status)), /^service key rejected for tenant meeteor/);
+    assert.match(await failure(answer(status)), /^service key rejected for tenant minutesboss/);
   }
-  assert.match(await failure(answer(404)), /tenant meeteor was not found/);
+  assert.match(await failure(answer(404)), /tenant minutesboss was not found/);
   assert.match(await failure(answer(500)), /failed \(500\): bad \[key\]/);
   // Real fetch rejects this header value before connecting and quotes it in the error.
   const env = { AGENTA_URL: 'http://127.0.0.1:9', AGENTA_SERVICE_KEY: `${SERVICE_KEY}\nsecond-line` };
@@ -299,7 +299,7 @@ test('--stage is refused without a key, with a second mode or over remote http',
 
 test('--verify sends no key and lists each question that cites the wrong article', async () => {
   const { answerChecks } = loadSet().manifest;
-  const expected = new Map(answerChecks.map((c) => [c.question, `meeteor-${c.expectArticle}`]));
+  const expected = new Map(answerChecks.map((c) => [c.question, `minutesboss-${c.expectArticle}`]));
   const lines = [];
   const log = (line) => lines.push(line);
   const good = fakeAgenta({ cite: (question) => [expected.get(question)] });
@@ -307,13 +307,13 @@ test('--verify sends no key and lists each question that cites the wrong article
   assert.equal(await main(['--verify'], { env: keys, fetchFn: good.fetchFn, log }), 0);
   assert.equal(good.db.cases.length, answerChecks.length);
   for (const call of good.calls) {
-    assert.ok(call.route.startsWith('/api/public/meeteor/cases'));
+    assert.ok(call.route.startsWith('/api/public/minutesboss/cases'));
     assert.equal(call.headers['X-Agenta-Admin-Key'], undefined);
     assert.equal(call.headers['X-Agenta-Service-Key'], undefined);
   }
 
   const wrong = answerChecks[1].question;
-  const bad = fakeAgenta({ cite: (q) => [q === wrong ? 'meeteor-history' : expected.get(q)] });
+  const bad = fakeAgenta({ cite: (q) => [q === wrong ? 'minutesboss-history' : expected.get(q)] });
   lines.length = 0;
   const env = { AGENTA_URL: STAGE_ENV.AGENTA_URL };
   assert.equal(await main(['--verify'], { env, fetchFn: bad.fetchFn, log }), 1);

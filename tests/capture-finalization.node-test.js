@@ -45,6 +45,7 @@ function captureUi(t, overrides = {}, extraFunctions = []) {
     'isHallucinatedRepetition', ...extraFunctions,
   ], {
     Float32Array, AbortSignal,
+    _userSettings: { provider: 'openai' },
     setTimeout(callback, milliseconds) {
       const timer = setTimeout(callback, milliseconds);
       timers.add(timer);
