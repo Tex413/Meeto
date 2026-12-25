@@ -13,9 +13,13 @@
     "desktop": "electron main.js",
     "dist": "electron-builder --win",
     "dist:dir": "electron-builder --win --dir",
+<<<<<<< HEAD
     "models": "node scripts/fetch-models.js",
     "installer": "node scripts/fetch-models.js && electron-builder --win nsis",
     "build": "node --check consent-client.js && node --check consent-gate.js && node --check consent-prompt.js && node --check data-carry-over.js && node --check docs/validate-help.js && node --check document-context.js && node --check inference-worker.js && node --check license.js && node --check local-control.js && node --check log-redaction.js && node --check main.js && node --check mcp-server.js && node --check meeting-delete.js && node --check meeting-tools.js && node --check orphan-sweep.js && node --check preload.js && node --check project-memory.js && node --check scripts/consent-ui-run.js && node --check scripts/fetch-models.js && node --check scripts/installed-meeting-check.js && node --check scripts/kb-check-local.js && node --check scripts/kb-sync.js && node --check scripts/probe-outbound.js && node --check scripts/smoke-inference.js && node --check scripts/trademark-screen.js && node --check server.js && node --check speech-mute.js && node --check stock-ticker.js && node --check trial-cleanup.js",
+=======
+    "build": "node --check consent-client.js && node --check consent-gate.js && node --check consent-prompt.js && node --check docs/validate-help.js && node --check document-context.js && node --check inference-worker.js && node --check license.js && node --check lm-studio.js &&node --check local-control.js && node --check log-redaction.js && node --check main.js && node --check mcp-server.js && node --check meeting-delete.js && node --check meeting-tools.js && node --check orphan-sweep.js && node --check preload.js && node --check project-memory.js && node --check scripts/consent-ui-run.js && node --check scripts/kb-check-local.js && node --check scripts/kb-sync.js && node --check scripts/probe-outbound.js && node --check scripts/smoke-inference.js && node --check scripts/trademark-screen.js && node --check server.js && node --check speech-mute.js && node --check stock-ticker.js && node --check tools/sign-license.js && node --check trial-cleanup.js",
+>>>>>>> softboss/work
     "test": "node --test --test-concurrency=3 tests/*.node-test.js",
     "kb:sync": "node scripts/kb-sync.js",
     "kb:check": "node scripts/kb-check-local.js",
@@ -44,11 +48,14 @@
   },
   "overrides": {
     "app-builder-lib": {
-      "minimatch": "^11.0.1"
+      "minimatch": "^11.0.1",
+      "semver": "^7.8.6"
     },
     "@electron/universal": {
       "minimatch": "^11.0.1"
-    }
+    },
+    "plist": "^5.2.2",
+    "tar": "^8.1.12"
   },
   "build": {
     "appId": "com.banderapasslabs.minutesboss",

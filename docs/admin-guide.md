@@ -6,7 +6,8 @@ Supported application runtime: **2.1.0** (`GET /version`). The package is `minut
 
 - **Network exposure.** Outside desktop mode the server listens on all network interfaces. Anyone who can reach the web app can create an account. Compose publishes port 7432 on the host. Limit access with a firewall or private network.
 - **The desktop app has no login.** Its embedded server (default port 7433) listens only on `127.0.0.1`, so other computers cannot connect to it. Any program on the same computer that connects acts as the local user. Never put a proxy or tunnel in front of it.
-- **Not a local-only product.** Meeting text can be sent to OpenAI or Anthropic. See "What leaves your computer" in the [user manual](user-manual/README.md). LM Studio, Claude Code and Codex are not selectable. Do not advertise a fully local AI backend or zero outbound meeting data for this build.
+- **Not a local-only product.** Meeting text can be sent to OpenAI or Anthropic. See "What leaves your computer" in the [user manual](user-manual/README.md). LM Studio is selectable but has not passed the [local-claim gate](decisions/local-ai-backend-pre-sale.md); Claude Code and Codex are not selectable. Do not advertise a fully local AI backend or zero outbound meeting data for this build.
+- **LM Studio.** Set `LM_STUDIO_URL` and `LM_STUDIO_MODEL` in the environment or in `DATA_DIR/.env` (the environment wins), then restart. The defaults are `http://localhost:1234/v1` and `qwen/qwen3.8-27b`; name the model LM Studio has loaded. The address must resolve only to loopback or private-network addresses (10.x, 172.16–31.x, 192.168.x, link-local or IPv6 local), or nothing is sent. Docker Compose defaults to the Docker host, `http://host.docker.internal:1234/v1` (`docker-defaults.env`), and `data/.env` overrides it. For another machine, use its private address and let LM Studio serve the local network. On Linux, LM Studio must listen on an address the container can reach, not only `127.0.0.1`.
 - **Consent step.** The app announces itself and waits for the host to record that everyone present agreed before normal meeting capture. For **Record A/V**, the host can first start a short microphone clip of the announcement and answers; the app discards it on decline. The server rejects transcription and recording uploads without a consent record. The wording is a draft that no lawyer has approved, and the record is not proof of consent. Your organisation remains responsible for notice and consent.
 - **Room camera.** It is turned off. For development only, `ROOM_CAMERA_DEV=1` enables it, but never with `NODE_ENV=production` or in a packaged desktop app. Do not enable it in a sold or demonstrated build.
 
@@ -171,6 +172,16 @@ No migration command or automatic rollback exists in this repository. The server
 7. If a check fails, stop the app and restore the previous application build **and** the backed-up data together.
 
 After an upgrade that changes a screen, command or limitation, update the help files and reload them into the support tool ([help index](kb/README.md)).
+
+### Load the help files into the live Sulenna server
+
+This step is for the publisher of the help files. Set `AGENTA_URL` to `https://app.sulenna.com` first.
+
+1. With `AGENTA_SERVICE_KEY` set in the environment, run `node scripts/kb-sync.js --stage`.
+2. A Sulenna operator approves the articles in the Sulenna console. Answers do not use them until then.
+3. Run `node scripts/kb-sync.js --verify`. It needs no key and fails if an answer cites the wrong article.
+
+Details and limits are in [Load into Sulenna](kb/README.md#load-into-sulenna).
 
 ## Backup and restore
 
