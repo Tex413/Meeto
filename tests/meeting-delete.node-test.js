@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const initSqlJs = require('sql.js');
 const { startServer, tempDataDir } = require('./fixtures/server-harness');
 const { grantConsent } = require('./fixtures/consent');
 
@@ -43,6 +44,18 @@ async function cacheKeys(server, headers, meetingId) {
   return Object.keys(res.body.entries);
 }
 
+// Read from the saved database: the cache routes answer 404 for a deleted meeting whether or not its rows remain.
+async function storedCacheKeys(dataDir, meetingId) {
+  const SQL = await initSqlJs();
+  const db = new SQL.Database(fs.readFileSync(path.join(dataDir, 'meetintel.sqlite')));
+  try {
+    const [result] = db.exec('SELECT key FROM intel_cache WHERE meeting_id = ?', [meetingId]);
+    return result ? result.values.map(([key]) => key) : [];
+  } finally {
+    db.close();
+  }
+}
+
 test('deleting another user\'s meeting id returns 404 and removes nothing', async t => {
   const server = await startServer(t, { dataDir: tempDataDir(t) });
   const owner = await register(server, 'owner@test.invalid');
@@ -58,7 +71,8 @@ test('deleting another user\'s meeting id returns 404 and removes nothing', asyn
 });
 
 test('deleting an own meeting removes its cards and intel_cache rows only', async t => {
-  const server = await startServer(t, { dataDir: tempDataDir(t) });
+  const dataDir = tempDataDir(t);
+  const server = await startServer(t, { dataDir });
   const owner = await register(server, 'owner@test.invalid');
   const doomed = await seedMeeting(server, owner);
   const kept = await seedMeeting(server, owner);
@@ -66,7 +80,7 @@ test('deleting an own meeting removes its cards and intel_cache rows only', asyn
   const res = await server.send('DELETE', `/meeting/${doomed}`, { headers: owner });
   assert.equal(res.status, 200);
   assert.equal((await server.send('GET', `/meeting/${doomed}`, { headers: owner })).status, 404);
-  assert.deepEqual(await cacheKeys(server, owner, doomed), []);
+  assert.deepEqual(await storedCacheKeys(dataDir, doomed), []);
   assert.deepEqual(await cacheKeys(server, owner, kept), ['acme']);
   assert.equal(await cardCount(server, owner, kept), 1);
 });

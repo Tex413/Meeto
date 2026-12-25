@@ -36,7 +36,7 @@ function createMeetingDeleter({ getDb, dbGet, saveDb, recordingsDir, log, consen
 
     const db = getDb();
     db.run('DELETE FROM cards WHERE meeting_id=?', [meetingId]);
-    db.run('DELETE FROM intel_cache WHERE meeting_id=?', [meetingId]);
+
     db.run('DELETE FROM meetings WHERE id=? AND user_id=?', [meetingId, userId]);
     if (onDeleted) onDeleted(meetingId, userId);   // project memory and carried to-dos stop pointing at it
     consents.remove(meetingId, userId);   // also saves the database
