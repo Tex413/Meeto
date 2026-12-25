@@ -430,7 +430,9 @@ function readRawBody(req) {
   });
 }
 function json(res, code, obj) {
-  res.writeHead(code, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+  // The desktop app has no login and its window is same-origin, so no other origin may read its replies.
+  const cors = DESKTOP_MODE ? {} : { 'Access-Control-Allow-Origin': '*' };
+  res.writeHead(code, { 'Content-Type': 'application/json', ...cors });
   res.end(JSON.stringify(obj));
 }
 
@@ -1004,6 +1006,9 @@ const server = http.createServer(async (req, res) => {
   const url = req.url.split('?')[0];
   const skipLog = ['/auth/status', '/'].includes(url) || url.startsWith('/static');
   if (!skipLog) log(`${req.method} ${url}`);
+  // With no login, a web page in a browser on this machine could otherwise act as the user (DNS rebinding
+  // included). Checked before any route, so none can be added without it.
+  if (DESKTOP_MODE && !localControl.isDirectLocalRequest(req)) return json(res, 403, { error: 'forbidden' });
   if (req.method === 'GET' && url === '/landing') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     return res.end(fs.readFileSync(path.join(__dirname, 'landing.html'), 'utf8'));
@@ -2375,18 +2380,4 @@ const serverReady = new Promise((resolve, reject) => {
       // Background jobs use the env-var/DEMO_KEY default (not tied to a request's user).
       setTimeout(() => refreshMarketPrices(false, loadEnvVar('EIA_API_KEY') || 'DEMO_KEY').catch(e => log('EIA prewarm failed:', e.message)), 30_000);
       setInterval(() => refreshMarketPrices(false, loadEnvVar('EIA_API_KEY') || 'DEMO_KEY').catch(e => log('EIA refresh failed:', e.message)), 4 * 60 * 60 * 1000);
-      setTimeout(() => stockTicker.refreshConfigured(), 35_000);
-      setInterval(() => stockTicker.refreshConfigured(), 5 * 60 * 1000);
-    });
-  }, reject);
-});
-
-// Run directly, a server that cannot start must exit: the log-only error handlers and timers would keep it alive.
-if (require.main === module) {
-  serverReady.catch(error => {
-    log('Server could not start:', describeError(error));
-    process.exit(1);
-  });
-}
-
-module.exports = { serverReady };
+      setTimeout(() => stock

@@ -47,6 +47,58 @@ test('hosted mode still accepts non-loopback connections', async t => {
   assert.equal(await connect('127.0.0.1', server.port), 'connected');
 });
 
+// What a web page in a browser on this machine would send, by DNS rebinding or a cross-site request.
+const WEB_PAGE_HEADERS = {
+  'rebound Host': { host: 'meet.example.com' },
+  'look-alike Host': { host: 'localhost.example.com' },
+  'cross-site Origin': { origin: 'https://evil.example.com' },
+  'opaque Origin': { origin: 'null' },
+  'cross-site fetch': { 'sec-fetch-site': 'cross-site' },
+};
+
+// JSON routes, routes that write their own headers, public routes and signed-in ones, and an unknown path.
+const DESKTOP_ROUTES = [
+  ['GET', '/'], ['GET', '/version'], ['GET', '/auth/status'], ['GET', '/license/status'], ['POST', '/license/activate'],
+  ['GET', '/speech-mute.js'], ['GET', '/api/local/events'], ['POST', '/api/local/start-recording'],
+  ['POST', '/api/local/stop-recording'], ['GET', '/meetings'], ['GET', '/meetings/export'], ['GET', '/admin'],
+  ['POST', '/settings'], ['OPTIONS', '/settings'], ['GET', '/no-such-route'],
+];
+
+test('desktop mode refuses web-page requests on every route', async t => {
+  const server = await startServer(t, { dataDir: tempDataDir(t), env: { DESKTOP_MODE: '1' } });
+
+  for (const [name, headers] of Object.entries(WEB_PAGE_HEADERS)) {
+    for (const [method, url] of DESKTOP_ROUTES) {
+      const res = await server.send(method, url, { headers });
+      assert.deepEqual([res.status, res.body], [403, { error: 'forbidden' }], `${name} ${method} ${url}`);
+      assert.equal(res.headers['access-control-allow-origin'], undefined, `${name} ${method} ${url}`);
+    }
+  }
+});
+
+test('desktop mode serves the app window and grants no other origin read access', async t => {
+  const server = await startServer(t, { dataDir: tempDataDir(t), env: { DESKTOP_MODE: '1' } });
+  const host = `localhost:${server.port}`;
+
+  for (const headers of [
+    { host, 'sec-fetch-site': 'none' }, // the window's first navigation
+    { host, origin: `http://${host}`, 'sec-fetch-site': 'same-origin' },
+  ]) {
+    for (const url of ['/', '/auth/status', '/meetings']) {
+      const res = await server.send('GET', url, { headers });
+      assert.equal(res.status, 200, url);
+      assert.equal(res.headers['access-control-allow-origin'], undefined, url);
+    }
+  }
+});
+
+test('hosted mode still serves requests addressed to its public name', async t => {
+  const server = await startServer(t, { dataDir: tempDataDir(t) });
+  const headers = { host: 'meet.example.com', origin: 'https://meet.example.com' };
+
+  assert.equal((await server.send('GET', '/version', { headers })).status, 200);
+});
+
 test('a busy port fails startup and leaves the process holding it running', async t => {
   const holder = http.createServer((req, res) => res.end('holder'));
   await new Promise(resolve => holder.listen(0, '127.0.0.1', resolve));
@@ -97,69 +149,4 @@ async function launchDesktop(t, { hasLock = true, startError = null } = {}) {
     BrowserWindow,
     dialog: { showErrorBox: (title, message) => calls.errors.push(message) },
     session: {
-      defaultSession: {
-        setPermissionRequestHandler() {}, setPermissionCheckHandler() {}, setDisplayMediaRequestHandler() {},
-      },
-    },
-    desktopCapturer: {},
-  };
-  const server = () => {
-    calls.serverRequired += 1;
-    const serverReady = startError ? Promise.reject(startError) : Promise.resolve();
-    return { serverReady };
-  };
-
-  for (const name of ['execSync', 'exec', 'execFile', 'execFileSync', 'spawn', 'spawnSync']) {
-    t.mock.method(childProcess, name, (...args) => { calls.processCommands.push(args[0]); return Buffer.from(''); });
-  }
-  const load = Module._load;
-  t.mock.method(Module, '_load', function (request, ...rest) {
-    if (request === 'electron') return electron;
-    if (request === './server') return server();
-    return load.call(this, request, ...rest);
-  });
-  restoreEnvAfter(t, MAIN_ENV_KEYS);
-  delete process.env.PORT;
-  const main = path.join(ROOT, 'main.js');
-  delete require.cache[main];
-  require(main);
-  await new Promise(resolve => setImmediate(resolve));
-  return { calls, handlers };
-}
-
-test('the desktop app starts without running any process command and pins localhost to its own server', async t => {
-  const { calls, handlers } = await launchDesktop(t);
-
-  assert.deepEqual(calls.processCommands, []);
-  assert.deepEqual(calls.switches, [['host-resolver-rules', 'MAP localhost 127.0.0.1']]);
-  assert.deepEqual(calls.loaded, ['http://localhost:7433']);
-  handlers['second-instance']();
-  assert.equal(calls.focused, 1);
-});
-
-test('launching main.js in a test leaves the real process environment as it was', async t => {
-  const env = process.env;
-  const before = MAIN_ENV_KEYS.map(key => env[key]);
-
-  await t.test('launch', async sub => { await launchDesktop(sub); });
-
-  assert.equal(process.env, env);
-  assert.deepEqual(MAIN_ENV_KEYS.map(key => process.env[key]), before);
-});
-
-test('a second launch quits without starting a server or touching the first', async t => {
-  const { calls } = await launchDesktop(t, { hasLock: false });
-
-  assert.deepEqual(
-    [calls.quit, calls.serverRequired, calls.loaded, calls.processCommands], [1, 0, [], []],
-  );
-});
-
-test('the desktop app reports a busy port and quits without loading whatever holds it', async t => {
-  const startError = Object.assign(new Error('listen EADDRINUSE'), { code: 'EADDRINUSE' });
-  const { calls } = await launchDesktop(t, { startError });
-
-  assert.deepEqual(calls.loaded, []);
-  assert.equal(calls.quit, 1);
-  assert.match(calls.errors[0], /port 7433 is already in use/);
-});
+      defaultSession: 
