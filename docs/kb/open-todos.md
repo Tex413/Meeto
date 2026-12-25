@@ -7,7 +7,7 @@ applies_to: History, Open to-dos
 ---
 
 ## Short answer
-Select **History**, then **Open to-dos**. Meeteor lists every unfinished action item from all your saved meetings, newest meeting first, each with the meeting it came from. Tick the box to mark an item done; the change is saved. Nothing is sent to an AI provider.
+Select **History**, then **Open to-dos**. Meeteor lists every unfinished action item from all your saved meetings, each with the meeting it came from: overdue items first, then by due date, then items with no date (newest meeting first). Tick the box to mark an item done; the change is saved. Nothing is sent to an AI provider.
 
 ## Steps
 1. Select **History** (clock icon). Under the search box, select **Open to-dos**.

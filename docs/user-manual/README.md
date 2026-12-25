@@ -1,6 +1,6 @@
 # Meeteor user manual
 
-Product: **Meeteor**. Supported runtime: **2.1.0**. Meeteor's screens, installer, license keys and some messages show the label `Meetintel`; this manual quotes on-screen text exactly. It describes the application as built. Features that are planned but not built are listed under [Known limitations](#known-limitations).
+Product: **Meeteor**. Supported runtime: **2.1.0**. A few places still show the label `Meetintel`: the installer, the desktop window title and its startup errors, license keys, the admin console, and the password-reset email and checkout names. This manual quotes on-screen text exactly. It describes the application as built. Features that are planned but not built are listed under [Known limitations](#known-limitations).
 
 Contents:
 
@@ -13,6 +13,7 @@ Contents:
 - [Run a meeting](#run-a-meeting)
 - [Use insight cards](#use-insight-cards)
 - [Ask a spoken question](#ask-a-spoken-question)
+- [Type a question](#type-a-question)
 - [Company research and suggestions](#company-research-and-suggestions)
 - [Show the presence orb to the room](#show-the-presence-orb-to-the-room)
 - [Use the room camera](#use-the-room-camera)
@@ -66,7 +67,7 @@ A sign-in lasts no more than 8 hours in the browser, and a server restart signs 
 3. Open the link in the email within 1 hour.
 4. Under **Set a new password**, enter at least 6 characters twice and select **Set new password**.
 
-If no email arrives, ask your administrator. A server without mail settings does not send email; the administrator can give you the link another way.
+If no email arrives, ask your administrator. A server without mail settings does not send email; the administrator can give you the link another way. **Enter your email address.** means the box was empty. **The reset request could not be completed** means the app could not take the request: check that Meeteor is running, then try again.
 
 ### Sign out
 
@@ -339,7 +340,7 @@ Recording again in the same meeting adds a new part; earlier parts are kept, and
 ### See all your open to-dos
 
 1. Select **History**, then **Open to-dos**, the button with the checklist icon under the search box. To see one project only, choose it in the **Project** box first (see [Group meetings into projects](#group-meetings-into-projects)).
-2. The list shows every unfinished action item from all your saved meetings, newest meeting first. Under each item, **From** names the meeting and its date; select the name to open that meeting, then the back arrow to return.
+2. The list shows every unfinished action item from all your saved meetings: overdue items first, then by due date, then items with no date (newest meeting first). Under each item, **From** names the meeting and its date; select the name to open that meeting, then the back arrow to return.
 3. Tick the box to mark an item done. It disappears from the list and shows as done in its meeting's **To-dos** tab and in the exports.
    Each line shows its **Owner** and **Due** boxes (edit them here too). The list puts **Overdue** items first (marked with the word Overdue and a warning icon), then the soonest due date, then items with no date. Use **Owner** at the top to see one person's items (or **No owner yet**), and tick **Overdue only** to see just what is late.
    **Download spreadsheet (.csv)** saves the list as you see it (owner, due, status, meeting, project, to-do). It opens in Excel, Numbers or Google Sheets with accents and non-English text intact; a cell that starts with = + - or @ is saved as plain text so a spreadsheet cannot run it. Nothing is sent to an AI provider.
@@ -360,7 +361,7 @@ Recording again in the same meeting adds a new part; earlier parts are kept, and
 1. In the meeting's **Recording** tab, select **Generate transcript** and keep the meeting open until the progress bar shows **Done**.
 2. Review the **Transcript** tab.
 
-**This replaces the meeting's saved transcript.** If parts fail to transcribe, the result can be incomplete or empty, so copy any transcript you want to keep first. It uses the text currently in **Context** to correct names. Opening a different meeting stops it.
+**This replaces the meeting's saved transcript** and removes its saved recap. If parts fail to transcribe, the result can be incomplete or empty, so use **Download transcript** first to keep the current one. It uses the text currently in **Context** to correct names. Opening a different meeting stops it.
 
 ### Rename a meeting
 
@@ -472,8 +473,8 @@ Open **Debug log** for more detail.
 | **Upload failed: trial_doc_limit** | The trial's 2 uploads are used. Activate a license. |
 | **Upload failed: trial_expired** | The trial has ended. Activate a license. |
 | **Upload failed: Unsupported file type** | Convert to a supported type. |
-| **Upload failed: No text content found** | The file has little or no readable text. Use a text version. |
-| **Upload failed: Extraction failed** | The file could not be read. Re-save it and try again. |
+| **Upload failed: No text content found** | The file has fewer than 20 characters of readable text; a scanned PDF needs a text layer. Use a text version. |
+| **Upload failed: Could not read this document** | Re-save it as a readable PDF, Word (`.docx`) or text file and try again. |
 | **Invalid license key** or **Invalid or unrecognized license key.** | Copy the whole key, with no extra text. |
 | **The meeting could not be deleted** | Check that the server is running. If the message mentions the recording file, close anything using it. |
 
@@ -510,11 +511,13 @@ The app also contacts outside services without meeting content: market data (EIA
 - **Spoken voice:** the first model download can take several minutes and needs access to the model and phonemization hosts. If playback fails, answers remain on cards and the host reads the consent announcement aloud.
 - **Asking:** by voice with the wake word, or typed in the question box once consent is recorded. Typed questions are refused before consent.
 - **Speakers:** no speaker identification. **Others only** does not keep your words out of cards.
-- **Materials:** the app makes cards and an action-item list. It does not create plans, documents, slides or code changes.
-- **Memory:** nothing carries over unless you choose a project and turn on **Use earlier meetings in this project**, which sends recaps and to-dos of earlier meetings in that project to your provider. Starting the next meeting after **End** clears the live transcript, cards and to-dos; use **Carry chosen into this meeting** to keep open to-dos.
+- **Materials:** the app makes cards, an action-item list and, on request, a recap. It does not create plans, documents, slides or code changes.
+- **Memory:** earlier meetings reach live cards and answers only if you choose a project and turn on **Use earlier meetings in this project**, which sends their recaps and to-dos to your provider. Starting the next meeting after **End** clears the live transcript, cards and to-dos; use **Carry chosen into this meeting** to keep open to-dos.
 - **To-dos:** saved tasks are reviewed and exported in History; the live panel does not resume a past meeting after a refresh.
 - **Transcript cleanup:** changes the screen only, not the saved transcript.
-- **Exports:** CSV has saved card rows only, excluding deleted cards. Tasks use a separate text export.
+- **Exports:** **Export CSV** has saved card rows only, excluding deleted cards. Tasks have their own text, calendar (.ics) and Open to-dos spreadsheet downloads.
+- **Owners and due dates:** an owner is a typed name, not an account. No reminders or notifications are sent.
+- **Interrupted meetings:** anything said after the last autosave is lost.
 - **Data sources:** uploaded documents only.
 - **Meeting platforms:** no bot joins Zoom, Teams or Meet.
 - **Avatar:** only the presence orb. The spoken voice cannot be changed on screen.
