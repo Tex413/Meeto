@@ -2421,7 +2421,7 @@ async function checkInterruptedMeetings() {
     document.getElementById('interruptedBannerText').innerHTML = '<b>' + (d.meetings.length === 1 ? 'A meeting was cut short' : d.meetings.length + ' meetings were cut short') + '.</b> '
       + esc(names) + ' was not ended properly (the app was closed or crashed). What was saved up to the last autosave is in History, where you can finish it.';
     document.getElementById('interruptedBanner').classList.add('show');
-    fetch('/meetings/interrupted/seen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: d.meetings.map(m => m.id) }) }).catch(() => {});
+    await fetch('/meetings/interrupted/seen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: d.meetings.map(m => m.id) }) }).catch(() => {});
   } catch (_) { /* no banner is better than a broken start */ }
 }
 function dismissInterruptedBanner() { document.getElementById('interruptedBanner').classList.remove('show'); }
