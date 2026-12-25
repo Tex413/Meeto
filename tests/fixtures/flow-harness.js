@@ -7,15 +7,19 @@ const { spawn } = require('node:child_process');
 const vm = require('node:vm');
 const ROOT = path.resolve(__dirname, '../..');
 
-async function server(t, extraEnv = {}) {
-  const runtime = path.join(ROOT, 'data', 'flow-tests');
-  fs.mkdirSync(runtime, { recursive: true });
-  const dataDir = fs.mkdtempSync(path.join(runtime, 'run-'));
-  const port = await new Promise((resolve, reject) => {
+function freePort() {
+  return new Promise((resolve, reject) => {
     const probe = net.createServer();
     probe.on('error', reject);
     probe.listen(0, '0.0.0.0', () => { const p = probe.address().port; probe.close(() => resolve(p)); });
   });
+}
+
+async function server(t, extraEnv = {}, { pickPort = freePort } = {}) {
+  const runtime = path.join(ROOT, 'data', 'flow-tests');
+  fs.mkdirSync(runtime, { recursive: true });
+  const dataDir = fs.mkdtempSync(path.join(runtime, 'run-'));
+  let port = await pickPort();
   const env = { ...process.env };
   for (const key of ['NODE_OPTIONS', 'PUBLIC_URL', 'APP_URL', 'DESKTOP_MODE', 'DESKTOP_DEV', 'MEETEOR_ADMIN_EMAIL', 'MEETEOR_LICENSE_SIGNING_PEM', 'LOCAL_CONTROL_TOKEN', 'LOCAL_CONTROL_ALLOW_TOKENLESS']) delete env[key];
   Object.assign(env, { PORT: String(port), DATA_DIR: dataDir, FLOW_PROVIDER_LOG: path.join(dataDir, 'provider-requests.log'), MEETEOR_LIVE_WINDOW_SECONDS: '6' }, extraEnv);
