@@ -1,6 +1,6 @@
 # Meeteor user manual
 
-Product: **Meeteor**. Supported runtime: **2.1.0**. Meeteor's screens, installer, license keys and some messages show the label `Meetintel`; this manual quotes on-screen text exactly. It describes the application as built. Features that are planned but not built are listed under [Known limitations](#known-limitations).
+Product: **Meeteor**. Supported runtime: **2.1.0**. A few places still show the label `Meetintel`: the installer, the desktop window title and its startup errors, license keys, the admin console, and the password-reset email and checkout names. This manual quotes on-screen text exactly. It describes the application as built. Features that are planned but not built are listed under [Known limitations](#known-limitations).
 
 Contents:
 
@@ -13,6 +13,7 @@ Contents:
 - [Run a meeting](#run-a-meeting)
 - [Use insight cards](#use-insight-cards)
 - [Ask a spoken question](#ask-a-spoken-question)
+- [Type a question](#type-a-question)
 - [Company research and suggestions](#company-research-and-suggestions)
 - [Show the presence orb to the room](#show-the-presence-orb-to-the-room)
 - [Use the room camera](#use-the-room-camera)
@@ -66,7 +67,7 @@ A sign-in lasts no more than 8 hours in the browser, and a server restart signs 
 3. Open the link in the email within 1 hour.
 4. Under **Set a new password**, enter at least 6 characters twice and select **Set new password**.
 
-If no email arrives, ask your administrator. A server without mail settings does not send email; the administrator can give you the link another way.
+If no email arrives, ask your administrator. A server without mail settings does not send email; the administrator can give you the link another way. **Enter your email address.** means the box was empty. **The reset request could not be completed** means the app could not take the request: check that Meeteor is running, then try again.
 
 ### Sign out
 
@@ -108,7 +109,16 @@ Do not include a license key in a support message.
 
 You need an OpenAI or Anthropic API key for the AI features, or an LM Studio server set up by your administrator. Whisper transcription does not need either.
 
-To use LM Studio, choose **LM Studio (local)** as the **AI Provider** and select **Save**: no key is needed, and the model is set in the server configuration. The steps below are for the cloud providers.
+To use LM Studio, choose **LM Studio (local)** as the **AI Provider** and select **Save**: no key is needed, and the model is set in the server configuration. Then use [Test the connection](#test-the-connection). The numbered steps below are for the cloud providers.
+
+With LM Studio selected:
+
+- **Web Speech** is blocked; if you choose it, the app switches back to Whisper.
+- Company web research does not run.
+- **Microsoft To Do** is blocked: the **To Do** panel shows its setup screen even if you connected before. **Export .ics for Outlook** there still works.
+- If the server cannot be used, you see **Local AI (LM Studio) error**. The app never falls back to a cloud provider.
+- Changing provider stops capture and asks for consent again.
+- This setup has not yet been verified as fully local.
 
 1. Select **Settings** (gear). On first use, when no key is saved, Settings opens by itself and a card says **Add an API key to get started**.
 2. Choose **AI Provider**: **OpenAI** or **Anthropic (Claude)**.
@@ -118,7 +128,7 @@ To use LM Studio, choose **LM Studio (local)** as the **AI Provider** and select
 6. Select **Save**.
 7. Open Settings again and look for **✓ Key saved** under the key field. The field itself is always blank.
 
-Provider, model, keys and the optional stock symbol are saved on the server for your account. Wake word and injection mode are saved in the browser you are using. Transcript cleanup uses a smaller model chosen by the app (Claude Haiku 4.5 or GPT-4o mini), not your selection.
+Provider, model, keys and the optional stock symbol are saved on the server for your account. Wake word and injection mode are saved in the browser you are using. With a cloud provider, transcript cleanup uses a smaller model chosen by the app (Claude Haiku 4.5 or GPT-4o mini), not your selection; with LM Studio it uses the configured model.
 
 ### Test the connection
 
@@ -140,7 +150,7 @@ Below are the market strip and the transcription controls. The left side holds *
 
 1. Next to **STT**, choose **Whisper** or **Web Speech**.
    - **Whisper** is selected each time the page loads. Audio goes to the app's own server for transcription: your computer in the desktop app, or the hosting server in the web app. No API key is needed. The first use can be slow while the model downloads.
-   - **Web Speech** is marked **Chrome only** and does not work in the desktop app. It uses the browser vendor's cloud speech service.
+   - **Web Speech** is marked **Chrome only** and does not work in the desktop app. It uses the browser vendor's cloud speech service, so it is blocked with **LM Studio (local)**.
 2. Choose your microphone from the microphone menu. Device names may appear only after you allow microphone access.
 3. Set **Echo**, **Denoise** and **AGC**. All are on by default. If you change one while listening, the status shows **Restart to apply**: select **Stop**, then **Start listening**.
 4. Set **Boost** (1 to 30, default 10) if speech is missed. It applies immediately. The tooltip suggests turning off **AGC** if you use manual Boost.
@@ -228,7 +238,7 @@ If you cannot speak, type the question in the box under the insight cards and pr
 
 ## Company research and suggestions
 
-With **Anthropic (Claude)** as provider, during a meeting you are listening to, the app picks out company names from the recent transcript and runs web searches about them. It does this in both injection modes. It does not happen with OpenAI.
+With **Anthropic (Claude)** as provider, during a meeting you are listening to, the app picks out company names from the recent transcript and runs web searches about them. It does this in both injection modes. It does not happen with OpenAI or LM Studio.
 
 1. In **Settings**, choose **Injection mode** and select **Save**:
    - **Ask-only** (default): research is kept quietly and can be used when you ask a question.
@@ -331,7 +341,7 @@ Recording again in the same meeting adds a new part; earlier parts are kept, and
 1. Select **History** (the button with the clock icon and the word History). To find something said in any meeting, type in the search box at the top: the list shows only meetings whose title, transcript, cards or to-dos contain your words, with a snippet of the match. A search with no match says **No meetings match**. Clear the box (the **x** or **Esc**) to see every meeting again. Each meeting shows its title, its project if it has one, start time, duration (**not ended** with an **Interrupted** mark if it was cut short, see [Interrupted meetings](#interrupted-meetings)), word count and card count. The card count can include deleted cards.
 2. Select a meeting. Use **Rename** to change its title (see [Rename a meeting](#rename-a-meeting)) and the **Project** box to put it in a project (see [Group meetings into projects](#group-meetings-into-projects)).
 3. Select **Cards** to see its saved cards, pinned ones first, **Transcript** to read the saved transcript, or **To-dos** to review saved tasks. Select **Export to-dos** there to download the list.
-   - Select **Summarize** for a recap with **Summary**, **Decisions** and **Open questions**, written from the transcript by your AI provider with your own key. It is saved with the meeting and shown again when you reopen it. It needs a transcript of at least 20 words and a saved key; if it fails, the message says what to fix and nothing is saved. AI can get things wrong, so check the recap against the transcript. Select **Summarize again** to replace it.
+   - Select **Summarize** for a recap with **Summary**, **Decisions** and **Open questions**, written from the transcript by your AI provider. It is saved with the meeting and shown again when you reopen it. It needs a transcript of at least 20 words and a working provider (a saved key, or LM Studio); if it fails, the message says what to fix and nothing is saved. AI can get things wrong, so check the recap against the transcript. Select **Summarize again** to replace it.
    - Select **Download transcript** to save a text file named after the meeting, with its title, date, the recap if there is one, and the full transcript.
    - Select **Download recap (.md)** to save a Markdown file named like `Release review - recap.md` with the title, date, summary, decisions, open questions, key cards and action items (`- [x]` done, `- [ ]` open). If you have not used **Summarize**, the summary section says so. This button sends nothing to an AI provider.
    - In the **To-dos** tab, tick a box to mark an item done, or untick it to reopen it; it is saved at once. **Export to-dos** (text) and **Export .ics** (Outlook) both show done items as done.
@@ -341,7 +351,7 @@ Recording again in the same meeting adds a new part; earlier parts are kept, and
 ### See all your open to-dos
 
 1. Select **History**, then **Open to-dos**, the button with the checklist icon under the search box. To see one project only, choose it in the **Project** box first (see [Group meetings into projects](#group-meetings-into-projects)).
-2. The list shows every unfinished action item from all your saved meetings, newest meeting first. Under each item, **From** names the meeting and its date; select the name to open that meeting, then the back arrow to return.
+2. The list shows every unfinished action item from all your saved meetings: overdue items first, then by due date, then items with no date (newest meeting first). Under each item, **From** names the meeting and its date; select the name to open that meeting, then the back arrow to return.
 3. Tick the box to mark an item done. It disappears from the list and shows as done in its meeting's **To-dos** tab and in the exports.
    Each line shows its **Owner** and **Due** boxes (edit them here too). The list puts **Overdue** items first (marked with the word Overdue and a warning icon), then the soonest due date, then items with no date. Use **Owner** at the top to see one person's items (or **No owner yet**), and tick **Overdue only** to see just what is late.
    **Download spreadsheet (.csv)** saves the list as you see it (owner, due, status, meeting, project, to-do). It opens in Excel, Numbers or Google Sheets with accents and non-English text intact; a cell that starts with = + - or @ is saved as plain text so a spreadsheet cannot run it. Nothing is sent to an AI provider.
@@ -351,18 +361,18 @@ Recording again in the same meeting adds a new part; earlier parts are kept, and
 ### Ask your past meetings
 
 1. Select **History**. Under the search box, type a plain question in **Ask your past meetings**, for example `what did we decide about pricing?`.
-2. Select **Ask** (or press Enter) and wait; it can take up to a minute. You need an AI key saved in **Settings**.
+2. Select **Ask** (or press Enter) and wait; it can take up to a minute. You need an AI key saved in **Settings**, or LM Studio selected.
 3. The **Answer** appears with **From these meetings**: the titles and dates of the meetings it used. Select a title to open that meeting and check the answer against its transcript; the back arrow returns to the list.
 4. If no saved meeting contains your words, you see **None of your saved meetings mention that** and nothing is sent. With no key, or a rejected one, the message tells you to fix it in **Settings**. The app never makes up an answer.
 5. To ask about one project only, choose it in the **Project** box above before you select **Ask**; only that project's meetings are searched and sent.
-6. **What is sent:** your question and, for up to five matching meetings, the title, date and short excerpts of transcript, cards, action items and recap go to OpenAI or Anthropic, with your own key. While a live meeting is running, this works only after its consent announcement is recorded, as for typed questions; otherwise nothing is sent and the box says why. Other accounts' meetings are never used. The answer is AI-written: check it.
+6. **What is sent:** your question and, for up to five matching meetings, the title, date and short excerpts of transcript, cards, action items and recap go to your AI provider (OpenAI, Anthropic or your LM Studio server). While a live meeting is running, this works only after its consent announcement is recorded, as for typed questions; otherwise nothing is sent and the box says why. Other accounts' meetings are never used. The answer is AI-written: check it.
 
 ### Generate a transcript from a recording (desktop app)
 
 1. In the meeting's **Recording** tab, select **Generate transcript** and keep the meeting open until the progress bar shows **Done**.
 2. Review the **Transcript** tab.
 
-**This replaces the meeting's saved transcript.** If parts fail to transcribe, the result can be incomplete or empty, so copy any transcript you want to keep first. It uses the text currently in **Context** to correct names. Opening a different meeting stops it.
+**This replaces the meeting's saved transcript** and removes its saved recap. If parts fail to transcribe, the result can be incomplete or empty, so use **Download transcript** first to keep the current one. It uses the text currently in **Context** to correct names. Opening a different meeting stops it.
 
 ### Rename a meeting
 
@@ -384,7 +394,7 @@ A project is a named group of your saved meetings, for example *Pricing review*.
 3. Set **Project** back to **All meetings**, select a meeting, and in its **Project** box choose the project. The meeting now shows the project's name in the list. To move it, choose another project; to take it out, choose **No project**. **New project** next to that box makes a project and files this meeting in it.
 4. To work on one project, choose it in the **Project** box at the top of History. The line under it says what is limited. The list, the search box, **Open to-dos** and **Ask** then use only that project's meetings. **No project** shows the meetings that are in none. **All meetings** goes back to everything.
 5. With a project chosen, **Download project to-dos** saves one text file named after the project with every open to-do, grouped by meeting. **Rename project** changes its name. **Delete project** asks you to confirm; the project goes away, its meetings are kept and show **No project**.
-6. **What is sent:** creating, filing, filtering and downloading send nothing to an AI provider. When you select **Ask** with a project chosen, only that project's meetings can be searched, so only their excerpts (and your question) go to OpenAI or Anthropic. Other accounts' projects and meetings are never used.
+6. **What is sent:** creating, filing, filtering and downloading send nothing to an AI provider. When you select **Ask** with a project chosen, only that project's meetings can be searched, so only their excerpts (and your question) go to your AI provider. Other accounts' projects and meetings are never used.
 
 The recap file from **Download recap (.md)** shows the project name under the title.
 
@@ -398,7 +408,7 @@ Use this when you hold the same meeting again and again (a weekly sync, a client
 2. A **Last time** strip appears under the toolbar with four panels. **Last time** shows the previous meeting's title, date and recap (a recap exists only if you selected **Summarize** on it in History; otherwise it says so). A project with no earlier meetings says so. **Still open** lists to-dos not yet ticked. **Project note** holds a standing note. **Project memory** has the switch.
 3. In **Still open**, leave the to-dos you want ticked and untick the rest, then select **Carry chosen into this meeting**. They appear in the **To-dos** list with *carried from* and the earlier meeting's name. Ticking one off in the new meeting closes it in the old one too, so a to-do is never listed open twice. Removing it from the new meeting makes it open in the old one again.
 4. Optional: type a short note (purpose, people, jargon, up to 1,000 characters) in **Project note** and select **Save note**. It is used like the **Context** box in every meeting in that project.
-5. Optional: tick **Use earlier meetings in this project**. The first time for each project, a box says that recaps and to-dos from this project's earlier meetings will be sent to your AI provider (OpenAI or Anthropic, named in the box) with each live card and spoken answer. Select **Yes, use earlier meetings** to confirm, or **Keep it off**. It is off by default and asks again if you change AI provider.
+5. Optional: tick **Use earlier meetings in this project**. The first time for each project, a box says that recaps and to-dos from this project's earlier meetings will be sent to your AI provider (OpenAI, Anthropic or LM Studio, named in the box) with each live card and spoken answer. Select **Yes, use earlier meetings** to confirm, or **Keep it off**. It is off by default and asks again if you change AI provider.
 6. Select **Record**. The strip folds to one line (for example *1 earlier meeting · nothing open · memory on*); select **Show Last time and memory** to reopen it. Ask your question by voice or in the question box, for example *what did we decide last time?*
 7. With memory on, the line under the switch lists the earlier meetings sent with the last card or answer. A card or answer that used an earlier meeting shows **From** with that meeting's title and date; select it to open that meeting in History. Answers that used none show no label. Untick the box at any time to stop sending earlier meetings.
 
@@ -463,6 +473,9 @@ Open **Debug log** for more detail.
 | **API account out of credits** | Check billing in your provider's account. |
 | **Rate limited** | Wait; analysis tries again with new speech. |
 | **Model not available** | Choose another model in **Settings**. |
+| **Local AI (LM Studio) error** | Read the reason after **LM Studio:** and see [the error article](../kb/lm-studio-error.md). |
+| **Web Speech is disabled with the local AI backend. Switch to Whisper.** | Use **Whisper**. |
+| **Microsoft To Do is disabled with the local AI backend** | Use **Export .ics for Outlook**, or switch to a cloud provider. |
 | **Connection error** or **AI error** | Check the internet connection and Settings, then **Test AI**. If it followed transcription, select **Start listening** again. |
 | **Microphone access denied** | Allow the microphone in the browser or operating system, then select **Start listening**. |
 | **Web Speech API not available in this browser. Switch to Whisper.** | Select **Whisper**. |
@@ -474,8 +487,8 @@ Open **Debug log** for more detail.
 | **Upload failed: trial_doc_limit** | The trial's 2 uploads are used. Activate a license. |
 | **Upload failed: trial_expired** | The trial has ended. Activate a license. |
 | **Upload failed: Unsupported file type** | Convert to a supported type. |
-| **Upload failed: No text content found** | The file has little or no readable text. Use a text version. |
-| **Upload failed: Extraction failed** | The file could not be read. Re-save it and try again. |
+| **Upload failed: No text content found** | The file has fewer than 20 characters of readable text; a scanned PDF needs a text layer. Use a text version. |
+| **Upload failed: Could not read this document** | Re-save it as a readable PDF, Word (`.docx`) or text file and try again. |
 | **Invalid license key** or **Invalid or unrecognized license key.** | Copy the whole key, with no extra text. |
 | **The meeting could not be deleted** | Check that the server is running. If the message mentions the recording file, close anything using it. |
 
@@ -497,9 +510,11 @@ This build is **not** fully local. Choosing **Whisper** keeps speech-to-text on 
 | **Web Speech** mode | Microphone audio | The browser vendor's speech service |
 | **Send tasks** | Open action-item text | Microsoft |
 
+With **LM Studio (local)** selected, every row above that names OpenAI or Anthropic goes to your LM Studio server instead, and company research does not run.
+
 Each consent record also stores the typed name of the person who confirmed, with the time and what was announced, alongside the meeting data on the app's server.
 
-With no AI key saved, the AI requests above are not made, and cards, answers, extraction and cleanup do not work. Whisper transcription still works.
+With a cloud provider selected and no key saved, the AI requests above are not made, and cards, answers, extraction and cleanup do not work. Whisper transcription still works.
 
 The app also contacts outside services without meeting content: market data (EIA, Yahoo Finance) and energy news feeds; downloads of the transcription, document-indexing and voice models (Hugging Face), voice phonemization files (jsDelivr) and camera models (Google); and the screen icons (jsDelivr). Without access to the icon host, some buttons can appear blank. With **LM Studio (local)** selected, the AI requests above go to the configured LM Studio server instead, and Web Speech, web research and Microsoft To Do are blocked. The saved database and API keys are not encrypted by the app, so protect the data directory and backups.
 
@@ -508,15 +523,18 @@ The app also contacts outside services without meeting content: market data (EIA
 - **Consent:** the announcement wording is not approved by counsel, and the record is the host's statement, not proof. The room camera is turned off.
 - **AI backends:** OpenAI, Anthropic and LM Studio. Claude Code and Codex cannot be selected.
 - **Local use:** with a cloud provider, meeting text leaves your network, as listed above. The LM Studio setup has not been verified as fully local.
+- **Spelling:** the app turns off the browser's spell-check and writing suggestions, so meeting text is not sent to the browser's cloud services.
 - **Sources:** answers are told to name an uploaded document they use, but may not; cards do not name sources.
 - **Spoken voice:** the first model download can take several minutes and needs access to the model and phonemization hosts. If playback fails, answers remain on cards and the host reads the consent announcement aloud.
 - **Asking:** by voice with the wake word, or typed in the question box once consent is recorded. Typed questions are refused before consent.
 - **Speakers:** no speaker identification. **Others only** does not keep your words out of cards.
-- **Materials:** the app makes cards and an action-item list. It does not create plans, documents, slides or code changes.
-- **Memory:** nothing carries over unless you choose a project and turn on **Use earlier meetings in this project**, which sends recaps and to-dos of earlier meetings in that project to your provider. Starting the next meeting after **End** clears the live transcript, cards and to-dos; use **Carry chosen into this meeting** to keep open to-dos.
+- **Materials:** the app makes cards, an action-item list and, on request, a recap. It does not create plans, documents, slides or code changes.
+- **Memory:** earlier meetings reach live cards and answers only if you choose a project and turn on **Use earlier meetings in this project**, which sends their recaps and to-dos to your provider. Starting the next meeting after **End** clears the live transcript, cards and to-dos; use **Carry chosen into this meeting** to keep open to-dos.
 - **To-dos:** saved tasks are reviewed and exported in History; the live panel does not resume a past meeting after a refresh.
 - **Transcript cleanup:** changes the screen only, not the saved transcript.
-- **Exports:** CSV has saved card rows only, excluding deleted cards. Tasks use a separate text export.
+- **Exports:** **Export CSV** has saved card rows only, excluding deleted cards. Tasks have their own text, calendar (.ics) and Open to-dos spreadsheet downloads.
+- **Owners and due dates:** an owner is a typed name, not an account. No reminders or notifications are sent.
+- **Interrupted meetings:** anything said after the last autosave is lost.
 - **Data sources:** uploaded documents only.
 - **Meeting platforms:** no bot joins Zoom, Teams or Meet.
 - **Avatar:** only the presence orb. The spoken voice cannot be changed on screen.
