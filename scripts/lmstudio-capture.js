@@ -45,7 +45,7 @@ const NO_BROWSER_SERVICES = [
   '--disable-component-update', '--disable-sync', '--allow-browser-signin=false', '--disable-domain-reliability',
   '--disable-features=OptimizationHints,OptimizationGuideModelDownloading,AutofillServerCommunication,Translate',
 ];
-const CARDS ='#cards .card[class*="tag-"]:not(.tag-board-member)';
+const CARDS = '#cards .card[class*="tag-"]:not(.tag-board-member)';
 const ANSWERS = '#cards .card.tag-board-member';
 
 // Answers each kind of call the app makes, so a rehearsal can reach the end of a session.
