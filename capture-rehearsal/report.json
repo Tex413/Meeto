@@ -1,0 +1,387 @@
+{
+  "rehearsal": true,
+  "lmStudio": "http://127.0.0.1:49378/v1",
+  "model": "qwen/qwen3.8-27b",
+  "steps": [
+    {
+      "name": "LM Studio is selected in Settings and stays selected",
+      "passed": true
+    },
+    {
+      "name": "the document is uploaded and indexed",
+      "passed": true
+    },
+    {
+      "name": "the meeting starts and capture waits for consent",
+      "passed": true
+    },
+    {
+      "name": "speech is transcribed locally",
+      "passed": true
+    },
+    {
+      "name": "insight cards appear",
+      "passed": true
+    },
+    {
+      "name": "a spoken wake-word question is answered",
+      "passed": false,
+      "error": "timed out waiting for the spoken answer"
+    },
+    {
+      "name": "a typed question is answered from the document",
+      "passed": false,
+      "error": "timed out waiting for a clickable #askInput {\"disabled\":false,\"top\":721.5,\"bottom\":750.5,\"window\":761,\"covering\":\"withdrawBtn\"}"
+    },
+    {
+      "name": "the meeting ends and is saved",
+      "passed": true
+    },
+    {
+      "name": "a summary is written",
+      "passed": false,
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ 'hist-recap error'\n- 'hist-recap'\n             ^\n"
+    }
+  ],
+  "transcript": "Today we need to confirm the launch plan for the harbor Lena Go Pike and Preyer will send the dealer kit to the first shop's next What is our launch budget for the cargo bike? ",
+  "alerts": [],
+  "destinations": [
+    {
+      "from": "browser",
+      "destination": "127.0.0.1:58137",
+      "scope": "this computer",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "count": 70
+    },
+    {
+      "from": "browser",
+      "destination": "arc.msn.com:443",
+      "scope": "internet",
+      "methods": [
+        "GET"
+      ],
+      "count": 1
+    },
+    {
+      "from": "browser",
+      "destination": "cdn.jsdelivr.net:443",
+      "scope": "internet",
+      "methods": [
+        "GET"
+      ],
+      "count": 7
+    },
+    {
+      "from": "browser",
+      "destination": "edge-consumer-static.azureedge.net:443",
+      "scope": "internet",
+      "methods": [
+        "GET"
+      ],
+      "count": 1
+    },
+    {
+      "from": "browser",
+      "destination": "edge.microsoft.com:443",
+      "scope": "internet",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "count": 5
+    },
+    {
+      "from": "browser",
+      "destination": "edge.microsoft.com:80",
+      "scope": "internet",
+      "methods": [
+        "GET"
+      ],
+      "count": 1
+    },
+    {
+      "from": "browser",
+      "destination": "editor.svc.cloud.microsoft:443",
+      "scope": "internet",
+      "methods": [
+        "POST"
+      ],
+      "count": 1
+    },
+    {
+      "from": "browser",
+      "destination": "huggingface.co:443",
+      "scope": "internet",
+      "methods": [
+        "GET"
+      ],
+      "count": 4
+    },
+    {
+      "from": "browser",
+      "destination": "turing-writingassistance.edge.microsoft.com:443",
+      "scope": "internet",
+      "methods": [
+        "POST"
+      ],
+      "count": 1
+    },
+    {
+      "from": "browser",
+      "destination": "us.aws.cdn.hf.co:443",
+      "scope": "internet",
+      "methods": [
+        "GET"
+      ],
+      "count": 2
+    },
+    {
+      "from": "browser",
+      "destination": "www.bing.com:443",
+      "scope": "internet",
+      "methods": [
+        "GET"
+      ],
+      "count": 2
+    },
+    {
+      "from": "browser (connection)",
+      "destination": "100.57.83.12:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 1
+    },
+    {
+      "from": "browser (connection)",
+      "destination": "104.16.179.112:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 3
+    },
+    {
+      "from": "browser (connection)",
+      "destination": "104.16.180.112:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 2
+    },
+    {
+      "from": "browser (connection)",
+      "destination": "127.0.0.1:58137",
+      "scope": "this computer",
+      "methods": [],
+      "count": 8
+    },
+    {
+      "from": "browser (connection)",
+      "destination": "150.171.110.3:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 1
+    },
+    {
+      "from": "browser (connection)",
+      "destination": "150.171.27.11:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 1
+    },
+    {
+      "from": "browser (connection)",
+      "destination": "150.171.28.11:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 7
+    },
+    {
+      "from": "browser (connection)",
+      "destination": "150.171.28.11:80",
+      "scope": "internet",
+      "methods": [],
+      "count": 1
+    },
+    {
+      "from": "browser (connection)",
+      "destination": "150.171.73.13:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 1
+    },
+    {
+      "from": "browser (connection)",
+      "destination": "20.80.35.105:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 2
+    },
+    {
+      "from": "browser (connection)",
+      "destination": "23.198.7.180:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 1
+    },
+    {
+      "from": "browser (connection)",
+      "destination": "52.110.6.40:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 1
+    },
+    {
+      "from": "browser (connection)",
+      "destination": "52.84.217.102:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 1
+    },
+    {
+      "from": "browser (connection)",
+      "destination": "52.84.217.103:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 3
+    },
+    {
+      "from": "browser (name lookup)",
+      "destination": "127.0.0.1:58137",
+      "scope": "this computer",
+      "methods": [],
+      "count": 2
+    },
+    {
+      "from": "browser (name lookup)",
+      "destination": "arc.msn.com:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 3
+    },
+    {
+      "from": "browser (name lookup)",
+      "destination": "cdn.jsdelivr.net:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 5
+    },
+    {
+      "from": "browser (name lookup)",
+      "destination": "edge-consumer-static.azureedge.net:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 3
+    },
+    {
+      "from": "browser (name lookup)",
+      "destination": "edge.microsoft.com:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 9
+    },
+    {
+      "from": "browser (name lookup)",
+      "destination": "edge.microsoft.com:80",
+      "scope": "internet",
+      "methods": [],
+      "count": 2
+    },
+    {
+      "from": "browser (name lookup)",
+      "destination": "editor.svc.cloud.microsoft:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 3
+    },
+    {
+      "from": "browser (name lookup)",
+      "destination": "huggingface.co:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 4
+    },
+    {
+      "from": "browser (name lookup)",
+      "destination": "turing-writingassistance.edge.microsoft.com:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 3
+    },
+    {
+      "from": "browser (name lookup)",
+      "destination": "us.aws.cdn.hf.co:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 4
+    },
+    {
+      "from": "browser (name lookup)",
+      "destination": "wpad:80",
+      "scope": "internet",
+      "methods": [],
+      "count": 12
+    },
+    {
+      "from": "browser (name lookup)",
+      "destination": "www.bing.com:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 12
+    },
+    {
+      "from": "server",
+      "destination": "127.0.0.1:49378",
+      "scope": "this computer",
+      "methods": [],
+      "count": 5
+    },
+    {
+      "from": "server",
+      "destination": "api.eia.gov:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 1
+    },
+    {
+      "from": "server",
+      "destination": "huggingface.co:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 11
+    },
+    {
+      "from": "server",
+      "destination": "oilprice.com:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 1
+    },
+    {
+      "from": "server",
+      "destination": "us.aws.cdn.hf.co:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 3
+    },
+    {
+      "from": "server",
+      "destination": "www.eia.gov:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 1
+    },
+    {
+      "from": "server",
+      "destination": "www.rigzone.com:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 1
+    }
+  ],
+  "problems": [
+    "browser: POST https://turing-writingassistance.edge.microsoft.com/textprediction-v2/en-v2-nas/ can carry data out",
+    "browser: POST https://editor.svc.cloud.microsoft/NLEditor/TileCheck/V1 can carry data out",
+    "browser: POST https://edge.microsoft.com/autofillservice/core/aiSuggestions can carry data out"
+  ]
+}
