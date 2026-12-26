@@ -1,6 +1,6 @@
 # Meeteor administrator guide
 
-Supported application runtime: **2.1.0** (`GET /version`). Meeteor's package and Windows installer carry the label `Meetintel` and version `2.0.0`; the Docker image and Compose service are named `meetintel`. Some screens, buttons and file names use the same label, and this guide quotes it only where you need to match it exactly. `Meeto` is an earlier name retained in `MEETO_BASE_URL` and the launcher filename. These labels do not mark a separate product or release. Source web defaults to port **7432**; desktop defaults to **7433**.
+Supported application runtime: **2.1.0** (`GET /version`). Meeteor's package and Windows installer carry the label `Meetintel` and version `2.0.0`; the Docker image and Compose service are named `meetintel`. The admin console, desktop window title, license keys, password-reset email and some file names use the same label, and this guide quotes it only where you need to match it exactly. `Meeto` is an earlier name retained in `MEETO_BASE_URL` and the launcher filename. These labels do not mark a separate product or release. Source web defaults to port **7432**; desktop defaults to **7433**.
 
 ## Read before you deploy
 
@@ -175,6 +175,8 @@ No migration command or automatic rollback exists in this repository. The server
 6. Check `/version`, `/auth/status`, sign-in, a saved meeting, a document, and (desktop) a recording and the license.
 7. If a check fails, stop the app and restore the previous application build **and** the backed-up data together.
 
+When upgrading an older Docker installation, set `PUBLIC_URL` yourself: the Compose file no longer defaults to `https://meetintel.io`, so without it reset and checkout links point to `http://localhost:7432`. The tunnel profile reads `data/cloudflared/config.yml`; it does not use `TUNNEL_TOKEN`.
+
 After an upgrade that changes a screen, command or limitation, update the help files and reload them into the support tool ([help index](kb/README.md)).
 
 ### Load the help files into the live Sulenna server
@@ -182,7 +184,7 @@ After an upgrade that changes a screen, command or limitation, update the help f
 This step is for the publisher of the help files. Set `AGENTA_URL` to `https://app.sulenna.com` first.
 
 1. With `AGENTA_SERVICE_KEY` set in the environment, run `node scripts/kb-sync.js --stage`.
-2. A Sulenna operator approves the articles in the Sulenna console. Answers do not use them until then.
+2. A Sulenna operator approves the articles in the Sulenna console. Answers do not use them until then. This also applies each time you stage again.
 3. Run `node scripts/kb-sync.js --verify`. It needs no key and fails if an answer cites the wrong article.
 
 Details and limits are in [Load into Sulenna](kb/README.md#load-into-sulenna).
