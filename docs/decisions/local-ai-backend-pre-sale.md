@@ -67,7 +67,7 @@ All of these, observed on the build that will be sold:
 
 A Docker installation must also be shown to reach LM Studio on its host or the customer's network.
 
-## Implementation status, 2026-12-25
+## Implementation status, 2026-12-26
 
 **The gate has not passed.** The table above describes the build before the LM Studio backend.
 
@@ -78,13 +78,25 @@ To Do routes. Docker Compose takes its host default from `docker-defaults.env`, 
 
 | Gate item | State |
 | --- | --- |
-| 1-3 | Implemented, with tests against a stand-in server in `tests/lmstudio-gate.node-test.js`. Those tests have not run for this revision (the shared test queue was full), no real model was used and the screen was not exercised. |
-| 4 | Not observed. No whole-session network capture exists for any build. |
+| 1-3 | Implemented. The stand-in server tests in `tests/lmstudio-gate.node-test.js` passed on 2026-12-26. No real model was used and the screen was not exercised. |
+| 4 | Not observed. The capture script exists and its verdict rules are tested, but the run on 2026-12-26 was not admitted (both verification slots were busy). No destinations have been recorded. |
 | 5 | No local claim was added. The public landing page is unchanged (see Owner action). |
 | Docker | Not observed. No container was built or run. |
 
 ## How to check
 
-Run `node scripts/probe-outbound.js` (about 45 s). `OUTBOUND` lines are attempted destinations; nothing is sent by the
+Gate item 4, with the resident model already loaded in LM Studio and named in `LM_STUDIO_MODEL` (the script never
+loads one):
+
+- `node scripts/lmstudio-capture.js <output-dir>` runs a whole session with invented content, lists every destination
+  in the output and `report.json`, and fails if meeting text or an upload could have left the private network.
+- `node scripts/lmstudio-capture.js --docker` builds the Dockerfile and requires the container to get an answer from
+  LM Studio on its host.
+
+`--stand-in` rehearses either command and is not evidence. The server side of the capture does not see native add-ons
+that open their own sockets, or child processes. On 2026-12-26 LM Studio listed `openai/gpt-oss-20b`, not the pinned
+`qwen/qwen3.8-27b`, so confirm which model is resident before the run.
+
+For a quicker look, run `node scripts/probe-outbound.js` (about 45 s). `OUTBOUND` lines are attempted destinations; nothing is sent by the
 intercepted calls. The probe covers only server `https.request` and `fetch` calls for the steps in the table. It can
 show that the gate fails, but passing it does not satisfy item 4.
