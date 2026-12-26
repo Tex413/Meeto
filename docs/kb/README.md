@@ -91,7 +91,7 @@ The live server (`https://app.sulenna.com`) accepts the admin key only from its 
 
 1. With `AGENTA_SERVICE_KEY` set in the environment, run `node scripts/kb-sync.js --stage`. It sends every article to the tenant in `config/tenant.sulenna.json` (`meeteor`), in several requests when one would exceed Sulenna's 100,000-byte limit; if a run stops part way, run it again. It does not create the tenant; if Sulenna rejects the key or cannot find the tenant, ask a Sulenna operator. Never put the key in a file or on the command line.
 2. A Sulenna operator approves the articles in the Sulenna console. The service key cannot approve them, and answers do not use them until then.
-3. Run `node scripts/kb-sync.js --verify`. It needs no key. It opens one support case per answer-check question and fails, listing the questions, unless each reply cites the expected article.
+3. Run `node scripts/kb-sync.js --verify`. It needs no key. It asks the answer-check questions in one shared support case, setting the case's product and version again between questions so that one does not affect the next. It fails, listing the questions, unless each reply cites the expected article.
 
 Running `--stage` again uses the same article ids, so it updates them in place. Sulenna holds what it receives as unpublished, so answers do not use the re-staged articles until an operator approves them again. Expect to lose any SKU or source link set on them in the console. `--stage` sends only the files that exist now: it does not remove or report the tenant article of a deleted or renamed file, so ask an operator to unpublish it.
 
@@ -100,8 +100,8 @@ Running `--stage` again uses the same article ids, so it updates them in place. 
 - It uses the tenant with id `meeteor`, or the one named `Meeteor`. It creates the tenant from the settings file only when neither exists, and never changes an existing tenant. A single-business pilot server refuses to create a tenant other than its own.
 - It looks up existing article ids first, by id and then by title. It updates changed articles in place, keeps their SKU and source link, writes nothing for unchanged ones, and stops before writing any article if two published articles share a title. Each file is published, including one that was unpublished by hand.
 - It warns about published Meeteor articles that have no file. Unpublish those by hand.
-- It then asks each answer-check question as a customer would and fails unless the reply cites the expected article. Each run opens one support case per question in the tenant.
-- If the server reports a rate limit, wait a minute and run it again.
+- It then asks each answer-check question as a customer would and fails unless the reply cites the expected article. The questions share one support case in the tenant (a new one after 20 questions, or after a reply closes the case).
+- If the server reports a rate limit, wait a minute and run it again. Sulenna allows one address 5 new support cases an hour by default, so for a new-case limit (also with `--verify`) wait an hour.
 
 The settings use `demo` inference, which cites only the article ranked first. Ties go to the lower article id and Sulenna does not match word forms, so a short question can cite a broader article. In the offline estimate, the exact titles of `mute-voice.md`, `no-transcript.md` and `microsoft-to-do.md` rank another article first; their answer checks use more specific wording. A pass in `demo` mode says nothing about answers from a real model.
 
