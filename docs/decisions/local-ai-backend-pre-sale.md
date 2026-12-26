@@ -67,7 +67,7 @@ All of these, observed on the build that will be sold:
 
 A Docker installation must also be shown to reach LM Studio on its host or the customer's network.
 
-## Implementation status, 2026-12-25
+## Implementation status, 2026-12-26
 
 **The gate has not passed.** The table above describes the build before the LM Studio backend.
 
@@ -78,13 +78,53 @@ To Do routes. Docker Compose takes its host default from `docker-defaults.env`, 
 
 | Gate item | State |
 | --- | --- |
-| 1-3 | Implemented, with tests against a stand-in server in `tests/lmstudio-gate.node-test.js`. Those tests have not run for this revision (the shared test queue was full), no real model was used and the screen was not exercised. |
-| 4 | Not observed. No whole-session network capture exists for any build. |
+| 1-3 | Implemented. The stand-in server tests in `tests/lmstudio-gate.node-test.js` passed on 2026-12-26. No real model was used. |
+| 4 | **Not observed.** No run with LM Studio has happened. One rehearsal with a stand-in model ran and failed (below); the run after its fixes was not admitted (verification capacity was full). |
 | 5 | No local claim was added. The public landing page is unchanged (see Owner action). |
-| Docker | Not observed. No container was built or run. |
+| Docker | **Not observed.** No container was built or run: Docker on SKYNETWIN was not answering and Thunderpeak has none. |
+
+## Rehearsal of 2026-12-26 (stand-in model, not evidence for the gate)
+
+The real `server.js` and page ran in headless Edge with local Whisper. Settings, document upload, consent,
+transcription, cards and ending the meeting passed. The spoken question, the typed question and the summary failed.
+The causes addressed since, none yet re-run: the capture bar covered the Ask box (`index.html`), the wake word was
+missing from the transcript (the question is now spoken first), and the stand-in's summary was not a recap.
+
+Destinations recorded, other than this computer:
+
+| From | Destination | Methods seen |
+| --- | --- | --- |
+| Server | `huggingface.co`, `us.aws.cdn.hf.co` (model downloads) | read |
+| Server | `api.eia.gov`, `www.eia.gov`, `oilprice.com`, `www.rigzone.com` (ticker and news) | read |
+| Page | `cdn.jsdelivr.net`, `huggingface.co`, `us.aws.cdn.hf.co` (screen assets and voice) | GET |
+| Edge itself | `arc.msn.com`, `www.bing.com`, `edge-consumer-static.azureedge.net`, `wpad`, `edge.microsoft.com` | GET |
+| Edge itself | `turing-writingassistance.edge.microsoft.com`, `editor.svc.cloud.microsoft`, `edge.microsoft.com/autofillservice` | **POST** |
+
+The last row fails the gate: these are the browser's text prediction, spelling and autofill services, which can be
+sent what is typed. The capture does not hold request bodies, so it cannot say whether they were. The page now opts out
+with `spellcheck="false"` and `writingsuggestions="false"`; whether that stops all three is unverified. For the same
+reason the browser check looks for meeting text in addresses and headers only. The desktop app is Electron and was not
+captured.
+
+Which model: LM Studio listed only `openai/gpt-oss-20b` on 2026-12-26, not the `qwen/qwen3.8-27b` in softBoss's
+configuration. Run with the one model it lists (`LM_STUDIO_MODEL`) and record its name here.
+
+The Docker proof must run on a machine that has both Docker and LM Studio (SKYNETWIN once it is restarted):
+`LM_STUDIO_MODEL=<listed id> node scripts/lmstudio-capture.js --docker`.
 
 ## How to check
 
-Run `node scripts/probe-outbound.js` (about 45 s). `OUTBOUND` lines are attempted destinations; nothing is sent by the
+Gate item 4, with the resident model already loaded in LM Studio and named in `LM_STUDIO_MODEL` (the script never
+loads one):
+
+- `node scripts/lmstudio-capture.js <output-dir>` runs a whole session with invented content, lists every destination
+  in the output and `report.json`, and fails if meeting text or an upload could have left the private network.
+- `node scripts/lmstudio-capture.js --docker` builds the Dockerfile and requires the container to get an answer from
+  LM Studio on its host.
+
+`--stand-in` rehearses either command and is not evidence. The server side of the capture does not see native add-ons
+that open their own sockets, or child processes.
+
+For a quicker look, run `node scripts/probe-outbound.js` (about 45 s). `OUTBOUND` lines are attempted destinations; nothing is sent by the
 intercepted calls. The probe covers only server `https.request` and `fetch` calls for the steps in the table. It can
 show that the gate fails, but passing it does not satisfy item 4.

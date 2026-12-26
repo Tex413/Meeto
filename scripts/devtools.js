@@ -1,7 +1,7 @@
 'use strict';
 
 // Drives an installed Chromium-based browser, headless, over the DevTools protocol using Node's built-in
-// WebSocket. EDGE_PATH points at a browser other than Edge.
+// WebSocket. EDGE_PATH points at a browser other than the default: Edge on Windows, Chromium elsewhere.
 
 const fs = require('node:fs');
 const os = require('node:os');
@@ -9,7 +9,9 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { setTimeout: sleep } = require('node:timers/promises');
 
-const EDGE_PATH = process.env.EDGE_PATH || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
+const EDGE_PATH = process.env.EDGE_PATH || (process.platform === 'win32'
+  ? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
+  : '/usr/bin/chromium');
 
 async function until(check, label, timeoutMs = 20_000) {
   const deadline = Date.now() + timeoutMs;
