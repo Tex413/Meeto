@@ -1,13 +1,13 @@
 # Meeteor administrator guide
 
-Supported application runtime: **2.1.0** (`GET /version`). Meeteor's package and Windows installer carry the label `Meetintel` and version `2.0.0`; the Docker image and Compose service are named `meetintel`. Some screens, buttons and file names use the same label, and this guide quotes it only where you need to match it exactly. `Meeto` is an earlier name retained in `MEETO_BASE_URL` and the launcher filename. These labels do not mark a separate product or release. Source web defaults to port **7432**; desktop defaults to **7433**.
+Supported application runtime: **2.1.0** (`GET /version`). Meeteor's package and Windows installer carry the label `Meetintel` and version `2.0.0`; the Docker image and Compose service are named `meetintel`. The admin console, desktop window title, license keys, password-reset email and some file names use the same label, and this guide quotes it only where you need to match it exactly. `Meeto` is an earlier name retained in `MEETO_BASE_URL` and the launcher filename. These labels do not mark a separate product or release. Source web defaults to port **7432**; desktop defaults to **7433**.
 
 ## Read before you deploy
 
 - **Network exposure.** Outside desktop mode the server listens on all network interfaces. Anyone who can reach the web app can create an account. Compose publishes port 7432 on the host. Limit access with a firewall or private network.
 - **The desktop app has no login.** Its embedded server (default port 7433) listens only on `127.0.0.1`, so other computers cannot connect to it. Any program on the same computer that connects acts as the local user. It answers `403 forbidden` to requests whose `Host` or `Origin` is not a loopback address, to cross-site browser requests and to proxied requests. Never put a proxy or tunnel in front of it.
-- **Not a local-only product.** Meeting text can be sent to OpenAI or Anthropic. See "What leaves your computer" in the [user manual](user-manual/README.md). LM Studio is selectable but has not passed the [local-claim gate](decisions/local-ai-backend-pre-sale.md); Claude Code and Codex are not selectable. Do not advertise a fully local AI backend or zero outbound meeting data for this build.
-- **LM Studio.** Set `LM_STUDIO_URL` and `LM_STUDIO_MODEL` in the environment or in `DATA_DIR/.env` (the environment wins), then restart. The defaults are `http://localhost:1234/v1` and `qwen/qwen3.8-27b`; name the model LM Studio has loaded. The address must resolve only to loopback or private-network addresses (10.x, 172.16–31.x, 192.168.x, link-local or IPv6 local), or nothing is sent. Docker Compose defaults to the Docker host, `http://host.docker.internal:1234/v1` (`docker-defaults.env`), and `data/.env` overrides it. For another machine, use its private address and let LM Studio serve the local network. On Linux, LM Studio must listen on an address the container can reach, not only `127.0.0.1`.
+- **Not a local-only product.** With a cloud provider selected, meeting text is sent to OpenAI or Anthropic. See "What leaves your computer" in the [user manual](user-manual/README.md). LM Studio is selectable but has not passed the [local-claim gate](decisions/local-ai-backend-pre-sale.md); Claude Code and Codex are not selectable. Do not advertise a fully local AI backend or zero outbound meeting data for this build.
+- **LM Studio.** Set `LM_STUDIO_URL` and `LM_STUDIO_MODEL` in the environment or in `DATA_DIR/.env` (the environment wins), then restart. The defaults are `http://localhost:1234/v1` and `qwen/qwen3.8-27b`; name the model LM Studio has loaded. The address must resolve only to loopback or private-network addresses (10.x, 172.16–31.x, 192.168.x, link-local or IPv6 local), or nothing is sent. Docker Compose defaults to the Docker host, `http://host.docker.internal:1234/v1` (`docker-defaults.env`), and `data/.env` overrides it. For another machine, use its private address and let LM Studio serve the local network. On Linux, LM Studio must listen on an address the container can reach, not only `127.0.0.1`. A request times out after 2 minutes. With LM Studio selected, Web Speech, web research and Microsoft To Do are refused and nothing falls back to a cloud provider; see [the error article](kb/lm-studio-error.md).
 - **Consent step.** The app announces itself and waits for the host to record that everyone present agreed before normal meeting capture. For **Record A/V**, the host can first start a short microphone clip of the announcement and answers; the app discards it on decline. The server rejects transcription and recording uploads without a consent record. The wording is a draft that no lawyer has approved, and the record is not proof of consent. Your organisation remains responsible for notice and consent.
 - **Room camera.** It is turned off. For development only, `ROOM_CAMERA_DEV=1` enables it, but never with `NODE_ENV=production` or in a packaged desktop app. Do not enable it in a sold or demonstrated build.
 
@@ -45,7 +45,7 @@ The optional `tunnel` profile starts `cloudflared` (`docker compose --profile tu
 
 ### Run the first meeting
 
-1. In Chrome, create an account on **Create account**, or sign in. Open **Settings**, choose **OpenAI** or **Anthropic (Claude)** and a model, paste the matching provider key, and select **Save**. Provider charges are separate. Keys are held in the server database.
+1. In Chrome, create an account on **Create account**, or sign in. Open **Settings**, choose **OpenAI** or **Anthropic (Claude)** and a model, paste the matching provider key, and select **Save**. For a local model, choose **LM Studio (local)** instead; no key is needed. Provider charges are separate. Keys are held in the server database.
 2. Select **Debug log** and **Test AI**. Confirm **AI test passed**; if an error card appears, correct the key or provider access first.
 3. Enter a **Session title**, optionally add **Context** or **Documents**, and select **Record**. Next to **STT**, choose **Web Speech** for Chrome or **Whisper** for server-side transcription. Whisper needs a model download on first use.
 4. Select **Start listening**, complete **Consent before capture** with everyone present, and allow microphone access. Read the announcement aloud if playback is unavailable. Check that spoken words appear in **Live transcript**.
@@ -71,6 +71,7 @@ The [user manual](user-manual/README.md) describes the controls, the trial limit
 | Setting | Read from | Purpose |
 | --- | --- | --- |
 | `PORT` | Process environment | Server port. Default 7432. |
+| `LM_STUDIO_URL`, `LM_STUDIO_MODEL` | Process environment, then `DATA_DIR/.env` | Local AI server address and model. Read at startup. |
 | `PUBLIC_URL`, else `APP_URL` | Process environment, then `DATA_DIR/.env` | Base address for password-reset and checkout links. Default `http://localhost:<PORT>`. |
 | `DATA_DIR` | Process environment | Data directory. Default `data` in the application folder. |
 | `MEETEOR_LICENSE_SIGNING_PEM` | Process environment | License signing key. Needed only on the server that issues keys. |
@@ -86,7 +87,7 @@ Use `.env.example` as a list of optional settings. Commented lines are ignored; 
 
 Handle every secret through your approved vault process. Never put a secret value in help material, tickets or chat.
 
-AI provider, model and API keys are per account and are entered by each user in **Settings**. They are stored in the database in the data directory, so protect that directory.
+AI provider, cloud model and API keys are per account and are entered by each user in **Settings**. They are stored in the database in the data directory, so protect that directory.
 
 ### Set up the administrator
 
@@ -175,6 +176,8 @@ No migration command or automatic rollback exists in this repository. The server
 6. Check `/version`, `/auth/status`, sign-in, a saved meeting, a document, and (desktop) a recording and the license.
 7. If a check fails, stop the app and restore the previous application build **and** the backed-up data together.
 
+When upgrading an older Docker installation, set `PUBLIC_URL` yourself: the Compose file no longer defaults to `https://meetintel.io`, so without it reset and checkout links point to `http://localhost:7432`. The tunnel profile reads `data/cloudflared/config.yml`; it does not use `TUNNEL_TOKEN`.
+
 After an upgrade that changes a screen, command or limitation, update the help files and reload them into the support tool ([help index](kb/README.md)).
 
 ### Load the help files into the live Sulenna server
@@ -182,7 +185,7 @@ After an upgrade that changes a screen, command or limitation, update the help f
 This step is for the publisher of the help files. Set `AGENTA_URL` to `https://app.sulenna.com` first.
 
 1. With `AGENTA_SERVICE_KEY` set in the environment, run `node scripts/kb-sync.js --stage`.
-2. A Sulenna operator approves the articles in the Sulenna console. Answers do not use them until then.
+2. A Sulenna operator approves the articles in the Sulenna console. Answers do not use them until then. This also applies each time you stage again.
 3. Run `node scripts/kb-sync.js --verify`. It needs no key and fails if an answer cites the wrong article.
 
 Details and limits are in [Load into Sulenna](kb/README.md#load-into-sulenna).

@@ -11,7 +11,7 @@ Normal meeting capture waits until consent is recorded for the current meeting. 
 
 ## Steps
 1. Select **Start listening** or **Record A/V**. A meeting is created if none is active, and **Consent before capture** opens.
-2. Let everyone hear the announcement. It says what is captured, what is kept and which cloud service receives anything. For **Record A/V**, first select **Start announcement clip and speak**: the microphone then records only the announcement and answers, which become part of the recording. The clip is discarded if you decline or close the dialog, or after 3 minutes.
+2. Let everyone hear the announcement. It says what is captured, what is kept and which AI service receives the meeting text. For **Record A/V**, first select **Start announcement clip and speak**: the microphone then records only the announcement and answers, which become part of the recording. The clip is discarded if you decline or close the dialog, or after 3 minutes.
 3. If the voice cannot speak, or you selected **Mute voice**, read the whole announcement aloud and check **I read the whole announcement aloud to everyone present**.
 4. Only if everyone agreed, check **Everyone present heard it and agreed**, type your name and select **Record consent and start capture**.
 5. If anyone refuses, select **Decline · capture stays off**. Closing the dialog or pressing Escape also declines, and declining stops all capture.
