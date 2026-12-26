@@ -13,4 +13,4 @@ applies_to: Export CSV button
 1. Select **Export CSV** (download icon).
 2. Open `meetings.csv`. Rows show the meeting ID, title, start and end times, word count, and the card's tag, title and text.
 3. Review it for private content before sharing.
-4. For to-dos, use **Export action items** on the live screen, or **Export to-dos** in History. For a transcript, copy it from **History**.
+4. For to-dos, use **Export action items** on the live screen, **Export to-dos** in History, or **Download spreadsheet (.csv)** in [Open to-dos](open-todos.md). For a transcript, use [Download transcript](download-transcript.md) in History.
