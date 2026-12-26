@@ -23,6 +23,9 @@ const RETRIEVE_LIMIT = 4;
 // Agenta refuses a larger request body (MaxRequestBodySize in its src/Agenta/Program.cs).
 const MAX_REQUEST_BYTES = 100_000;
 const MIN_CONTRAST = 4.5;
+// Agenta allows an address only 5 new cases an hour (its src/Agenta/RateLimits.cs), so answer checks share a case.
+// A shared case stays within Agenta's 60-message limit for this many questions.
+const CHECKS_PER_CASE = 20;
 const STOP_WORDS = new Set([
   'the', 'and', 'this', 'that', 'with', 'have', 'for', 'can', 'you', 'please', 'help', 'what', 'how', 'not', 'does',
   'when', 'from',
@@ -181,7 +184,10 @@ function createClient({ baseUrl, adminKey, serviceKey, fetchFn = fetch }) {
     }
     const data = await response.json().catch(() => null);
     if (!response.ok) {
-      const hint = response.status === 429 ? ' (rate limit: wait a minute and run again)' : '';
+      // Opening a case is limited per hour; a 429 there with its own message (the daily case limit) needs no hint.
+      let hint = '';
+      if (response.status === 429 && !route.endsWith('/cases')) hint = ' (rate limit: wait a minute and run again)';
+      else if (response.status === 429 && !data?.error) hint = ' (new-case rate limit: wait an hour and run again)';
       const failure = new Error(`Sulenna ${route} failed (${response.status}): `
         + `${redact(data?.error || 'no detail')}${hint}`);
       failure.status = response.status;
@@ -316,29 +322,40 @@ async function stageKnowledge({ client, set }) {
 }
 
 // Asks each question as a customer would (no admin key) and reads which articles the reply cites.
-async function checkAnswers({ client, set, tenantId, ids }) {
+async function checkAnswers({ client, set, tenantId, ids, onResult = () => {} }) {
   const { product, version, answerChecks } = set.manifest;
   const cases = `/api/public/${encodeURIComponent(tenantId)}/cases`;
   const results = [];
+  let shared = null;
   for (const { question, expectArticle } of answerChecks) {
-    const opened = await client.request(cases, { body: { product, version } });
-    const headers = { 'X-Case-Token': opened.token };
-    const route = `${cases}/${encodeURIComponent(opened.id)}`;
-    await client.request(`${route}/messages`, { headers, body: { text: question, intent: 'message' } });
+    if (shared && shared.asked < CHECKS_PER_CASE) {
+      // Setting the context again stops earlier questions from influencing which articles Sulenna picks.
+      await client.request(`${shared.route}/context`, { headers: shared.headers, body: { product, version } });
+    } else {
+      const opened = await client.request(cases, { body: { product, version } });
+      const route = `${cases}/${encodeURIComponent(opened.id)}`;
+      shared = { route, headers: { 'X-Case-Token': opened.token }, asked: 0 };
+    }
+    const { route, headers } = shared;
+    const sent = await client.request(`${route}/messages`, { headers, body: { text: question, intent: 'message' } });
     const reply = ((await client.request(route, { headers })).messages || []).filter((m) => m.role === 'assistant').pop();
     const cited = reply?.sources || [];
     const stems = cited.map((id) => Object.keys(ids).find((stem) => ids[stem] === id) || id);
-    results.push({ question, expectArticle, cited: stems, ok: cited.includes(ids[expectArticle]) });
+    const result = { question, expectArticle, cited: stems, ok: cited.includes(ids[expectArticle]) };
+    results.push(result);
+    onResult(result);
+    shared.asked += 1;
+    // A question Sulenna cannot answer can close the case, so the next one needs a new case.
+    if (sent.status !== 'open') shared = null;
   }
   return results;
 }
 
 async function reportAnswers({ client, set, tenantId, ids, log }) {
-  const checks = await checkAnswers({ client, set, tenantId, ids });
-  for (const check of checks) {
-    log(`${check.ok ? 'PASS' : 'FAIL'} "${check.question}" cited ${check.cited.join(', ') || 'nothing'}`
-      + (check.ok ? '' : `, expected ${check.expectArticle}`));
-  }
+  // Logged as they arrive, so earlier results are not lost if a later request fails.
+  const onResult = (check) => log(`${check.ok ? 'PASS' : 'FAIL'} "${check.question}" cited `
+    + `${check.cited.join(', ') || 'nothing'}${check.ok ? '' : `, expected ${check.expectArticle}`}`);
+  const checks = await checkAnswers({ client, set, tenantId, ids, onResult });
   const passed = checks.filter((check) => check.ok).length;
   log(`Answer checks: ${passed}/${checks.length} passed.`);
   return passed === checks.length ? 0 : 1;
