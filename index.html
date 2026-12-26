@@ -686,7 +686,7 @@ html, body {
 .hist-recap .recap-note { font-size: 10px; color: var(--text3); margin-top: 8px; }
 .hist-recap.error { color: var(--danger-text); background: var(--danger-bg); }
 .hist-recap.busy { color: var(--text3); }
-.ask-row { display: flex; align-items: center; gap: 8px; padding: 8px 178px 8px 12px; border-top: 1px solid var(--border); flex-shrink: 0; background: rgba(10,13,20,0.35); }
+.ask-row { display: flex; align-items: center; gap: 8px; padding: 8px 178px max(8px, calc(var(--capture-clearance, 0px) + 4px)) 12px; border-top: 1px solid var(--border); flex-shrink: 0; background: rgba(10,13,20,0.35); }
 .ask-row .card-search { min-height: 34px; }
 .ask-row .card-search input { font-size: 13px; }
 .ask-notice { font-size: 11px; color: var(--warn-text); padding: 0 12px 6px; display: none; }
@@ -985,7 +985,8 @@ html, body {
 .todo-carried { font-size: 10px; color: var(--accent); display: block; }
 </style>
 </head>
-<body>
+<!-- Meeting text is typed and shown here: the browser's cloud writing services must not be sent it. -->
+<body spellcheck="false" writingsuggestions="false">
 <div class="interrupted-banner" id="interruptedBanner" role="alert" aria-live="assertive">
   <i class="ti ti-alert-triangle" aria-hidden="true"></i>
   <div>
