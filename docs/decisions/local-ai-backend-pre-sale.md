@@ -80,7 +80,7 @@ To Do routes. Docker Compose takes its host default from `docker-defaults.env`, 
 | Gate item | State |
 | --- | --- |
 | 1-3 | Implemented. Stand-in tests are in `tests/lmstudio-gate.node-test.js`. |
-| 4 | **Failed** in a browser (Edge 159), so for a Docker or web install opened in Edge. **Unknown** for the Electron desktop app: not captured. |
+| 4 | **Failed** in a browser (Edge 159), so for a Docker or web install opened in Edge. **Unknown** for the Electron desktop app: only a stand-in rehearsal on Linux has passed (below). |
 | 5 | No local claim was added. The public landing page is unchanged (see Owner action). |
 | Docker | **Unknown.** No container was built or run: no Docker engine was reachable. |
 
@@ -124,9 +124,9 @@ automatic browser check looks for meeting text in addresses and headers only, an
 Still to do (2026-12-27):
 
 - Stop the autofill request in Edge and re-run.
-- Capture the desktop app: `node scripts/lmstudio-capture.js --desktop <output-dir>`. The option is written but has
-  **not been run** (no verification capacity). It runs the unpackaged `main.js`, not the installer, and opens a real
-  window, so on the owner's PC run it between 23:00 and 06:00.
+- Capture the desktop app with LM Studio on Windows:
+  `node scripts/lmstudio-capture.js --desktop <output-dir>`. It runs the unpackaged `main.js`, not the installer, and
+  opens a real window, so on Thunderpeak the script refuses to start it outside 23:00-06:00.
 - Run the Docker check on a computer with both Docker and LM Studio, using that computer's loaded model:
   `LM_STUDIO_MODEL=<loaded id> node scripts/lmstudio-capture.js --docker`. From Thunderpeak it will not work as
   written: the `docker` command there drives SKYNETWIN, so `host.docker.internal` and the published port are
@@ -153,6 +153,24 @@ account: No". We have not checked that it stops `aiSuggestions`. Source:
   `accounts.google.com/ListAccounts`, `update.googleapis.com` and `optimizationguide-pa.googleapis.com`. It found no
   meeting text in their addresses or headers; their bodies were not read. A Chrome run is likely to report the same.
 - The typed question, end and summary steps failed: the Settings window was open over the page. The cause is not known.
+
+## Desktop rehearsal, 2026-12-27 (task #37833)
+
+The Electron app (unpackaged `main.js`) ran a whole session on Linux with no display, so no window was shown. Speech
+was transcribed by local Whisper; the model was the **stand-in**, so this is not evidence about LM Studio, Windows or
+the installer. All nine steps passed and the check found no problem.
+
+| From | Destination | Methods |
+| --- | --- | --- |
+| Server | `127.0.0.1` (the stand-in model, this computer) | connection |
+| Server | `huggingface.co`, `us.aws.cdn.hf.co` (model downloads), port 443 | read |
+| Server | `api.eia.gov`, `www.eia.gov`, `oilprice.com`, `www.rigzone.com` (ticker and news), port 443 | read |
+| Window | `localhost` (this product, this computer) | GET, POST |
+| Window | `cdn.jsdelivr.net`, `huggingface.co`, `us.aws.cdn.hf.co` (screen assets and voice), port 443 | GET |
+| Window | `redirector.gvt1.com` and one `*.gvt1.com` host (Google download hosts; what was fetched was not read) | GET |
+
+Connections logged by address only went to port 443. The server side now records worker threads: under Electron the
+inference worker, which handles the meeting's audio, had not been recorded.
 
 ## How to check
 

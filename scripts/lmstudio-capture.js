@@ -122,13 +122,26 @@ async function startServer(cleanups, lmUrl, networkLog) {
   return { url: `http://127.0.0.1:${port}`, started: Date.now(), output: () => output };
 }
 
+// On the owner's PC a window may be on screen only from 23:00 to 06:00 local time.
+function assertWindowAllowed(platform, host, hour) {
+  assert.ok(platform !== 'win32' || host.toLowerCase() !== 'thunderpeak' || hour >= 23 || hour < 6,
+    '--desktop opens a window: on Thunderpeak run it between 23:00 and 06:00');
+}
+
 // The desktop app as main.js builds it: it serves the product from its own process, with its data in the
 // throwaway profile, so the recorder is preloaded into Electron itself. It opens a real window.
 async function desktopApp(lmUrl, networkLog) {
+  assertWindowAllowed(process.platform, os.hostname(), new Date().getHours());
   const port = await capture.freePort();
   return {
     executable: require('electron'),
-    args: ['-r', path.join(__dirname, 'network-record-preload.js'), path.join(ROOT, 'main.js')],
+    // Without a display (a Linux builder) Electron draws to nowhere instead of failing to start.
+    args: [
+      ...(process.platform === 'linux' && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY
+        // Its default screen is one pixel high, where no control can be clicked.
+        ? ['--ozone-platform=headless', '--ozone-override-screen-size=1600,1000'] : []),
+      '-r', path.join(__dirname, 'network-record-preload.js'), path.join(ROOT, 'main.js'),
+    ],
     env: {
       ...process.env,
       PORT: String(port), ROOM_CAMERA_DEV: '0', LM_STUDIO_URL: lmUrl, LM_STUDIO_MODEL: LM_MODEL,
@@ -191,11 +204,13 @@ const count = selector => `document.querySelectorAll(${JSON.stringify(selector)}
 // Start, consent, speak, ask, cards, documents, end, summary: each through the screen's own controls.
 async function meeting(devtools, page, workDir, step) {
   await step('LM Studio is selected in Settings and stays selected', async () => {
-    await page.evaluate("openSettings(); document.getElementById('settingsProvider').value = 'lmstudio'; "
-      + 'updateModelOptions()');
+    // A new installation opens Settings by itself shortly after loading. Opening it here first would leave that
+    // to happen later, on top of the controls the next steps click.
+    const shown = "document.getElementById('settingsOverlay').style.display";
+    await page.waitFor(`${shown} === 'flex'`, 'the first-run Settings window');
+    await page.evaluate("document.getElementById('settingsProvider').value = 'lmstudio'; updateModelOptions()");
     await page.click('saveSettingsBtn');
-    await page.waitFor("_userSettings.provider === 'lmstudio'", 'the saved provider');
-    await page.evaluate('closeSettings()');
+    await page.waitFor(`_userSettings.provider === 'lmstudio' && ${shown} === 'none'`, 'the saved provider');
   });
   await step('the document is uploaded and indexed', async () => {
     await type(devtools, page, 'ctx', capture.CONTEXT);
@@ -377,6 +392,8 @@ async function main() {
     await runCleanups(cleanups);
   }
 }
+
+module.exports = { assertWindowAllowed };
 
 if (require.main === module) {
   main().catch(error => {
