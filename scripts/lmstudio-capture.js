@@ -272,6 +272,7 @@ async function sessionRun(cleanups, output) {
       await action();
       steps.push({ name, passed: true });
       console.log('PASS  ' + name);
+      console.log('DIAG step ended', new Date().toISOString(), name);
     } catch (error) {
       stopped = required;
       steps.push({ name, passed: false, error: error.message });
@@ -283,6 +284,12 @@ async function sessionRun(cleanups, output) {
   const transcript = await page.evaluate('transcript_final');
   await sleep(Math.max(0, MIN_CAPTURE_MS - (Date.now() - app.started)));
   const netLog = await readNetLog(devtools, netLogFile);
+  for (const event of netLog.events) {
+    if (/aiSuggestions/.test(event.params?.url || '')) {
+      console.log('DIAG', new Date(Number(netLog.constants.timeTickOffset) + Number(event.time)).toISOString(),
+        JSON.stringify(event.params).slice(0, 600));
+    }
+  }
   const serverEvents = fs.readFileSync(networkLog, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line));
   const endpoint = new URL(lmUrl);
   const verdict = judgeCapture({
