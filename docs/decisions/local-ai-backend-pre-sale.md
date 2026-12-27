@@ -121,6 +121,15 @@ Connections logged by address only went to `150.171.28.11` (ports 80 and 443), `
 The server side of the capture does not see native add-ons that open their own sockets, or child processes. The
 automatic browser check looks for meeting text in addresses and headers only, and fails any upload outside the network.
 
+Checked on Thunderpeak about 02:50 on 2026-12-27; no capture or container build was run:
+
+- LM Studio listed only `openai/gpt-oss-20b`.
+- No Docker engine answered: `docker version` had its connection closed at `127.0.0.1:2375`, and `ssh skynetwin` was
+  aborted before sign-in. `amd-halo` has Podman 5.4.2 and could build the Dockerfile, but has not been tried and has
+  no route to LM Studio on Thunderpeak set up.
+- This checkout had no `node_modules/electron/dist`, so `--desktop` also needs the Electron binary installed
+  (`node node_modules/electron/install.js`).
+
 Still to do (2026-12-27):
 
 - Stop the autofill request in Edge and re-run.
@@ -152,7 +161,14 @@ account: No". We have not checked that it stops `aiSuggestions`. Source:
 - The check reported three problems, all requests to Google that the browser makes itself: `POST` to
   `accounts.google.com/ListAccounts`, `update.googleapis.com` and `optimizationguide-pa.googleapis.com`. It found no
   meeting text in their addresses or headers; their bodies were not read. A Chrome run is likely to report the same.
-- The typed question, end and summary steps failed: the Settings window was open over the page. The cause is not known.
+- The typed question, end and summary steps failed: the Settings window was open over the page. The cause was the
+  script: a new installation opens Settings itself 600 ms after loading, after the script had already closed it. The
+  script now waits for that window, and all nine steps pass.
+- A later run also reported a `GET` to `cdn.jsdelivr.net` (the voice's `piper_phonemize.data`) as carrying meeting text
+  (`42000`). The network log is not kept, so whether that number was meeting text or a chance match is not known.
+
+**Chrome:** the script starts its browser with `AutofillServerCommunication` and `OptimizationHints` disabled, so a
+Chrome run that finds no autofill request does not show that a user's Chrome sends none.
 
 ## How to check
 
