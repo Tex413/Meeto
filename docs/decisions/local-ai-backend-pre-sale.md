@@ -165,10 +165,17 @@ account: No". We have not checked that it stops `aiSuggestions`. Source:
   script: a new installation opens Settings itself 600 ms after loading, after the script had already closed it. The
   script now waits for that window, and all nine steps pass.
 - A later run also reported a `GET` to `cdn.jsdelivr.net` (the voice's `piper_phonemize.data`) as carrying meeting text
-  (`42000`). The network log is not kept, so whether that number was meeting text or a chance match is not known.
+  (`42000`). The network log is not kept, so the cause is not confirmed. The check searched the browser's numeric
+  counters too, so a byte count of 42000 would match; it now searches text values only.
 
-**Chrome:** the script starts its browser with `AutofillServerCommunication` and `OptimizationHints` disabled, so a
-Chrome run that finds no autofill request does not show that a user's Chrome sends none.
+**Chrome:** the script no longer disables `AutofillServerCommunication`. A rehearsal in Chromium then showed four `GET`
+requests to `content-autofill.googleapis.com`, with no meeting text in their addresses or headers. The script still
+disables `OptimizationHints` and its model downloads, so a clean run does not show that a user's Chrome sends nothing.
+
+**Edge and Chrome on `amd-halo`:** the official Linux packages (Edge 159.0.4402.72, the checksum matching Microsoft's
+index, and current Chrome) downloaded, but unpacking them needs an approval the run did not have. Neither was run.
+
+**Still needed:** a run on Thunderpeak in Edge and Chrome with its loaded LM Studio model.
 
 ## How to check
 

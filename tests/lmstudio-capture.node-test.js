@@ -7,6 +7,7 @@ const http = require('node:http');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 
+const { NO_BROWSER_SERVICES } = require('../scripts/lmstudio-capture');
 const { judgeCapture } = require('../scripts/network-verdict');
 const { ROOT, tempDataDir } = require('./fixtures/server-harness');
 
@@ -70,6 +71,20 @@ test('the browser sending meeting text, an upload or a socket outside the networ
   ]) {
     assert.match(judge([], netLog(APP, request)).problems.join('\n'), expected, request.url);
   }
+});
+
+test('a browser byte count that happens to match a figure is not read as meeting text', () => {
+  const log = netLog(APP, { url: 'https://cdn.example/voice.data', headers: ['accept: */*'] });
+  log.events.push({ type: 2, source: { id: 1 }, params: { byte_count: 42000 } });
+  const session = { serverEvents: TO_LM_STUDIO, netLog: log, canaries: ['42000'], lmStudio: LM_STUDIO };
+  const toServer = connection('1', '127.0.0.1', 1234, '127.0.0.1', 'POST /v1 HTTP/1.1\r\n\r\n42000');
+  assert.deepEqual(judgeCapture({ ...session, serverEvents: toServer }).problems, []);
+  log.events.push({ type: 2, source: { id: 1 }, params: { headers: ['x-budget: 42000'] } });
+  assert.match(judgeCapture({ ...session, serverEvents: toServer }).problems.join(), /carried meeting text \(42000\)/);
+});
+
+test('the capture leaves the browser\'s autofill on, since it is what the run has to catch', () => {
+  assert.doesNotMatch(NO_BROWSER_SERVICES.join(' '), /autofill/i);
 });
 
 test('a capture that missed the expected traffic does not pass', () => {
