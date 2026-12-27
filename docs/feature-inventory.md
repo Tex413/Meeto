@@ -14,6 +14,7 @@ This inventory maps the source to customer help. A route used only by a screen i
 | `index.html:886-895, 929, 997-1019, 2797-3127`; `server.js:1502-1526` | Interval, terseness, cards, pin, delete, filter, auto-clear, cost estimate; `/card/save`, `/card/update` | UM: Use insight cards; `use-cards`, `no-cards` |
 | `index.html:2467-2508, 2613-2714` | Wake word, spoken answer; `/documents/search`, `/api/intel-snapshot` | UM: Ask a spoken question; `ask-a-question`, `no-spoken-answer` |
 | `index.html` (`voiceMuteBtn`, `toggleVoiceMute`), `speech-mute.js`; `/speech-mute.js` | Mute and unmute the spoken voice | UM: Mute the spoken voice; `mute-voice` |
+| `briefing.html`, `briefing-page.js`, `briefing-client.js`; `briefing.js`, `briefing-content.js`; `/briefing*`, `/transcribe` with `source: briefing` | Spoken daily and weekly briefing, follow-ups, confirmed decisions and action items, next briefing, export and delete | `spoken-briefing` |
 | `index.html:2510-2611, 3626-3633`; `server.js:1362-1395` | Company research, injection mode, Speak and Dismiss; `/api/meeting-cache*` | UM: Company research and suggestions; `research-suggestions` |
 | `index.html:859-865, 2149-2205, 3635-3641` | Presence orb, presenter view | UM: Show the presence orb to the room; `presenter-view` |
 | `index.html:855, 2207-2311`; `server.js:947-954` | Room camera | UM: Use the room camera; `room-camera` |
