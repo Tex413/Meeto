@@ -195,6 +195,18 @@ test('expired trial data includes the account\'s briefings and no one else\'s', 
   assert.deepEqual(db.exec('SELECT user_id FROM briefing_sessions')[0].values, [[2]]);
 });
 
+test('the avatar follows state and mouth level, and stop closes its mouth', () => {
+  const element = () => ({ attributes: {}, setAttribute(name, value) { this.attributes[name] = value; } });
+  const parts = { figure: element(), mouth: element(), label: element() };
+  const avatar = client.createAvatar(parts);
+  avatar.setState('speaking');
+  avatar.setMouthLevel(5);
+  assert.deepEqual([parts.figure.attributes.class, parts.label.textContent, parts.mouth.attributes.height],
+    ['speaking', 'AI assistant · speaking', '17']);
+  avatar.stop();
+  assert.equal(parts.mouth.attributes.height, '3');
+});
+
 test('echo, mouth levels and the calendar file', () => {
   assert.equal(client.isEcho('one saved meeting in the last', '1 saved. One saved meeting in the last 24 hours.'), true);
   assert.equal(client.isEcho('who owns it', 'Ask who owns it, or say stop.'), false);

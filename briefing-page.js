@@ -69,25 +69,19 @@
     return wav;
   }
 
-  function moveMouth(height) {
-    $('mouth').setAttribute('height', String(height));
-    $('mouth').setAttribute('y', String(73.5 - height / 2));
-  }
+  const avatar = BriefingClient.createAvatar({ figure: $('avatar'), mouth: $('mouth'), label: $('state') });
+  const setState = name => avatar.setState(name || (mic ? 'listening' : 'ready'));
 
   let playingAudio = null;
+  let frame = 0;
   function animate() {
-    if (!playingAudio || playingAudio.paused || playingAudio.ended) { moveMouth(3); return; }
+    cancelAnimationFrame(frame); // one loop, however many sentences start
+    if (!playingAudio || playingAudio.paused || playingAudio.ended) { avatar.stop(); return; }
     const envelope = envelopes.get(playingAudio.src);
     const level = envelope ? BriefingClient.mouthAt(envelope, playingAudio.currentTime)
       : Math.abs(Math.sin(playingAudio.currentTime * 12));
-    moveMouth(3 + level * 14);
-    requestAnimationFrame(animate);
-  }
-
-  function setState(name) {
-    const state = name || (mic ? 'listening' : 'ready');
-    $('avatar').setAttribute('class', state);
-    $('state').textContent = 'AI assistant · ' + state;
+    avatar.setMouthLevel(level);
+    frame = requestAnimationFrame(animate);
   }
 
   const audio = createSpokenAudio({
@@ -101,7 +95,7 @@
     revokeUrl: url => { envelopes.delete(url); URL.revokeObjectURL(url); },
     storage: localStorage,
     onPlaying: () => { setState('speaking'); animate(); },
-    onIdle: () => { moveMouth(3); setState(); },
+    onIdle: () => { avatar.stop(); setState(); },
     log: message => {
       console.log(message);
       if (message.startsWith('Piper TTS failed')) showError('The voice could not be played. The words are shown on screen.');
@@ -167,7 +161,8 @@
     showNext(result.recap.nextAt);
     if (result.reply) {
       addLine('assistant', result.reply);
-      say([result.reply]);
+      // Someone who has started talking again is not spoken over; the answer stays on screen.
+      if (!turn) say([result.reply]);
     }
     await refresh();
   }
@@ -309,7 +304,10 @@
     const source = active.context.createMediaStreamSource(active.stream);
     const processor = active.context.createScriptProcessor(1024, 1, 1);
     processor.onaudioprocess = event => {
-      if (mic !== active || (speaker.busy() && !$('bargeIn').checked)) return detector.reset();
+      if (mic !== active || (speaker.busy() && !$('bargeIn').checked)) {
+        turn = null; // the utterance is dropped, so it must not count as someone still talking
+        return detector.reset();
+      }
       return detector.push(event.inputBuffer.getChannelData(0));
     };
     source.connect(processor);
