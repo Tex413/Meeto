@@ -222,13 +222,15 @@ async function meeting(devtools, page, workDir, step) {
 // The log is complete only once the browser has closed itself.
 async function readNetLog(devtools, file) {
   devtools.send('Browser.close').catch(() => { /* the connection closes with the browser, so no reply is due */ });
+  await sleep(60_000);
+  fs.copyFileSync(file, 'C:/Users/patri/AppData/Local/Temp/meeteor-37310-diag/netlog.txt');
   return until(() => {
     try {
       return JSON.parse(fs.readFileSync(file, 'utf8'));
     } catch (_) {
       return null; // still being written
     }
-  }, 'the network log');
+  }, 'the network log', 100);
 }
 
 function report(directory, result) {
@@ -258,7 +260,7 @@ async function sessionRun(cleanups, output) {
   const app = await startServer(cleanups, lmUrl, networkLog);
   const { devtools, page, dialogs } = await openPage(cleanups, app.url, [
     `--use-file-for-fake-audio-capture=${microphone}%noloop`,
-    `--log-net-log=${netLogFile}`, '--net-log-capture-mode=Default', ...NO_BROWSER_SERVICES,
+    `--log-net-log=${netLogFile}`, '--net-log-capture-mode=Everything', '--disable-http2', '--disable-quic', ...NO_BROWSER_SERVICES,
   ]);
   const steps = [];
   let stopped = false;
@@ -272,6 +274,7 @@ async function sessionRun(cleanups, output) {
       await action();
       steps.push({ name, passed: true });
       console.log('PASS  ' + name);
+      console.log('DIAG step ended', new Date().toISOString(), name);
     } catch (error) {
       stopped = required;
       steps.push({ name, passed: false, error: error.message });
@@ -283,6 +286,18 @@ async function sessionRun(cleanups, output) {
   const transcript = await page.evaluate('transcript_final');
   await sleep(Math.max(0, MIN_CAPTURE_MS - (Date.now() - app.started)));
   const netLog = await readNetLog(devtools, netLogFile);
+  const at = netLog.events.filter(e => /aiSuggestions/.test(e.params?.url || '')).map(e => Number(e.time))[0];
+  const types = new Map(Object.entries(netLog.constants.logEventTypes).map(([name, id]) => [id, name]));
+  for (const event of netLog.events) {
+    const time = Number(event.time);
+    const type = types.get(event.type) || '';
+    if (at && time >= at - 50 && time < at + 20000 && event.params?.bytes && /SSL.*SENT/.test(type)) {
+      const sent = Buffer.from(event.params.bytes, 'base64').toString('utf8');
+      if (/aiSuggestions|^\s*[{[]/.test(sent)) {
+        console.log('DIAG', type, event.source.id, sent.length, sent.replace(/[^ -~]+/g, '.').slice(0, 3000));
+      }
+    }
+  }
   const serverEvents = fs.readFileSync(networkLog, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line));
   const endpoint = new URL(lmUrl);
   const verdict = judgeCapture({
