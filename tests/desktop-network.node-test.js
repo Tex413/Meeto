@@ -92,6 +92,31 @@ test('desktop mode serves the app window and grants no other origin read access'
   }
 });
 
+// A page on another local port can send a simple POST without reading the reply, so the request itself is refused.
+test('desktop mode refuses a POST from a loopback Origin other than its own', async t => {
+  const server = await startServer(t, { dataDir: tempDataDir(t), env: { DESKTOP_MODE: '1' } });
+  const { port } = server;
+  const post = async (url, host, origin) => (await server.send('POST', url, { headers: { host, origin } })).status;
+
+  for (const [host, origin] of [
+    [`localhost:${port}`, `http://localhost:${port + 1}`],
+    [`localhost:${port}`, 'http://localhost'],
+    [`localhost:${port}`, `https://localhost:${port}`],
+    [`localhost:${port}`, `http://127.0.0.1:${port}`],
+    [`127.0.0.1:${port}`, `http://127.0.0.1:${port + 1}`],
+    [`[::1]:${port}`, `http://[::1]:${port + 1}`],
+  ]) {
+    for (const url of ['/api/local/start-recording', '/api/local/stop-recording', '/settings', '/license/activate']) {
+      assert.equal(await post(url, host, origin), 403, `${origin} -> ${host} ${url}`);
+    }
+  }
+  // The app window, under each loopback name it can be opened by.
+  for (const host of [`localhost:${port}`, `127.0.0.1:${port}`, `[::1]:${port}`, `LOCALHOST:${port}`]) {
+    const origin = `http://${host.toLowerCase()}`;
+    assert.equal(await post('/api/local/start-recording', host, origin), 200, host);
+  }
+});
+
 test('hosted mode still serves requests addressed to its public name', async t => {
   const server = await startServer(t, { dataDir: tempDataDir(t) });
   const headers = { host: 'meet.example.com', origin: 'https://meet.example.com' };
