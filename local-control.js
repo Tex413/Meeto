@@ -30,6 +30,19 @@ function isDirectLocalRequest(req) {
   return headers['sec-fetch-site'] !== 'cross-site';
 }
 
+// The desktop app's own window, or a client that sends no Origin. Any local port is loopback, so that is not enough:
+// a page served from another one can send a simple POST. The app is served over plain http only.
+function isDesktopRequest(req) {
+  if (!isDirectLocalRequest(req)) return false;
+  const { origin, host } = req.headers;
+  if (origin === undefined) return true;
+  try {
+    return new URL(origin).origin === new URL(`http://${host}`).origin;
+  } catch (_) {
+    return false; // an Origin or Host we cannot read is not the app's own
+  }
+}
+
 function bearerMatches(header, token) {
   const match = /^Bearer (.+)$/.exec(header || '');
   if (!match) return false;
@@ -79,7 +92,7 @@ function createLocalControlGuard({ publicUrl, token = '', tokenlessAllowed = fal
       + 'tunnel in front of this server without setting it.';
   }
 
-  return { isDirectLocalRequest, refuseCommand, startupNotice };
+  return { isDirectLocalRequest, isDesktopRequest, refuseCommand, startupNotice };
 }
 
 module.exports = { createLocalControlGuard, resolveLocalControlSettings };
