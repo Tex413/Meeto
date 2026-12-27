@@ -69,7 +69,8 @@ A Docker installation must also be shown to reach LM Studio on its host or the c
 
 ## Implementation status, 2026-12-26
 
-**The gate has not passed.** The table above describes the build before the LM Studio backend.
+**The gate has FAILED for use in a browser:** Edge sent meeting text to Microsoft (below). The table above describes
+the build before the LM Studio backend.
 
 Settings now offers LM Studio. `lm-studio.js` reads `LM_STUDIO_URL` and `LM_STUDIO_MODEL` from the environment or
 `DATA_DIR/.env`, connects only to loopback or private-network addresses, forwards no cloud tools and has no cloud
@@ -78,39 +79,51 @@ To Do routes. Docker Compose takes its host default from `docker-defaults.env`, 
 
 | Gate item | State |
 | --- | --- |
-| 1-3 | Implemented. The stand-in server tests in `tests/lmstudio-gate.node-test.js` passed on 2026-12-26. No real model was used. |
-| 4 | **Not observed.** No run with LM Studio has happened. One rehearsal with a stand-in model ran and failed (below); the run after its fixes was not admitted (verification capacity was full). |
+| 1-3 | Implemented. Stand-in tests are in `tests/lmstudio-gate.node-test.js`. |
+| 4 | **Failed** in a browser (Edge 159), so for a Docker or web install opened in Edge. **Unknown** for the Electron desktop app: not captured. |
 | 5 | No local claim was added. The public landing page is unchanged (see Owner action). |
-| Docker | **Not observed.** No container was built or run: Docker on SKYNETWIN was not answering and Thunderpeak has none. |
+| Docker | **Unknown.** No container was built or run: no Docker engine was reachable. |
 
-## Rehearsal of 2026-12-26 (stand-in model, not evidence for the gate)
+## Capture of 2026-12-26 (real model)
 
-The real `server.js` and page ran in headless Edge with local Whisper. Settings, document upload, consent,
-transcription, cards and ending the meeting passed. The spoken question, the typed question and the summary failed.
-The causes addressed since, none yet re-run: the capture bar covered the Ask box (`index.html`), the wake word was
-missing from the transcript (the question is now spoken first), and the stand-in's summary was not a recap.
+The real `server.js` and page ran in headless Edge on Thunderpeak with local Whisper and LM Studio. All content was
+invented. In one run all nine steps passed: select LM Studio, upload a document, consent, transcribe, cards, spoken
+question, typed question, end, summary. In other runs the spoken answer once, and the cards once, timed out.
 
-Destinations recorded, other than this computer:
+Model: `openai/gpt-oss-20b`, the only model loaded on this computer. Ruling R4802 names `qwen/qwen3.8-27b`, which was
+not listed; no model was loaded or swapped.
 
-| From | Destination | Methods seen |
+**What failed:** Edge's own AI autofill sent `POST https://edge.microsoft.com/autofillservice/core/aiSuggestions`.
+Its body, read from a verbose network log, held the meeting title, the Context notes and the name of the person
+confirming consent, and Microsoft's reply echoed the title and notes. That run had `autocomplete="off"` added to the
+title, to-do and Context fields; the Ask and confirmer fields already had it. It did not stop the request, so the
+added attributes were removed. The page's `spellcheck="false"` and `writingsuggestions="false"` did not either. A small
+test page did not reproduce the request.
+
+The product's server sent no meeting data out: its only meeting text went to LM Studio at `localhost:1234`.
+
+Every destination in the run where all nine steps passed (unmodified page):
+
+| From | Destination | Methods |
 | --- | --- | --- |
-| Server | `huggingface.co`, `us.aws.cdn.hf.co` (model downloads) | read |
-| Server | `api.eia.gov`, `www.eia.gov`, `oilprice.com`, `www.rigzone.com` (ticker and news) | read |
-| Page | `cdn.jsdelivr.net`, `huggingface.co`, `us.aws.cdn.hf.co` (screen assets and voice) | GET |
-| Edge itself | `arc.msn.com`, `www.bing.com`, `edge-consumer-static.azureedge.net`, `wpad`, `edge.microsoft.com` | GET |
-| Edge itself | `turing-writingassistance.edge.microsoft.com`, `editor.svc.cloud.microsoft`, `edge.microsoft.com/autofillservice` | **POST** |
+| Server | `localhost:1234` (LM Studio, this computer) | connection |
+| Server | `huggingface.co`, `us.aws.cdn.hf.co` (model downloads), port 443 | read |
+| Server | `api.eia.gov`, `www.eia.gov`, `oilprice.com`, `www.rigzone.com` (ticker and news), port 443 | read |
+| Page | `127.0.0.1` (this product, this computer) | GET, POST |
+| Page | `cdn.jsdelivr.net`, `huggingface.co`, `us.aws.cdn.hf.co` (screen assets and voice), port 443 | GET |
+| Edge itself | `arc.msn.com`, `www.bing.com`, `edge-consumer-static.azureedge.net`, port 443 | GET |
+| Edge itself | `edge.microsoft.com`, ports 80 and 443 | GET, **POST** (autofill, above) |
+| Edge itself | `wpad` (name lookup only) | none |
 
-The last row fails the gate: these are the browser's text prediction, spelling and autofill services, which can be
-sent what is typed. The capture does not hold request bodies, so it cannot say whether they were. The page now opts out
-with `spellcheck="false"` and `writingsuggestions="false"`; whether that stops all three is unverified. For the same
-reason the browser check looks for meeting text in addresses and headers only. The desktop app is Electron and was not
-captured.
+Connections logged by address only went to `150.171.28.11` (ports 80 and 443), `150.171.110.5`, `151.101.193.229`,
+`20.99.134.80`, `23.198.7.180`, `34.193.216.181` and `52.84.217.102` (port 443).
 
-Which model: LM Studio listed only `openai/gpt-oss-20b` on 2026-12-26, not the `qwen/qwen3.8-27b` in softBoss's
-configuration. Run with the one model it lists (`LM_STUDIO_MODEL`) and record its name here.
+The server side of the capture does not see native add-ons that open their own sockets, or child processes. The
+automatic browser check looks for meeting text in addresses and headers only, and fails any upload outside the network.
 
-The Docker proof must run on a machine that has both Docker and LM Studio (SKYNETWIN once it is restarted):
-`LM_STUDIO_MODEL=<listed id> node scripts/lmstudio-capture.js --docker`.
+Still to do: stop the autofill request and re-run; capture the Electron desktop app; run the Docker check on a
+computer with both Docker and LM Studio, using that computer's loaded model:
+`LM_STUDIO_MODEL=<loaded id> node scripts/lmstudio-capture.js --docker`.
 
 ## How to check
 
