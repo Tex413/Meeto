@@ -4,7 +4,8 @@
 // server.js and page with local Whisper and LM Studio, captures the server's sockets and Chromium's own network
 // log, lists every destination, and fails when meeting data could have left the private network. All meeting
 // content is invented.
-//   node scripts/lmstudio-capture.js [--stand-in] [--docker] [output-dir]
+//   node scripts/lmstudio-capture.js [--stand-in] [--desktop | --docker] [output-dir]
+// --desktop captures the Electron app (main.js) instead of server.js in Edge.
 // --docker checks instead that a container built from the Dockerfile gets an answer from LM Studio on this host.
 // --stand-in rehearses either one without LM Studio. It is not evidence about LM Studio.
 // Settings: LM_STUDIO_URL and LM_STUDIO_MODEL (else SOFTBOSS_LOCAL_LLM_URL and _MODEL), EDGE_PATH.
@@ -27,6 +28,7 @@ const ROOT = path.join(__dirname, '..');
 const FLAGS = new Set(process.argv.slice(2).filter(argument => argument.startsWith('--')));
 const OUTPUT_ARGUMENT = process.argv.slice(2).find(argument => !argument.startsWith('--'));
 const STAND_IN = FLAGS.has('--stand-in');
+const DESKTOP = FLAGS.has('--desktop');
 const LM_URL = process.env.LM_STUDIO_URL || process.env.SOFTBOSS_LOCAL_LLM_URL || DEFAULT_URL;
 const LM_MODEL = process.env.LM_STUDIO_MODEL || process.env.SOFTBOSS_LOCAL_LLM_MODEL || DEFAULT_MODEL;
 // Kept between runs so the speech and search models download once.
@@ -120,10 +122,26 @@ async function startServer(cleanups, lmUrl, networkLog) {
   return { url: `http://127.0.0.1:${port}`, started: Date.now(), output: () => output };
 }
 
-async function openPage(cleanups, url, args) {
+// The desktop app as main.js builds it: it serves the product from its own process, with its data in the
+// throwaway profile, so the recorder is preloaded into Electron itself. It opens a real window.
+async function desktopApp(lmUrl, networkLog) {
+  const port = await capture.freePort();
+  return {
+    executable: require('electron'),
+    args: ['-r', path.join(__dirname, 'network-record-preload.js'), path.join(ROOT, 'main.js')],
+    env: {
+      ...process.env,
+      PORT: String(port), ROOM_CAMERA_DEV: '0', LM_STUDIO_URL: lmUrl, LM_STUDIO_MODEL: LM_MODEL,
+      MEETEOR_NETWORK_LOG: networkLog, ELECTRON_RUN_AS_NODE: undefined,
+    },
+    url: `http://localhost:${port}`,
+  };
+}
+
+async function openPage(cleanups, url, args, desktop) {
   const devtools = await startBrowser(cleanups,
     // Chromium's renderer sandbox stalls page DevTools commands in isolated runners.
-    ['--no-sandbox', '--window-size=1280,900', ...args], { replyTimeoutMs: 240_000 });
+    desktop ? args : ['--no-sandbox', '--window-size=1280,900', ...args], { replyTimeoutMs: 240_000, desktop });
   cleanups.push(async () => devtools.close());
   const page = createDriver(devtools);
   const dialogs = [];
@@ -133,7 +151,7 @@ async function openPage(cleanups, url, args) {
   });
   await devtools.send('Page.enable');
   await devtools.send('DOM.enable');
-  await devtools.send('Page.navigate', { url });
+  if (!desktop) await devtools.send('Page.navigate', { url });
   await page.waitFor("document.readyState === 'complete' && typeof consent !== 'undefined'", 'the page');
   return { devtools, page, dialogs };
 }
@@ -221,7 +239,11 @@ async function meeting(devtools, page, workDir, step) {
 
 // The log is complete only once the browser has closed itself.
 async function readNetLog(devtools, file) {
-  devtools.send('Browser.close').catch(() => { /* the connection closes with the browser, so no reply is due */ });
+  // Closing the desktop app's window quits it; DevTools cannot close an Electron app.
+  const close = DESKTOP
+    ? devtools.send('Runtime.evaluate', { expression: 'window.close()' })
+    : devtools.send('Browser.close');
+  close.catch(() => { /* the connection closes with the browser, so no reply is due */ });
   return until(() => {
     try {
       return JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -255,11 +277,14 @@ async function sessionRun(cleanups, output) {
 
   const networkLog = path.join(workDir, 'server-network.jsonl');
   const netLogFile = path.join(workDir, 'browser-netlog.json');
-  const app = await startServer(cleanups, lmUrl, networkLog);
+  const desktop = DESKTOP ? await desktopApp(lmUrl, networkLog) : undefined;
+  const app = desktop
+    ? { url: desktop.url, started: Date.now(), output: () => '' }
+    : await startServer(cleanups, lmUrl, networkLog);
   const { devtools, page, dialogs } = await openPage(cleanups, app.url, [
     `--use-file-for-fake-audio-capture=${microphone}%noloop`,
-    `--log-net-log=${netLogFile}`, '--net-log-capture-mode=Default', ...NO_BROWSER_SERVICES,
-  ]);
+    `--log-net-log=${netLogFile}`, '--net-log-capture-mode=Default', ...(desktop ? [] : NO_BROWSER_SERVICES),
+  ], desktop);
   const steps = [];
   let stopped = false;
   // The steps after a failed `required` one cannot work, so they are recorded as not run instead of timing out.
@@ -291,7 +316,7 @@ async function sessionRun(cleanups, output) {
   });
   const failed = steps.filter(entry => !entry.passed);
   report(output, {
-    rehearsal: STAND_IN, lmStudio: lmUrl, model: LM_MODEL, steps, transcript, alerts: dialogs, ...verdict,
+    rehearsal: STAND_IN, build: DESKTOP ? 'Electron desktop app' : 'server.js in Edge', lmStudio: lmUrl, model: LM_MODEL, steps, transcript, alerts: dialogs, ...verdict,
   });
   if (failed.length) console.log(app.output().slice(-3000));
   return !failed.length && !verdict.problems.length;
