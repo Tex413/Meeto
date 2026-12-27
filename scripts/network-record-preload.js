@@ -10,7 +10,9 @@ const dgram = require('node:dgram');
 const dns = require('node:dns');
 const fs = require('node:fs');
 const net = require('node:net');
-const { threadId } = require('node:worker_threads');
+const workerThreads = require('node:worker_threads');
+
+const { threadId } = workerThreads;
 
 const LOG = process.env.MEETEOR_NETWORK_LOG;
 
@@ -18,7 +20,19 @@ function record(entry) {
   fs.appendFileSync(LOG, JSON.stringify(entry) + '\n');
 }
 
+// Electron's -r is not among the arguments a worker thread inherits, so every worker is given the preload by name.
+// Without this the inference worker, which handles the meeting's audio, would go unrecorded in the desktop app.
+function preloadWorkers() {
+  const RealWorker = workerThreads.Worker;
+  workerThreads.Worker = class extends RealWorker {
+    constructor(filename, options = {}) {
+      super(filename, { ...options, execArgv: [...(options.execArgv || []), '--require', __filename] });
+    }
+  };
+}
+
 function install() {
+  preloadWorkers();
   let nextId = 0;
   const connections = new WeakMap();
 

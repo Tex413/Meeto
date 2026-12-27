@@ -7,6 +7,7 @@ const http = require('node:http');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 
+const { assertWindowAllowed } = require('../scripts/lmstudio-capture');
 const { judgeCapture } = require('../scripts/network-verdict');
 const { ROOT, tempDataDir } = require('./fixtures/server-harness');
 
@@ -31,6 +32,15 @@ const APP = { url: 'http://127.0.0.1:7432/proxy', method: 'POST' };
 
 const judge = (serverEvents, log = netLog(APP)) => judgeCapture({
   serverEvents: [...TO_LM_STUDIO, ...serverEvents], netLog: log, canaries: CANARIES, lmStudio: LM_STUDIO,
+});
+
+test('the desktop capture opens a window on the owner\'s PC only between 23:00 and 06:00', () => {
+  for (const hour of [6, 12, 22]) {
+    assert.throws(() => assertWindowAllowed('win32', 'THUNDERPEAK', hour), /23:00 and 06:00/, String(hour));
+  }
+  for (const hour of [23, 0, 5]) assertWindowAllowed('win32', 'Thunderpeak', hour);
+  assertWindowAllowed('win32', 'SKYNETWIN', 12);
+  assertWindowAllowed('linux', 'thunderpeak', 12);
 });
 
 test('local traffic and plain downloads pass, and every destination is listed with its scope', () => {
@@ -101,4 +111,24 @@ test('the preload records a real fetch and lookup, including what was written, w
     serverEvents: events, netLog: netLog(APP), canaries: CANARIES, lmStudio: { host: 'localhost', port },
   });
   assert.deepEqual(verdict.problems, []);
+});
+
+test('a worker thread is recorded when the preload is not among the arguments it inherits, as in Electron', async t => {
+  const server = http.createServer((req, res) => res.end('received'));
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const log = path.join(tempDataDir(t), 'network.jsonl');
+
+  const worker = `fetch('http://127.0.0.1:${server.address().port}/model').then(r => r.text()).then(console.log)`;
+  const script = `require(${JSON.stringify(path.join(ROOT, 'scripts', 'network-record-preload.js'))});`
+    + `const { Worker } = require('node:worker_threads'); new Worker(${JSON.stringify(worker)}, { eval: true });`;
+  const child = spawn(process.execPath, ['-e', script], { env: { ...process.env, MEETEOR_NETWORK_LOG: log } });
+  let output = '';
+  child.stdout.on('data', chunk => { output += chunk; });
+  await new Promise(resolve => child.on('close', resolve));
+  assert.equal(output.trim(), 'received');
+
+  const events = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line)) : [];
+  assert.ok(events.some(event => event.type === 'connect' && event.port === server.address().port),
+    'the worker\'s connection is not in the log');
 });
