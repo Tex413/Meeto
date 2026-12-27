@@ -37,7 +37,7 @@ Detailed controls and limitations: [user manual](docs/user-manual/README.md), [p
 
 After `npm ci`, `npm run desktop` runs the Electron development app. It skips licensing and opens developer tools. `npm run dist` creates the Windows installer under `dist/`; packaging is not a usability test. A packaged installation requires a signed license from the operator, entered on its activation screen. No public download service is included in this repository.
 
-The desktop server uses **7433**, binds only to `127.0.0.1`, and has no account sign-in. Source web (`npm start`) uses **7432** and accounts. Desktop stores its data under Electron's user-data directory, not this checkout's `data`. Never proxy or tunnel the desktop server: any local program can act as its user. It refuses requests whose `Host` or `Origin` is not a loopback address, and cross-site browser requests, so web pages from elsewhere cannot use it. Cloud AI still applies to the desktop app.
+The desktop server uses **7433**, binds only to `127.0.0.1`, and has no account sign-in. Source web (`npm start`) uses **7432** and accounts. Desktop stores its data under Electron's user-data directory, not this checkout's `data`. Never proxy or tunnel the desktop server: any local program can act as its user. It refuses requests whose `Host` is not a loopback address, requests whose `Origin` (when sent) is not the address they were sent to, including pages on other localhost ports, and cross-site browser requests. Cloud AI still applies to the desktop app.
 
 ## Verify the checkout
 
@@ -59,7 +59,8 @@ already-open in a logged-in browser tab on the *same machine*:
 
 All three accept only a loopback connection with a loopback `Host` (`localhost`, `127.0.0.1` or `[::1]`), no
 proxy headers (`X-Forwarded-For`, `-Host`, `-Proto`, `X-Real-IP`, `Forwarded`, `Via`, `CF-Connecting-IP`), no
-non-loopback `Origin` and no cross-site `Sec-Fetch-Site`.
+non-loopback `Origin` and no cross-site `Sec-Fetch-Site`. The desktop app is stricter: an `Origin`, when sent, must
+match the request's `Host`.
 
 Those checks cannot detect a same-host proxy that rewrites `Host` and adds no forwarding headers (nginx's default
 `proxy_pass http://127.0.0.1:7432` does this), so the two POST endpoints are **refused unless configured**:

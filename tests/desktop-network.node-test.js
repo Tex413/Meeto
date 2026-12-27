@@ -92,6 +92,26 @@ test('desktop mode serves the app window and grants no other origin read access'
   }
 });
 
+test('desktop mode refuses an Origin that is not the one the request was addressed to', async t => {
+  const server = await startServer(t, { dataDir: tempDataDir(t), env: { DESKTOP_MODE: '1' } });
+  const { port } = server;
+  const host = `localhost:${port}`;
+  // A page served by another program on this machine; the last two differ from the Host only by name or scheme.
+  const origins = [
+    `http://localhost:${port + 1}`, `http://127.0.0.1:${port + 1}`, 'http://localhost',
+    `http://127.0.0.1:${port}`, `https://${host}`,
+  ];
+
+  for (const origin of origins) {
+    // What such a page's simple request carries: a different port is still the same site.
+    const headers = { host, origin, 'sec-fetch-site': 'same-site' };
+    for (const [method, url] of DESKTOP_ROUTES) {
+      const res = await server.send(method, url, { headers });
+      assert.deepEqual([res.status, res.body], [403, { error: 'forbidden' }], `${origin} ${method} ${url}`);
+    }
+  }
+});
+
 test('hosted mode still serves requests addressed to its public name', async t => {
   const server = await startServer(t, { dataDir: tempDataDir(t) });
   const headers = { host: 'meet.example.com', origin: 'https://meet.example.com' };
