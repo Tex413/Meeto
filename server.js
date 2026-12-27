@@ -16,6 +16,7 @@ const { createStockTicker, normalizeSymbol } = require('./stock-ticker');
 const { extractText, rankDocumentChunks } = require('./document-context');
 const meetingTools = require('./meeting-tools');
 const projectMemoryLib = require('./project-memory');
+const { createBriefings } = require('./briefing');
 
 // ── Version / build ──────────────────────────────────────────
 // Bump BUILD on every deploy so you can confirm in the UI that fresh code
@@ -37,7 +38,7 @@ const DESKTOP_DEV = process.env.DESKTOP_DEV === '1';
 // Off in every sold build until counsel answers (docs/decisions/consent-legal-review.md).
 const ROOM_CAMERA_ENABLED = consentGate.roomCameraEnabled(
   { env: process.env, desktop: DESKTOP_MODE, desktopDev: DESKTOP_DEV });
-const CONSENT_SCRIPTS = new Set(['/consent-client.js', '/consent-prompt.js']);
+const PAGE_SCRIPTS = new Set(['/consent-client.js', '/consent-prompt.js', '/briefing-client.js', '/briefing-page.js']);
 let LOCAL_USER_ID = 1; // resolved during initDb when DESKTOP_MODE is on
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'meetintel.sqlite');
@@ -179,6 +180,7 @@ async function initDb() {
   )`);
 
   consents.migrate();
+  briefings.migrate();
 
   // migrations for existing DBs
   const migrate = sql => { try { db.run(sql); } catch(e) {} };
@@ -398,11 +400,22 @@ async function sendResetEmail(toEmail, token) {
 const projectMemory = projectMemoryLib.createProjectMemory({ getDb: () => db, dbGet, saveDb });
 const deleteMeeting = createMeetingDeleter({
   getDb: () => db, dbGet, saveDb, recordingsDir: RECORDINGS_DIR, log, consents,
-  onDeleted: (meetingId, userId) => projectMemory.meetingDeleted(userId, meetingId),
+  onDeleted: (meetingId, userId) => {
+    projectMemory.meetingDeleted(userId, meetingId);
+    briefings.meetingDeleted(userId, meetingId);
+  },
+});
+
+// Spoken daily and weekly briefings (briefing.js). Only LM Studio may answer free-form questions:
+// no cloud provider is ever used for a briefing.
+const briefings = createBriefings({
+  getDb: () => db, saveDb, readBody, sendJson: json, getDestination: consentDestination, projectMemory, log,
+  localComplete: async request => (await lmStudio.complete(request)).content[0].text,
 });
 
 const cleanupExpiredTrials = createTrialCleanup({
   getDb: () => db, saveDb, deleteMeeting, log, trialSeconds: TRIAL_SECONDS, deleteAfterMs: TRIAL_DELETE_AFTER_MS,
+  deleteUserData: userId => briefings.deleteUserData(userId),
 });
 setInterval(cleanupExpiredTrials, 60 * 60 * 1000);
 
@@ -1040,7 +1053,7 @@ const server = http.createServer(async (req, res) => {
     return res.end(fs.readFileSync(path.join(__dirname, 'speech-mute.js')));
   }
 
-  if (req.method === 'GET' && CONSENT_SCRIPTS.has(url)) {
+  if (req.method === 'GET' && PAGE_SCRIPTS.has(url)) {
     res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end(fs.readFileSync(path.join(__dirname, url.slice(1))));
   }
@@ -1290,6 +1303,16 @@ const server = http.createServer(async (req, res) => {
       .replace(/__ROOM_CAMERA__/g, ROOM_CAMERA_ENABLED ? '1' : '0'));
   }
 
+  if (req.method === 'GET' && url === '/briefing') {
+    // Signed out, or an unlicensed desktop app: the home page says what to do.
+    if ((DESKTOP_MODE && !isLicensed()) || !checkToken(req)) {
+      res.writeHead(302, { Location: '/' });
+      return res.end();
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store, must-revalidate' });
+    return res.end(fs.readFileSync(path.join(__dirname, 'briefing.html'), 'utf8'));
+  }
+
   // ── all routes below require auth ────────────────────────────
   const userId = checkToken(req);
   if (!userId) return json(res, 401, { error: 'Unauthorized' });
@@ -1298,6 +1321,11 @@ const server = http.createServer(async (req, res) => {
   if (!user) return json(res, 401, { error: 'User not found' });
 
   if (await handleConsent(req, res, userId)) return;
+
+  let blocked = null;
+  if (DESKTOP_MODE && !isLicensed()) blocked = { error: 'license_required', message: 'Activate your licence first.' };
+  else if (!trialStatus(user).ok) blocked = { error: 'trial_expired', message: 'Your free trial has ended. Please upgrade to continue.' };
+  if (await briefings.handle(req, res, userId, { blocked })) return;
 
   // ── admin ────────────────────────────────────────────────────
   // These routes mint licences and take over accounts: only the configured admin account may use
@@ -2145,10 +2173,13 @@ const server = http.createServer(async (req, res) => {
     // Not logged: a JSON parse error quotes its input.
     try { body = JSON.parse(await readBody(req)); } catch (_) { return json(res, 400, { error: 'invalid_json' }); }
     const { audio, sampleRate = 16000, context = '', consentId = '', source = 'live' } = body || {};
-    const consentRefusal = inFlight => consents.transcriptionRefusal({
-      meetingId: Number(body?.meetingId) || 0, userId, consentId: String(consentId), source,
-      destinationKey: consentDestination(userId).key, inFlight,
-    });
+    // A briefing is not a meeting and keeps its own consent record.
+    const consentRefusal = inFlight => (source === 'briefing'
+      ? briefings.transcriptionRefusal({ sessionId: body?.sessionId, userId, consentId: String(consentId) })
+      : consents.transcriptionRefusal({
+        meetingId: Number(body?.meetingId) || 0, userId, consentId: String(consentId), source,
+        destinationKey: consentDestination(userId).key, inFlight,
+      }));
     const refused = consentRefusal(false);
     if (refused) return json(res, 403, { error: 'consent_required', message: refused });
     if (!audio || !audio.length) return json(res, 200, { text: '' });

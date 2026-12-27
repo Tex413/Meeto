@@ -1030,6 +1030,7 @@ html, body {
     <span id="trialBadge" class="trial-badge" onclick="openPaywall()" style="display:none"></span>
     <button class="btn small" onclick="exportTodos()" title="Export action items"><i class="ti ti-clipboard-list" aria-hidden="true"></i></button>
     <button class="btn small" onclick="openHistory()" title="Saved meetings: search, projects, open to-dos, ask past meetings" id="openHistoryBtn"><i class="ti ti-history" aria-hidden="true"></i> History</button>
+    <button class="btn small" onclick="openBriefing()" title="Spoken daily or weekly briefing from your saved meetings" id="openBriefingBtn"><i class="ti ti-messages" aria-hidden="true"></i> Briefing</button>
     <a class="export-btn" href="/export/csv" target="_blank" title="Export CSV"><i class="ti ti-download" aria-hidden="true"></i></a>
     <button class="btn small" onclick="clearAll()" title="Clear all"><i class="ti ti-trash" aria-hidden="true"></i></button>
     <button class="btn small" onclick="testAI()" title="Test AI connection" id="testAIBtn"><i class="ti ti-plug" aria-hidden="true"></i> Test AI</button>
@@ -2131,6 +2132,12 @@ async function saveCardsToDb(cards, transcriptSnapshot) {
 }
 
 // ── history panel ─────────────────────────────────────────────
+// The briefing is its own screen; leaving this one would cut off a running meeting.
+function openBriefing() {
+  if (currentMeetingId) return alert('End this meeting first, then open the briefing.');
+  location.href = '/briefing';
+}
+
 async function openHistory() {
   closeTodoView();
   document.getElementById('historyPanel').classList.add('open');
