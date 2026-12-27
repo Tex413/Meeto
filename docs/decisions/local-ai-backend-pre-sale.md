@@ -69,7 +69,8 @@ A Docker installation must also be shown to reach LM Studio on its host or the c
 
 ## Implementation status, 2026-12-26
 
-**The gate has not passed.** The table above describes the build before the LM Studio backend.
+**The gate has FAILED for use in a browser:** Edge sent meeting text to Microsoft (below). The table above describes
+the build before the LM Studio backend.
 
 Settings now offers LM Studio. `lm-studio.js` reads `LM_STUDIO_URL` and `LM_STUDIO_MODEL` from the environment or
 `DATA_DIR/.env`, connects only to loopback or private-network addresses, forwards no cloud tools and has no cloud
