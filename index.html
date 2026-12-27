@@ -1007,7 +1007,7 @@ html, body {
     <div class="topbar-sep"></div>
     <!-- Session -->
     <span id="meetingBadge" class="meeting-badge">No session</span>
-    <input type="text" id="meetingTitle" class="session-title-input" placeholder="Session title..." />
+    <input type="text" id="meetingTitle" class="session-title-input" placeholder="Session title..." autocomplete="off" />
     <select id="liveProject" class="session-title-input live-project" aria-label="Project for this meeting" title="File this meeting in a project. Choose one before you press Record to see what was left open last time." onchange="onLiveProjectChange()"><option value="">No project</option></select>
     <button class="btn small" onclick="newLiveProject()" title="Make a new project" aria-label="Make a new project"><i class="ti ti-folder-plus" aria-hidden="true"></i></button>
     <button class="btn small" onclick="startMeeting()" id="startMeetingBtn"><i class="ti ti-player-record" aria-hidden="true"></i> Record</button>
@@ -1081,7 +1081,7 @@ html, body {
       </section>
       <section class="ps-col" data-tab="note" aria-label="Project note">
         <h4><i class="ti ti-notes" aria-hidden="true"></i> Project note</h4>
-        <textarea id="projectNote" maxlength="1000" placeholder="Purpose, people, jargon. For example: Weekly pricing sync with Alex and Jamie. TTM means time to market."></textarea>
+        <textarea id="projectNote" autocomplete="off" maxlength="1000"placeholder="Purpose, people, jargon. For example: Weekly pricing sync with Alex and Jamie. TTM means time to market."></textarea>
         <div style="display:flex;gap:8px;align-items:center;margin-top:5px;"><button class="btn small" onclick="saveProjectNote()"><i class="ti ti-device-floppy" aria-hidden="true"></i> Save note</button><span id="noteStatus" class="hint" role="status"></span></div>
         <p class="hint">Used like the Context box: it is sent to your AI provider with live cards and answers.</p>
       </section>
@@ -1184,14 +1184,14 @@ html, body {
         <div class="todo-empty" id="todoEmpty">No items yet — type below or click Extract</div>
       </div>
       <div class="todo-input-row" id="todoInputRow">
-        <input type="text" id="todoInput" placeholder="Add action item… (Enter to add)" onkeydown="todoKeydown(event)" />
+        <input type="text" id="todoInput" autocomplete="off"placeholder="Add action item… (Enter to add)" onkeydown="todoKeydown(event)" />
         <button class="todo-add-btn" onclick="addTodo()"><i class="ti ti-plus" aria-hidden="true"></i></button>
       </div>
     </div>
 
     <div class="ctx-area">
         <label>Context — paste notes, study guide excerpts, client specifics</label>
-        <textarea id="ctx" placeholder="e.g. The goal of this meeting, project background, systems involved, roles of the people attending, open questions, and terms or acronyms to know..."></textarea>
+        <textarea id="ctx" autocomplete="off"placeholder="e.g. The goal of this meeting, project background, systems involved, roles of the people attending, open questions, and terms or acronyms to know..."></textarea>
         <label class="ai-refine-opt" style="display:flex;align-items:center;gap:6px;margin-top:7px;font-size:11px;font-weight:500;text-transform:none;letter-spacing:0;color:var(--text2);cursor:pointer;">
           <input type="checkbox" id="aiRefineToggle" checked style="width:auto;margin:0;cursor:pointer;" />
           AI transcript cleanup <span style="color:var(--text3);">(uses your AI provider)</span>
@@ -2817,7 +2817,7 @@ function dueBadge(t, today) {
 // The two optional boxes under a to-do. `handler` is the name of the function that saves a change.
 function todoMetaHtml(t, handler, key) {
   const what = escAttr(t.text);
-  return '<div class="todo-meta"><label>Owner <input type="text" maxlength="80" value="' + escAttr(t.owner) + '" placeholder="Who?" aria-label="Owner of: ' + what + '" title="Who will do this (optional)" onchange="' + handler + '(' + key + ', \'owner\', this)"></label>'
+  return '<div class="todo-meta"><label>Owner <input type="text" autocomplete="off" maxlength="80"value="' + escAttr(t.owner) + '" placeholder="Who?" aria-label="Owner of: ' + what + '" title="Who will do this (optional)" onchange="' + handler + '(' + key + ', \'owner\', this)"></label>'
     + '<label>Due <input type="date" value="' + escAttr(t.due) + '" aria-label="Due date of: ' + what + '" title="When it is due (optional). Clear the box for no date." onchange="' + handler + '(' + key + ', \'due\', this)"></label>'
     + dueBadge(t) + '<span class="todo-err" role="alert"></span></div>';
 }
