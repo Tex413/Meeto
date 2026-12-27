@@ -152,7 +152,14 @@ account: No". We have not checked that it stops `aiSuggestions`. Source:
 - The check reported three problems, all requests to Google that the browser makes itself: `POST` to
   `accounts.google.com/ListAccounts`, `update.googleapis.com` and `optimizationguide-pa.googleapis.com`. It found no
   meeting text in their addresses or headers; their bodies were not read. A Chrome run is likely to report the same.
-- The typed question, end and summary steps failed: the Settings window was open over the page. The cause is not known.
+- The typed question, end and summary steps failed: the Settings window was open over the page. The cause was the
+  script: a new installation opens Settings itself 600 ms after loading, after the script had already closed it. The
+  script now waits for that window, and all nine steps pass.
+- A later run also reported a `GET` to `cdn.jsdelivr.net` (the voice's `piper_phonemize.data`) as carrying meeting text
+  (`42000`). The network log is not kept, so whether that number was meeting text or a chance match is not known.
+
+**Chrome:** the script starts its browser with `AutofillServerCommunication` and `OptimizationHints` disabled, so a
+Chrome run that finds no autofill request does not show that a user's Chrome sends none.
 
 ## How to check
 
