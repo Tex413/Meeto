@@ -125,6 +125,28 @@ Still to do: stop the autofill request and re-run; capture the Electron desktop 
 computer with both Docker and LM Studio, using that computer's loaded model:
 `LM_STUDIO_MODEL=<loaded id> node scripts/lmstudio-capture.js --docker`.
 
+## Autofill follow-up, 2026-12-27 (task #37832)
+
+**The leak is not fixed.** No product code changed, because no Edge was available to show that a change stops it.
+
+**Recommendation:** on a computer with Edge and LM Studio, try one page-level change first: make the meeting text
+fields `contenteditable="plaintext-only"` elements instead of `input` and `textarea`. The reasoning, not yet tested, is
+that autofill reads form controls only. If Edge still sends the request, the owner decides whether the local claim for
+browser use requires the browser setting below, stated in the admin guide and wherever the claim is made.
+
+**Browser setting:** Microsoft documents the Edge policy `EdgeAutofillMlEnabled` (Edge 132 or later on Windows). When
+disabled, "autofill no longer uses cloud-based machine learning models". On Windows it is the `REG_DWORD` value `0`
+under `SOFTWARE\Policies\Microsoft\Edge`. The same page says "Applies to a profile that is signed in with a Microsoft
+account: No". We have not checked that it stops `aiSuggestions`. Source:
+`https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/edgeautofillmlenabled` (fetched 2026-12-27).
+
+**Rehearsal in Chromium on Linux** (`--stand-in`, so not evidence about LM Studio, Edge or Google Chrome):
+
+- The check reported three problems, all requests to Google that the browser makes itself: `POST` to
+  `accounts.google.com/ListAccounts`, `update.googleapis.com` and `optimizationguide-pa.googleapis.com`. It found no
+  meeting text in their addresses or headers; their bodies were not read. A Chrome run is likely to report the same.
+- The typed question, end and summary steps failed: the Settings window was open over the page. The cause is not known.
+
 ## How to check
 
 Gate item 4, with the resident model already loaded in LM Studio and named in `LM_STUDIO_MODEL` (the script never
