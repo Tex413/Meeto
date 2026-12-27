@@ -191,6 +191,10 @@ const count = selector => `document.querySelectorAll(${JSON.stringify(selector)}
 // Start, consent, speak, ask, cards, documents, end, summary: each through the screen's own controls.
 async function meeting(devtools, page, workDir, step) {
   await step('LM Studio is selected in Settings and stays selected', async () => {
+    // A new installation opens Settings itself after a delay. Acting before that would let it reopen over the meeting.
+    await page.waitFor("_userSettings.provider === 'lmstudio' || _userSettings.hasOpenaiKey "
+      + "|| _userSettings.hasAnthropicKey || document.getElementById('settingsOverlay').style.display === 'flex'",
+    'the first-run Settings window');
     await page.evaluate("openSettings(); document.getElementById('settingsProvider').value = 'lmstudio'; "
       + 'updateModelOptions()');
     await page.click('saveSettingsBtn');
