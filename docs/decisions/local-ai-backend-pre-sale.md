@@ -121,9 +121,16 @@ Connections logged by address only went to `150.171.28.11` (ports 80 and 443), `
 The server side of the capture does not see native add-ons that open their own sockets, or child processes. The
 automatic browser check looks for meeting text in addresses and headers only, and fails any upload outside the network.
 
-Still to do: stop the autofill request and re-run; capture the Electron desktop app; run the Docker check on a
-computer with both Docker and LM Studio, using that computer's loaded model:
-`LM_STUDIO_MODEL=<loaded id> node scripts/lmstudio-capture.js --docker`.
+Still to do (2026-12-27):
+
+- Stop the autofill request in Edge and re-run.
+- Capture the desktop app: `node scripts/lmstudio-capture.js --desktop <output-dir>`. The option is written but has
+  **not been run** (no verification capacity). It runs the unpackaged `main.js`, not the installer, and opens a real
+  window, so on the owner's PC run it between 23:00 and 06:00.
+- Run the Docker check on a computer with both Docker and LM Studio, using that computer's loaded model:
+  `LM_STUDIO_MODEL=<loaded id> node scripts/lmstudio-capture.js --docker`. From Thunderpeak it will not work as
+  written: the `docker` command there drives SKYNETWIN, so `host.docker.internal` and the published port are
+  SKYNETWIN's, not Thunderpeak's. SKYNETWIN reset the SSH connection on 2026-12-27.
 
 ## How to check
 
@@ -132,6 +139,7 @@ loads one):
 
 - `node scripts/lmstudio-capture.js <output-dir>` runs a whole session with invented content, lists every destination
   in the output and `report.json`, and fails if meeting text or an upload could have left the private network.
+- `--desktop` captures the Electron app instead of `server.js` in Edge.
 - `node scripts/lmstudio-capture.js --docker` builds the Dockerfile and requires the container to get an answer from
   LM Studio on its host.
 

@@ -63,13 +63,18 @@ async function connect(url, replyTimeoutMs) {
 
 // Starts a throwaway-profile browser and connects to its first page. `args` are added to the defaults.
 // A page busy on its main thread answers late, so a caller expecting that raises replyTimeoutMs.
-async function startBrowser(cleanups, args, { replyTimeoutMs = 30_000 } = {}) {
+// `desktop` ({ executable, args, env, url }) starts an Electron app instead and connects to the window it loads
+// from `url`; none of the headless browser's switches are given to it, so it behaves as built.
+async function startBrowser(cleanups, args, { replyTimeoutMs = 30_000, desktop } = {}) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'meeteor-ui-profile-'));
-  const browser = spawn(EDGE_PATH, [
-    '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run',
-    '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream',
-    '--autoplay-policy=no-user-gesture-required', '--disable-background-networking', ...args, 'about:blank',
-  ], { stdio: 'ignore' });
+  const media = [
+    '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--use-fake-device-for-media-stream',
+    '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required',
+  ];
+  const browser = spawn(desktop ? desktop.executable : EDGE_PATH, desktop
+    ? [...desktop.args, ...media, ...args]
+    : ['--headless=new', '--no-first-run', ...media, '--disable-background-networking', ...args, 'about:blank'],
+  { stdio: 'ignore', env: desktop?.env });
   const exited = new Promise(resolve => {
     browser.on('exit', resolve);
     browser.on('error', error => { console.error('FAIL  the browser did not start: ' + error.message); resolve(); });
@@ -82,8 +87,12 @@ async function startBrowser(cleanups, args, { replyTimeoutMs = 30_000 } = {}) {
   const portFile = path.join(profile, 'DevToolsActivePort');
   const port = await until(() => fs.existsSync(portFile) && fs.readFileSync(portFile, 'utf8').split('\n')[0],
     'the browser to start');
-  const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-  return connect(targets.find(target => target.type === 'page').webSocketDebuggerUrl, replyTimeoutMs);
+  // A desktop app opens its window some time after the port, and may open DevTools windows beside it.
+  const page = await until(async () => {
+    const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+    return targets.find(target => target.type === 'page' && (!desktop || target.url.startsWith(desktop.url)));
+  }, 'the page', desktop ? 120_000 : 20_000);
+  return connect(page.webSocketDebuggerUrl, replyTimeoutMs);
 }
 
 // Evaluates in the page and clicks the way a person does.
