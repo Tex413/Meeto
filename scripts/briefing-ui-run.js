@@ -193,7 +193,8 @@ async function conversation(cleanups, server, heard) {
   const latency = Math.round(await page.evaluate('window.__pausedAt') - startedAt);
   assert.ok(latency < 600, `speech stopped after ${latency} ms`);
   assert.equal(await page.evaluate(playing), false);
-  step(`talking over the assistant stopped its voice in ${latency} ms`);
+  await page.waitFor('document.getElementById("mouth").getAttribute("height") === "3"', 'the mouth to close', 1000);
+  step(`talking over the assistant stopped its voice and mouth in ${latency} ms`);
 
   await page.waitFor('document.querySelector("#log li.user:nth-last-child(2)")?.textContent === "which items are open"',
     'the spoken question and its answer');

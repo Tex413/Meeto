@@ -135,6 +135,21 @@
 
   const mouthAt = (envelope, seconds) => envelope[Math.floor(seconds * 20)] || 0;
 
+  // The on-screen assistant. Its states and mouth level are all the page tells it, so another character
+  // can replace this drawing without changing the conversation.
+  function createAvatar({ figure, mouth, label }) {
+    function setMouthLevel(level) {
+      const height = 3 + Math.min(1, Math.max(0, level)) * 14;
+      mouth.setAttribute('height', String(height));
+      mouth.setAttribute('y', String(73.5 - height / 2));
+    }
+    function setState(name) {
+      figure.setAttribute('class', name);
+      label.textContent = 'AI assistant · ' + name;
+    }
+    return { setState, setMouthLevel, stop: () => setMouthLevel(0) };
+  }
+
   // A calendar file for the next briefing; `at` is the listener's local time, YYYY-MM-DDTHH:MM.
   function briefingIcs(at, kind) {
     const start = at.replace(/[-:]/g, '') + '00';
@@ -144,7 +159,7 @@
       `SUMMARY:${kind === 'weekly' ? 'Weekly' : 'Daily'} briefing`, 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
   }
 
-  const exported = { createTurnDetector, createSpeaker, splitSentences, isEcho, lipEnvelope, mouthAt, briefingIcs };
+  const exported = { createTurnDetector, createSpeaker, splitSentences, isEcho, lipEnvelope, mouthAt, createAvatar, briefingIcs };
   if (typeof module === 'object' && module.exports) module.exports = exported;
   else root.BriefingClient = exported;
 })(globalThis);

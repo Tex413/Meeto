@@ -149,6 +149,48 @@ test('history can be turned off, and deleting a meeting removes what was said ab
   assert.deepEqual((await me.call('GET', '/briefing/export')).body.briefings, []);
 });
 
+test('withdrawing or ending while the local AI is still answering stays that way', async t => {
+  let asked;
+  let reply;
+  const lm = http.createServer((req, res) => {
+    req.resume();
+    req.on('end', () => {
+      reply = () => res.end(JSON.stringify({ choices: [{ message: { content: 'The records do not say.' } }] }));
+      asked();
+    });
+  });
+  await new Promise(resolve => lm.listen(0, '127.0.0.1', resolve));
+  t.after(() => lm.close());
+  const app = await startServer(t, {
+    dataDir: tempDataDir(t), env: { LM_STUDIO_URL: `http://127.0.0.1:${lm.address().port}/v1` },
+  });
+  const me = await account(app, 'slow@example.invalid');
+  await me.call('POST', '/user/settings', { provider: 'lmstudio' });
+  await me.call('POST', '/briefing/settings', { useLocalAi: true });
+  const { sessionId } = await begin(me);
+  const { body: { consentId } } = await me.call('POST', '/briefing/consent', { sessionId, confirmer: 'Host', everyoneAgreed: true });
+  const askSlowly = async () => {
+    const reached = new Promise(resolve => { asked = resolve; });
+    const turn = me.call('POST', '/briefing/turn', { sessionId, text: 'how should we prioritise this?' });
+    await reached;
+    return { turn };
+  };
+
+  const first = await askSlowly();
+  await me.call('POST', '/briefing/consent/withdraw', { sessionId });
+  reply();
+  assert.equal((await first.turn).status, 200);
+  const audio = Buffer.from(new Float32Array(1600).buffer).toString('base64');
+  const heard = await me.call('POST', '/transcribe', { source: 'briefing', sessionId, consentId, audio });
+  assert.equal(heard.status, 403, 'the withdrawal survives the slow answer');
+
+  const second = await askSlowly();
+  await me.call('POST', '/briefing/end', { sessionId });
+  reply();
+  assert.equal((await second.turn).status, 409);
+  assert.ok((await me.call('GET', '/briefing/export')).body.briefings[0].ended_at, 'the briefing stays ended');
+});
+
 test('free-form questions reach only LM Studio, only when chosen, and invented figures are dropped', async t => {
   const asked = [];
   let answer = 'The release review has one open item.';

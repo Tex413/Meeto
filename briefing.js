@@ -353,7 +353,14 @@ function createBriefings({
       }
       if (!said || said.length > MAX_TEXT) throw httpError(400, `Say or type up to ${MAX_TEXT} characters.`);
       said = said.replace(/^(hey |ok |okay )?meeteor[,:]?\s+/i, '');
+      const before = JSON.stringify(session.turns);
       const { reply, stop } = await replyTo(session, said, body.today);
+      // The local AI can take a while: what happened to the briefing meanwhile must not be overwritten.
+      const latest = openSession(userId, session.id);
+      if (JSON.stringify(latest.turns) !== before) {
+        throw httpError(409, 'The briefing changed while I was answering. Ask again.', 'briefing_changed');
+      }
+      session.consent = latest.consent;
       const at = now().toISOString();
       session.turns.push({ role: 'user', text: said, at });
       if (reply) session.turns.push({ role: 'assistant', text: reply, at });
