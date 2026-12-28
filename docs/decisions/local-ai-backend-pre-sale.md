@@ -204,6 +204,19 @@ Still unproven, checked about 04:30 on 2026-12-28:
 - The Docker check: `docker version` on Thunderpeak did not answer within 20 s, and SSH to SKYNETWIN reset the
   connection on two of three tries.
 
+Checked again on 2026-12-28 about 17:40 US Central. No capture or container build was run, so the table above stands.
+
+- LM Studio on Thunderpeak listed no loaded model. The only model file found in its models folder is
+  `openai/gpt-oss-20b`; the `qwen/qwen3.8-27b` named by ruling R4802 was not there. The architect approved loading
+  `gpt-oss-20b`, but the task's permission mode did not allow `lms load`. A later run records the mismatch with R4802.
+- LM Studio's port 1234 did not answer on SKYNETWIN or THUNDER.
+- SKYNETWIN's Docker engine was off (`dockerDesktopLinuxEngine` pipe not found), and Thunderpeak's `docker` command,
+  which drives it, failed too. It was not started: that host runs other live services.
+- The desktop capture opens a real window, so it was not run during the day.
+
+**To finish:** load a model in LM Studio on Thunderpeak and have a Docker engine that can reach it, then run the three
+commands below (the desktop one between 23:00 and 06:00).
+
 ## How to check
 
 ### Docker reach retry, 2026-12-28 (task #37834)
