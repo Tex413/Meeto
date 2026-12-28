@@ -1007,7 +1007,7 @@ html, body {
     <div class="topbar-sep"></div>
     <!-- Session -->
     <span id="meetingBadge" class="meeting-badge">No session</span>
-    <input type="text" id="meetingTitle" class="session-title-input" placeholder="Session title..." />
+    <input type="search"id="meetingTitle" class="session-title-input" placeholder="Session title..." />
     <select id="liveProject" class="session-title-input live-project" aria-label="Project for this meeting" title="File this meeting in a project. Choose one before you press Record to see what was left open last time." onchange="onLiveProjectChange()"><option value="">No project</option></select>
     <button class="btn small" onclick="newLiveProject()" title="Make a new project" aria-label="Make a new project"><i class="ti ti-folder-plus" aria-hidden="true"></i></button>
     <button class="btn small" onclick="startMeeting()" id="startMeetingBtn"><i class="ti ti-player-record" aria-hidden="true"></i> Record</button>
@@ -1184,7 +1184,7 @@ html, body {
         <div class="todo-empty" id="todoEmpty">No items yet — type below or click Extract</div>
       </div>
       <div class="todo-input-row" id="todoInputRow">
-        <input type="text" id="todoInput" placeholder="Add action item… (Enter to add)" onkeydown="todoKeydown(event)" />
+        <input type="search"id="todoInput" placeholder="Add action item… (Enter to add)" onkeydown="todoKeydown(event)" />
         <button class="todo-add-btn" onclick="addTodo()"><i class="ti ti-plus" aria-hidden="true"></i></button>
       </div>
     </div>
@@ -1222,7 +1222,7 @@ html, body {
       <div class="cards-toolbar">
         <div class="card-search">
           <i class="ti ti-search" aria-hidden="true"></i>
-          <input type="text" id="cardSearch" name="not-an-email-field" placeholder="Filter cards…" oninput="filterCards(this.value)" autocomplete="off" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
+          <input type="search"id="cardSearch" name="not-an-email-field" placeholder="Filter cards…" oninput="filterCards(this.value)" autocomplete="off" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
           <button class="card-search-clear" id="cardSearchClear" onclick="clearCardSearch()" style="display:none;" title="Clear filter"><i class="ti ti-x" aria-hidden="true"></i></button>
         </div>
         <div class="cards-tool" id="autoClearTool" title="Fade unpinned cards out of the live pane after the chosen time. Pinned cards stay; meeting history is untouched.">
@@ -1244,7 +1244,7 @@ html, body {
       <div class="ask-row">
         <div class="card-search">
           <i class="ti ti-message-question" aria-hidden="true"></i>
-          <input type="text" id="askInput" placeholder="Can't speak? Type a question for the board member and press Enter" aria-label="Type a question for the board member" onkeydown="askKeydown(event)" autocomplete="off" />
+          <input type="search"id="askInput" placeholder="Can't speak? Type a question for the board member and press Enter" aria-label="Type a question for the board member" onkeydown="askKeydown(event)" autocomplete="off" />
         </div>
         <button class="btn small primary" id="askBtn" onclick="submitTypedQuestion()" title="Ask the board member (Enter)"><i class="ti ti-send" aria-hidden="true"></i> Ask</button>
       </div>
@@ -1261,7 +1261,7 @@ html, body {
     <div class="hist-searchbar" id="histSearchBar">
       <div class="card-search">
         <i class="ti ti-search" aria-hidden="true"></i>
-        <input type="text" id="histSearchInput" placeholder="Search all meetings: titles, transcripts, cards, to-dos" aria-label="Search all saved meetings" oninput="histSearchInput()" onkeydown="if(event.key==='Escape')clearHistSearch()" autocomplete="off" />
+        <input type="search"id="histSearchInput" placeholder="Search all meetings: titles, transcripts, cards, to-dos" aria-label="Search all saved meetings" oninput="histSearchInput()" onkeydown="if(event.key==='Escape')clearHistSearch()" autocomplete="off" />
         <button class="card-search-clear" id="histSearchClear" onclick="clearHistSearch()" style="display:none;" title="Clear search and show all meetings" aria-label="Clear search"><i class="ti ti-x" aria-hidden="true"></i></button>
       </div>
       <div class="hist-projrow" id="histProjectRow">
@@ -1277,7 +1277,7 @@ html, body {
         <button class="btn small danger" onclick="deleteProject()" title="Delete this project. Its meetings are kept and become 'No project'."><i class="ti ti-folder-x" aria-hidden="true"></i> Delete project</button>
       </div>
       <div class="hist-inline-form" id="histNewProjectForm" style="display:none;">
-        <input type="text" id="histNewProjectName" maxlength="80" placeholder="Project name, e.g. Pricing review" aria-label="Name for the new project" onkeydown="if(event.key==='Enter'){event.preventDefault();submitNewProject('histNewProjectForm');}" autocomplete="off" />
+        <input type="search"id="histNewProjectName" maxlength="80" placeholder="Project name, e.g. Pricing review" aria-label="Name for the new project" onkeydown="if(event.key==='Enter'){event.preventDefault();submitNewProject('histNewProjectForm');}" autocomplete="off" />
         <button class="btn small primary" onclick="submitNewProject('histNewProjectForm')"><i class="ti ti-check" aria-hidden="true"></i> Create project</button>
         <button class="btn small" onclick="toggleNewProjectForm('histNewProjectForm')">Cancel</button>
         <div class="hist-form-error" id="histNewProjectFormError" role="alert"></div>
@@ -1289,7 +1289,7 @@ html, body {
         <div class="hist-askrow">
           <div class="card-search hist-ask">
             <i class="ti ti-message-question" aria-hidden="true"></i>
-            <input type="text" id="histAskInput" placeholder="Ask your past meetings: what did we decide about pricing?" aria-label="Ask a question about your past meetings" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();askPastMeetings();}" autocomplete="off" />
+            <input type="search"id="histAskInput" placeholder="Ask your past meetings: what did we decide about pricing?" aria-label="Ask a question about your past meetings" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();askPastMeetings();}" autocomplete="off" />
           </div>
           <button class="btn small primary" id="histAskBtn" onclick="askPastMeetings()" title="Answer from your saved meetings using your own AI key. The question and short excerpts of matching meetings are sent to your AI provider."><i class="ti ti-send" aria-hidden="true"></i> Ask</button>
         </div>
@@ -1306,7 +1306,7 @@ html, body {
         <button class="btn small danger" onclick="deleteMeeting()" title="Delete this meeting" aria-label="Delete this meeting"><i class="ti ti-trash" aria-hidden="true"></i></button>
       </div>
       <div class="hist-inline-form" id="histRenameForm" style="display:none;margin:0;padding:8px 14px;border-bottom:1px solid var(--border);">
-        <input type="text" id="histRenameInput" maxlength="200" aria-label="New title for this meeting" onkeydown="if(event.key==='Enter'){event.preventDefault();saveMeetingTitle();}else if(event.key==='Escape'){cancelRenameMeeting();}" autocomplete="off" />
+        <input type="search"id="histRenameInput" maxlength="200" aria-label="New title for this meeting" onkeydown="if(event.key==='Enter'){event.preventDefault();saveMeetingTitle();}else if(event.key==='Escape'){cancelRenameMeeting();}" autocomplete="off" />
         <button class="btn small primary" onclick="saveMeetingTitle()"><i class="ti ti-check" aria-hidden="true"></i> Save title</button>
         <button class="btn small" onclick="cancelRenameMeeting()">Cancel</button>
         <div class="hist-form-error" id="histRenameError" role="alert"></div>
@@ -1321,7 +1321,7 @@ html, body {
         <select id="histMeetingProject" class="mic-select" onchange="fileMeetingInProject(this.value)" title="Put this meeting in a project, move it, or choose 'No project' to take it out"><option value="">No project</option></select>
         <button class="btn small" onclick="toggleNewProjectForm('histDetailNewProjectForm')" title="Make a new project and put this meeting in it"><i class="ti ti-folder-plus" aria-hidden="true"></i> New project</button>
         <div class="hist-inline-form" id="histDetailNewProjectForm" style="display:none;flex-basis:100%;margin:0;">
-          <input type="text" id="histDetailNewProjectName" maxlength="80" placeholder="Project name" aria-label="Name for the new project" onkeydown="if(event.key==='Enter'){event.preventDefault();submitNewProject('histDetailNewProjectForm');}" autocomplete="off" />
+          <input type="search"id="histDetailNewProjectName" maxlength="80" placeholder="Project name" aria-label="Name for the new project" onkeydown="if(event.key==='Enter'){event.preventDefault();submitNewProject('histDetailNewProjectForm');}" autocomplete="off" />
           <button class="btn small primary" onclick="submitNewProject('histDetailNewProjectForm')"><i class="ti ti-check" aria-hidden="true"></i> Create and file here</button>
           <button class="btn small" onclick="toggleNewProjectForm('histDetailNewProjectForm')">Cancel</button>
           <div class="hist-form-error" id="histDetailNewProjectFormError" role="alert"></div>
@@ -1387,7 +1387,7 @@ html, body {
     <label class="consent-check"><input type="checkbox" id="consentEveryone"> Everyone present heard it and agreed</label>
     <div class="settings-row">
       <label for="consentConfirmer">Your name (who is confirming)</label>
-      <input type="text" id="consentConfirmer" maxlength="120" autocomplete="off">
+      <input type="search"id="consentConfirmer" maxlength="120" autocomplete="off">
     </div>
     <button class="btn-upgrade" id="consentAgreeBtn" disabled>Record consent and start capture</button>
     <button class="btn small" id="consentDeclineBtn" style="width:100%;justify-content:center;">Decline · capture stays off</button>
@@ -2817,7 +2817,7 @@ function dueBadge(t, today) {
 // The two optional boxes under a to-do. `handler` is the name of the function that saves a change.
 function todoMetaHtml(t, handler, key) {
   const what = escAttr(t.text);
-  return '<div class="todo-meta"><label>Owner <input type="text" maxlength="80" value="' + escAttr(t.owner) + '" placeholder="Who?" aria-label="Owner of: ' + what + '" title="Who will do this (optional)" onchange="' + handler + '(' + key + ', \'owner\', this)"></label>'
+  return '<div class="todo-meta"><label>Owner <input type="search"maxlength="80" value="' + escAttr(t.owner) + '" placeholder="Who?" aria-label="Owner of: ' + what + '" title="Who will do this (optional)" onchange="' + handler + '(' + key + ', \'owner\', this)"></label>'
     + '<label>Due <input type="date" value="' + escAttr(t.due) + '" aria-label="Due date of: ' + what + '" title="When it is due (optional). Clear the box for no date." onchange="' + handler + '(' + key + ', \'due\', this)"></label>'
     + dueBadge(t) + '<span class="todo-err" role="alert"></span></div>';
 }
@@ -4928,7 +4928,7 @@ function renderMsftSetup(panel) {
       4. API permissions → <em>Tasks.ReadWrite</em> (delegated)<br>
       5. Copy the <em>Application (client) ID</em> and paste below
     </div>
-    <input id="msftClientInput" type="text" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" style="width:100%;font-size:12px;padding:5px 8px;border-radius:var(--radius);border:0.5px solid var(--border2);background:var(--surface);color:var(--text);margin-bottom:6px;font-family:Consolas,monospace;" />
+    <input id="msftClientInput" type="search"placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" style="width:100%;font-size:12px;padding:5px 8px;border-radius:var(--radius);border:0.5px solid var(--border2);background:var(--surface);color:var(--text);margin-bottom:6px;font-family:Consolas,monospace;" />
     <div style="display:flex;gap:6px;flex-wrap:wrap;">
       <button class="msft-btn" onclick="saveMsftClientId()">Save & sign in</button>
       <button class="msft-btn secondary" onclick="exportTodosIcs()" title="No sign-in required — imports directly into Outlook"><i class="ti ti-calendar-down" aria-hidden="true"></i> Export .ics for Outlook</button>
@@ -5302,11 +5302,11 @@ init();
     </div>
     <div class="settings-row">
       <label>Wake word <span style="font-weight:400;color:var(--text3)">(say this to request a spoken answer, e.g. "Craig, what did we decide about the timeline")</span></label>
-      <input type="text" id="settingsWakeWord" placeholder="Craig" autocomplete="off" />
+      <input type="search"id="settingsWakeWord" placeholder="Craig" autocomplete="off" />
     </div>
     <div class="settings-row">
       <label for="settingsStockSymbol">Stock symbol <span style="font-weight:400;color:var(--text3)">(optional — shows its quote on the toolbar and includes it with market data sent to the AI; leave blank for none)</span></label>
-      <input type="text" id="settingsStockSymbol" placeholder="e.g. a ticker symbol" maxlength="15" autocomplete="off" />
+      <input type="search"id="settingsStockSymbol" placeholder="e.g. a ticker symbol" maxlength="15" autocomplete="off" />
     </div>
     <div class="settings-row">
       <label>Injection mode <span style="font-weight:400;color:var(--text3)">(how proactive it is about competitor research — Anthropic provider only)</span></label>
@@ -5351,7 +5351,7 @@ init();
     <button class="btn-upgrade" onclick="window.open('/landing#pricing','_blank')">See pricing →</button>
     <p class="sub" style="text-align:center;margin-top:12px;margin-bottom:0">Already have a license key?</p>
     <div class="license-input-row">
-      <input type="text" id="licenseKeyInput" placeholder="MEETINTEL2-..." />
+      <input type="search"id="licenseKeyInput" placeholder="MEETINTEL2-..." />
       <button id="activateLicenseBtn" onclick="activateLicense()">Activate</button>
     </div>
   </div>
