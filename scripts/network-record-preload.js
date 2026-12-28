@@ -21,6 +21,8 @@ function record(entry) {
 function install() {
   let nextId = 0;
   const connections = new WeakMap();
+  // Shows which threads were recorded: a capture without the inference worker missed its model downloads.
+  record({ type: 'thread', id: threadId });
 
   const realConnect = net.Socket.prototype.connect;
   net.Socket.prototype.connect = function (...args) {
@@ -61,4 +63,17 @@ function install() {
   }
 }
 
-if (LOG) install();
+// Electron's worker threads do not inherit its -r preload, as Node's do, so each one is given it.
+function preloadWorkers() {
+  const workerThreads = require('node:worker_threads');
+  workerThreads.Worker = class extends workerThreads.Worker {
+    constructor(file, options = {}) {
+      super(file, { ...options, execArgv: [...(options.execArgv || process.execArgv), '--require', __filename] });
+    }
+  };
+}
+
+if (LOG) {
+  install();
+  if (process.versions.electron) preloadWorkers();
+}

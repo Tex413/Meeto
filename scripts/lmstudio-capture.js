@@ -47,6 +47,11 @@ const NO_BROWSER_SERVICES = [
   '--disable-component-update', '--disable-sync', '--allow-browser-signin=false', '--disable-domain-reliability',
   '--disable-features=OptimizationHints,OptimizationGuideModelDownloading,AutofillServerCommunication,Translate',
 ];
+// The desktop app opens real windows. On the owner's PC that is allowed only overnight (rulings R13259, R13266);
+// the last half hour is left out so that a run does not last past 06:00.
+const OWNER_PC = 'thunderpeak';
+const OVERNIGHT_START = 23 * 60;
+const OVERNIGHT_LAST_START = 5 * 60 + 30;
 const CARDS = '#cards .card[class*="tag-"]:not(.tag-board-member)';
 const ANSWERS = '#cards .card.tag-board-member';
 
@@ -122,13 +127,28 @@ async function startServer(cleanups, lmUrl, networkLog) {
   return { url: `http://127.0.0.1:${port}`, started: Date.now(), output: () => output };
 }
 
+function assertWindowsAllowed({ host = os.hostname(), now = new Date() } = {}) {
+  const minutes = now.getHours() * 60 + now.getMinutes();
+  if (host.split('.')[0].toLowerCase() !== OWNER_PC) return;
+  if (minutes >= OVERNIGHT_START || minutes < OVERNIGHT_LAST_START) return;
+  throw new Error('--desktop opens windows: on Thunderpeak start it between 23:00 and 05:30');
+}
+
+// Linux without a display can still run the app, with no window anywhere. The default headless screen is too
+// small to click in.
+function windowlessArgs({ platform = process.platform, env = process.env } = {}) {
+  if (platform !== 'linux' || env.DISPLAY || env.WAYLAND_DISPLAY) return [];
+  return ['--ozone-platform=headless', '--ozone-override-screen-size=1600,1000'];
+}
+
 // The desktop app as main.js builds it: it serves the product from its own process, with its data in the
-// throwaway profile, so the recorder is preloaded into Electron itself. It opens a real window.
+// throwaway profile, so the recorder is preloaded into Electron itself. It opens real windows where there is a
+// display.
 async function desktopApp(lmUrl, networkLog) {
   const port = await capture.freePort();
   return {
     executable: require('electron'),
-    args: ['-r', path.join(__dirname, 'network-record-preload.js'), path.join(ROOT, 'main.js')],
+    args: ['-r', path.join(__dirname, 'network-record-preload.js'), path.join(ROOT, 'main.js'), ...windowlessArgs()],
     env: {
       ...process.env,
       PORT: String(port), ROOM_CAMERA_DEV: '0', LM_STUDIO_URL: lmUrl, LM_STUDIO_MODEL: LM_MODEL,
@@ -316,7 +336,7 @@ async function sessionRun(cleanups, output) {
   const serverEvents = fs.readFileSync(networkLog, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line));
   const endpoint = new URL(lmUrl);
   const verdict = judgeCapture({
-    serverEvents, netLog, canaries: CANARIES,
+    serverEvents, netLog, canaries: CANARIES, needsWorker: true,
     lmStudio: { host: endpoint.hostname, port: Number(endpoint.port || (endpoint.protocol === 'https:' ? 443 : 80)) },
   });
   const failed = steps.filter(entry => !entry.passed);
@@ -376,12 +396,15 @@ async function main() {
   fs.mkdirSync(output, { recursive: true });
   if (STAND_IN) console.log('REHEARSAL with a stand-in: nothing here is evidence about LM Studio.');
   try {
+    if (DESKTOP && !FLAGS.has('--docker')) assertWindowsAllowed();
     if (!await (FLAGS.has('--docker') ? dockerRun(cleanups) : sessionRun(cleanups, output))) process.exitCode = 1;
     if (!FLAGS.has('--docker')) console.log('report: ' + path.join(output, 'report.json'));
   } finally {
     await runCleanups(cleanups);
   }
 }
+
+module.exports = { assertWindowsAllowed, windowlessArgs };
 
 if (require.main === module) {
   main().catch(error => {
