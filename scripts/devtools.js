@@ -137,4 +137,4 @@ function createDriver(devtools) {
   return { evaluate, waitFor, click, clickSelector };
 }
 
-module.exports = { until, startBrowser, createDriver };
+module.exports = { EDGE_PATH, until, startBrowser, createDriver };

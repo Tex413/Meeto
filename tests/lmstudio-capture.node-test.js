@@ -7,6 +7,7 @@ const http = require('node:http');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 
+const { NO_BROWSER_SERVICES } = require('../scripts/lmstudio-capture');
 const { judgeCapture } = require('../scripts/network-verdict');
 const { ROOT, tempDataDir } = require('./fixtures/server-harness');
 
@@ -70,6 +71,24 @@ test('the browser sending meeting text, an upload or a socket outside the networ
   ]) {
     assert.match(judge([], netLog(APP, request)).problems.join('\n'), expected, request.url);
   }
+});
+
+test('meeting text is looked for in the log\'s strings, not in its numeric counters', () => {
+  const request = { url: 'https://cdn.jsdelivr.net/npm/voice.data' };
+  const log = netLog(APP, request);
+  log.events.push({ type: 2, source: { id: 1 }, params: { byte_count: 42000 } });
+  const verdictFor = netLogFile => judgeCapture({
+    serverEvents: TO_LM_STUDIO, netLog: netLogFile, canaries: ['42000'], lmStudio: LM_STUDIO,
+  });
+  assert.doesNotMatch(verdictFor(log).problems.join('\n'), /carried meeting text/);
+  log.events.push({ type: 2, source: { id: 1 }, params: { headers: ['x-budget: 42000'] } });
+  assert.match(verdictFor(log).problems.join('\n'), /carried meeting text \(42000\)/);
+});
+
+// Switching these off would hide the autofill requests that a customer's browser can send.
+test('the captured browser keeps its autofill server and form hints', () => {
+  const disabled = NO_BROWSER_SERVICES.filter(flag => flag.startsWith('--disable-features=')).join(',');
+  assert.doesNotMatch(disabled, /Autofill|OptimizationHints/);
 });
 
 test('a capture that missed the expected traffic does not pass', () => {
