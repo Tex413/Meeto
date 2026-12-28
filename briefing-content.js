@@ -16,21 +16,20 @@ const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'frida
 const ORDINALS = { first: 0, second: 1, third: 2, fourth: 3, fifth: 4, last: -1 };
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-const dayOf = iso => {
-  const d = iso ? new Date(iso) : null;
-  return d && !Number.isNaN(d.getTime()) ? d.toISOString().slice(0, 10) : 'an unknown date';
-};
+// The calendar day in the listener's own time, so an evening meeting is not reported as the next day.
+const dayOf = (iso, tzOffset = 0) => (iso && !Number.isNaN(Date.parse(iso))
+  ? clockLabel(iso, tzOffset).slice(0, 10) : 'an unknown date');
 
 // "as of" in the listener's own time; offset is what Date#getTimezoneOffset returns in their browser.
 function clockLabel(iso, tzOffset = 0) {
   return new Date(Date.parse(iso) - tzOffset * 60000).toISOString().slice(0, 16).replace('T', ' ');
 }
 
-const sourceOf = meeting => `“${meeting.title || 'Untitled meeting'}” on ${dayOf(meeting.started_at)}`;
+const sourceOf = (meeting, tzOffset) => `“${meeting.title || 'Untitled meeting'}” on ${dayOf(meeting.started_at, tzOffset)}`;
 
 // meetings: [{ id, title, started_at, summary, todos, project_name }] of one account.
 // sessions: earlier briefings [{ id, kind, started_at, decisions: [{text, at}], actions: [{text, owner, due, done}] }].
-function buildFacts({ kind, meetings, sessions = [], now = new Date(), today }) {
+function buildFacts({ kind, meetings, sessions = [], now = new Date(), today, tzOffset = 0 }) {
   const windowDays = WINDOW_DAYS[kind];
   const since = now.getTime() - windowDays * DAY_MS;
   const day = meetingTools.todayFrom(today);
@@ -44,14 +43,14 @@ function buildFacts({ kind, meetings, sessions = [], now = new Date(), today }) 
   for (const meeting of inWindow) {
     const recap = recapOf(meeting.summary);
     if (!recap) { withoutRecap += 1; continue; }
-    decisions.push(...recap.decisions.map(text => ({ text, source: sourceOf(meeting), meetingId: meeting.id })));
-    questions.push(...recap.open_questions.map(text => ({ text, source: sourceOf(meeting), meetingId: meeting.id })));
+    decisions.push(...recap.decisions.map(text => ({ text, source: sourceOf(meeting, tzOffset), meetingId: meeting.id })));
+    questions.push(...recap.open_questions.map(text => ({ text, source: sourceOf(meeting, tzOffset), meetingId: meeting.id })));
   }
 
   const items = meetingTools.collectTodos(meetings, { includeDone: true })
-    .map(item => ({ ...item, source: sourceOf({ title: item.meetingTitle, started_at: item.meetingStartedAt }) }));
+    .map(item => ({ ...item, source: sourceOf({ title: item.meetingTitle, started_at: item.meetingStartedAt }, tzOffset) }));
   for (const session of sessions) {
-    const source = `your ${session.kind} briefing on ${dayOf(session.started_at)}`;
+    const source = `your ${session.kind} briefing on ${dayOf(session.started_at, tzOffset)}`;
     session.actions.forEach((action, index) => items.push({ ...action, sessionId: session.id, index, source }));
     decisions.push(...session.decisions.filter(d => Date.parse(d.at) >= since).map(d => ({ text: d.text, source })));
   }
@@ -62,7 +61,7 @@ function buildFacts({ kind, meetings, sessions = [], now = new Date(), today }) 
   if (!latest) gaps.push('No saved meetings were found, so there is nothing to report from meetings.');
   else if (stale) {
     const age = Math.floor((now.getTime() - Date.parse(latest.started_at)) / DAY_MS);
-    gaps.push(`Stale data: the latest saved meeting is ${sourceOf(latest)}, ${plural(age, 'day')} old.`);
+    gaps.push(`Stale data: the latest saved meeting is ${sourceOf(latest, tzOffset)}, ${plural(age, 'day')} old.`);
   }
   if (withoutRecap) {
     gaps.push(`Missing: ${plural(withoutRecap, 'meeting')} in this period ${withoutRecap === 1 ? 'has' : 'have'} no recap, `
@@ -74,8 +73,8 @@ function buildFacts({ kind, meetings, sessions = [], now = new Date(), today }) 
   if (noDue) gaps.push(`Missing: ${plural(noDue, 'open action item')} ${noDue === 1 ? 'has' : 'have'} no due date.`);
 
   return {
-    kind, windowDays, asOf: now.toISOString(), today: day, stale, gaps,
-    meetings: inWindow.map(m => ({ id: m.id, title: m.title || 'Untitled meeting', date: dayOf(m.started_at),
+    kind, windowDays, asOf: now.toISOString(), today: day, tzOffset, stale, gaps,
+    meetings: inWindow.map(m => ({ id: m.id, title: m.title || 'Untitled meeting', date: dayOf(m.started_at, tzOffset),
       project: m.project_name || '' })),
     // Without a single recap in the period, "no decisions" would be a claim the records cannot support.
     recapsMissing: inWindow.length > 0 && withoutRecap === inWindow.length,
@@ -107,7 +106,7 @@ function script(facts, { previous = null, tzOffset = 0 } = {}) {
   const period = facts.kind === 'daily' ? 'the last 24 hours' : 'the last 7 days';
   const lines = [`Your ${facts.kind} briefing, as of ${clockLabel(facts.asOf, tzOffset)}. I am an AI assistant.`];
   if (previous && (previous.decisions.length || previous.actions.length)) {
-    lines.push(`Last time, on ${dayOf(previous.started_at)}, you recorded ${plural(previous.decisions.length, 'decision')} `
+    lines.push(`Last time, on ${dayOf(previous.started_at, tzOffset)}, you recorded ${plural(previous.decisions.length, 'decision')} `
       + `and ${plural(previous.actions.length, 'action item')}.`);
   }
   lines.push(`${plural(facts.meetings.length, 'saved meeting')} in ${period}.`);
@@ -263,8 +262,8 @@ function describeTopic(topic, facts, owner, previous, limit) {
   if (topic === 'previous') {
     if (!previous) return 'There is no earlier saved briefing.';
     const lines = [...previous.decisions.map(d => 'Decision: ' + d.text), ...previous.actions.map(a => 'Action item: ' + a.text)];
-    return lines.length ? `From ${dayOf(previous.started_at)}. ${numbered(lines, limit)}`
-      : `The briefing on ${dayOf(previous.started_at)} recorded no decisions or action items.`;
+    return lines.length ? `From ${dayOf(previous.started_at, facts.tzOffset)}. ${numbered(lines, limit)}`
+      : `The briefing on ${dayOf(previous.started_at, facts.tzOffset)} recorded no decisions or action items.`;
   }
   const label = { open: 'open action item', overdue: 'overdue item', dueSoon: 'item due soon', decisions: 'decision',
     questions: 'open question', owner: `open item for ${owner}` }[topic];

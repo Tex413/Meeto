@@ -82,6 +82,8 @@ async function seed(server) {
     assert.equal(res.status, 200, url + ' ' + JSON.stringify(res.body));
     return res.body;
   };
+  // A configured account: without a provider or key the meeting screen opens Settings over its toolbar.
+  await post('/user/settings', { provider: 'lmstudio' });
   const { id } = await post('/meeting/start', { title: 'Synthetic release review' });
   await post('/meeting/end', { id, transcript: 'Synthetic transcript.', wordCount: 2 });
   await post('/meeting/todos', { id, todos: JSON.stringify([
@@ -213,6 +215,22 @@ async function conversation(cleanups, server, heard) {
   };
   assert.match(await ask('who owns the first one'), /^Sam owns it, from “Synthetic release review”/);
   step('a spoken follow-up is answered from the turn before it');
+
+  // A reply that lands while the listener is talking is shown, not spoken over them.
+  await page.click('stopTalking');
+  fs.writeFileSync(heard, 'what is overdue');
+  const spokenBefore = await page.evaluate('window.__clips.length');
+  const usersBefore = await page.evaluate('document.querySelectorAll("#log li.user").length');
+  await page.evaluate('window.__talk(3000)');
+  await sleep(400);
+  await page.evaluate('document.getElementById("text").value = "what is overdue"');
+  await page.evaluate('document.getElementById("ask").requestSubmit()');
+  await page.waitFor(`document.querySelectorAll("#log li.user").length > ${usersBefore}`, 'the typed reply');
+  await sleep(500);
+  assert.equal(await page.evaluate('window.__clips.length'), spokenBefore);
+  await page.waitFor(`document.querySelectorAll("#log li.user").length > ${usersBefore + 1}`, 'the spoken turn');
+  await page.waitFor('document.querySelector("#log li:last-child").className === "assistant"', 'its reply');
+  step('a reply that arrives while the listener is talking is not spoken over them');
 
   assert.match(await ask('add an action item: write the summary for Jamie tomorrow'), /Shall I save it\?$/);
   await page.waitFor('!document.getElementById("confirmRow").hidden', 'the confirm buttons');
