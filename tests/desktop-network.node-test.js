@@ -146,11 +146,17 @@ function restoreEnvAfter(t, keys) {
 }
 
 // Runs the real main.js with Electron and the embedded server replaced, recording what it does.
-async function launchDesktop(t, { hasLock = true, startError = null } = {}) {
-  const calls = { quit: 0, errors: [], loaded: [], switches: [], processCommands: [], serverRequired: 0, focused: 0 };
+async function launchDesktop(t, { hasLock = true, startError = null, isPackaged = true } = {}) {
+  const calls = {
+    quit: 0, errors: [], loaded: [], switches: [], processCommands: [], serverRequired: 0, focused: 0,
+    windows: [], devTools: 0,
+  };
   const handlers = {};
   class BrowserWindow {
-    constructor() { this.webContents = { openDevTools() {} }; }
+    constructor(options) {
+      calls.windows.push(options);
+      this.webContents = { openDevTools() { calls.devTools += 1; } };
+    }
     setMenuBarVisibility() {}
     loadURL(url) { calls.loaded.push(url); }
     isMinimized() { return false; }
@@ -158,7 +164,7 @@ async function launchDesktop(t, { hasLock = true, startError = null } = {}) {
   }
   const electron = {
     app: {
-      isPackaged: true,
+      isPackaged,
       getPath: () => os.tmpdir(),
       requestSingleInstanceLock: () => hasLock,
       commandLine: { appendSwitch: (...args) => calls.switches.push(args) },
@@ -207,6 +213,35 @@ test('the desktop app starts without running any process command and pins localh
   assert.deepEqual(calls.loaded, ['http://localhost:7433']);
   handlers['second-instance']();
   assert.equal(calls.focused, 1);
+});
+
+test('a hidden unpackaged run puts no window, DevTools or error box on screen', async t => {
+  restoreEnvAfter(t, ['MEETEOR_HIDDEN_WINDOW']);
+  process.env.MEETEOR_HIDDEN_WINDOW = '1';
+  t.mock.method(console, 'error', () => {});
+
+  await t.test('the window stays hidden and keeps running', async sub => {
+    const { calls } = await launchDesktop(sub, { isPackaged: false });
+    const [{ show, webPreferences }] = calls.windows;
+    assert.deepEqual(
+      [show, webPreferences.backgroundThrottling, webPreferences.disableDialogs, calls.devTools],
+      [false, false, true, 0],
+    );
+  });
+  await t.test('a start error is printed, not shown', async sub => {
+    const startError = Object.assign(new Error('listen EADDRINUSE'), { code: 'EADDRINUSE' });
+    const { calls } = await launchDesktop(sub, { isPackaged: false, startError });
+    assert.deepEqual([calls.errors, calls.quit], [[], 1]);
+  });
+});
+
+test('the installed app cannot be started hidden, where it could listen unseen', async t => {
+  restoreEnvAfter(t, ['MEETEOR_HIDDEN_WINDOW']);
+  process.env.MEETEOR_HIDDEN_WINDOW = '1';
+  const { calls } = await launchDesktop(t);
+
+  const [{ show, webPreferences }] = calls.windows;
+  assert.deepEqual([show, webPreferences.disableDialogs], [true, false]);
 });
 
 test('launching main.js in a test leaves the real process environment as it was', async t => {

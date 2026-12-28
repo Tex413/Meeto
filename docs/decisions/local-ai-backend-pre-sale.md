@@ -186,6 +186,15 @@ Still unproven, checked about 04:30 on 2026-12-28:
 - The Docker check: `docker version` on Thunderpeak did not answer within 20 s, and SSH to SKYNETWIN reset the
   connection on two of three tries.
 
+## Hidden desktop capture, 2026-12-28
+
+**The gate is still not passed.** `--desktop` now runs the unpackaged app with no window: no main window, DevTools or
+native dialog. It is no longer limited to 23:00-06:00 on the owner's PC. The installed app ignores the switch.
+
+A rehearsal on `amd-halo`, Linux with no display (`--stand-in`, so not evidence about LM Studio), passed all nine steps
+with no problems. The hidden window has not been run on Windows. The real-model capture still needs a computer with the
+Electron binary (`node node_modules/electron/install.js`) and LM Studio with a model loaded.
+
 ## How to check
 
 Gate item 4, with the resident model already loaded in LM Studio and named in `LM_STUDIO_MODEL` (the script never
@@ -193,7 +202,7 @@ loads one):
 
 - `node scripts/lmstudio-capture.js <output-dir>` runs a whole session with invented content, lists every destination
   in the output and `report.json`, and fails if meeting text or an upload could have left the private network.
-- `--desktop` captures the Electron app instead of `server.js` in Edge.
+- `--desktop` captures the Electron app, with its window hidden, instead of `server.js` in Edge.
 - `node scripts/lmstudio-capture.js --docker` builds the Dockerfile and requires the container to get an answer from
   LM Studio on its host.
 

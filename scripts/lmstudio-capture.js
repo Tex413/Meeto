@@ -123,16 +123,22 @@ async function startServer(cleanups, lmUrl, networkLog) {
 }
 
 // The desktop app as main.js builds it: it serves the product from its own process, with its data in the
-// throwaway profile, so the recorder is preloaded into Electron itself. It opens a real window.
+// throwaway profile, so the recorder is preloaded into Electron itself. Its window stays hidden.
 async function desktopApp(lmUrl, networkLog) {
   const port = await capture.freePort();
+  // A Linux host with no display, such as a build server, still needs somewhere to draw.
+  const noDisplay = process.platform === 'linux' && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY;
   return {
     executable: require('electron'),
-    args: ['-r', path.join(__dirname, 'network-record-preload.js'), path.join(ROOT, 'main.js')],
+    args: [
+      // Its stand-in screen is one pixel unless a size is given, and no control can be clicked on that.
+      ...(noDisplay ? ['--ozone-platform=headless', '--ozone-override-screen-size=1280,900'] : []),
+      '-r', path.join(__dirname, 'network-record-preload.js'), path.join(ROOT, 'main.js'),
+    ],
     env: {
       ...process.env,
       PORT: String(port), ROOM_CAMERA_DEV: '0', LM_STUDIO_URL: lmUrl, LM_STUDIO_MODEL: LM_MODEL,
-      MEETEOR_NETWORK_LOG: networkLog, ELECTRON_RUN_AS_NODE: undefined,
+      MEETEOR_NETWORK_LOG: networkLog, MEETEOR_HIDDEN_WINDOW: '1', ELECTRON_RUN_AS_NODE: undefined,
     },
     url: `http://localhost:${port}`,
   };
@@ -153,6 +159,10 @@ async function openPage(cleanups, url, args, desktop) {
   await devtools.send('DOM.enable');
   if (!desktop) await devtools.send('Page.navigate', { url });
   await page.waitFor("document.readyState === 'complete' && typeof consent !== 'undefined'", 'the page');
+  // The desktop window has its native dialogs off (main.js), so its alerts are collected in the page.
+  if (desktop) {
+    await page.evaluate('window.capturedAlerts = []; window.alert = text => { capturedAlerts.push(String(text)); }');
+  }
   return { devtools, page, dialogs };
 }
 
@@ -311,6 +321,7 @@ async function sessionRun(cleanups, output) {
   };
   await meeting(devtools, page, workDir, step);
   const transcript = await page.evaluate('transcript_final');
+  const alerts = desktop ? await page.evaluate('capturedAlerts') : dialogs;
   await sleep(Math.max(0, MIN_CAPTURE_MS - (Date.now() - app.started)));
   const netLog = await readNetLog(devtools, netLogFile);
   const serverEvents = fs.readFileSync(networkLog, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line));
@@ -321,7 +332,7 @@ async function sessionRun(cleanups, output) {
   });
   const failed = steps.filter(entry => !entry.passed);
   report(output, {
-    rehearsal: STAND_IN, build: DESKTOP ? 'Electron desktop app' : 'server.js in Edge', lmStudio: lmUrl, model: LM_MODEL, steps, transcript, alerts: dialogs, ...verdict,
+    rehearsal: STAND_IN, build: DESKTOP ? 'Electron desktop app' : 'server.js in Edge', lmStudio: lmUrl, model: LM_MODEL, steps, transcript, alerts, ...verdict,
   });
   if (failed.length) console.log(app.output().slice(-3000));
   return !failed.length && !verdict.problems.length;
