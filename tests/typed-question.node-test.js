@@ -25,7 +25,7 @@ async function typedUi(app, cookie, overrides = {}) {
 
 test('the live screen has a question box with an Ask button', () => {
   const page = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-  assert.match(page, /<input type="text" id="askInput"[^>]*onkeydown="askKeydown\(event\)"/);
+  assert.match(page, /<input type="search" id="askInput"[^>]*onkeydown="askKeydown\(event\)"/);
   assert.match(page, /id="askBtn" onclick="submitTypedQuestion\(\)"/);
 });
 
