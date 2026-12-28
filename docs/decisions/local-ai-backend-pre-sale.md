@@ -170,6 +170,22 @@ account: No". We have not checked that it stops `aiSuggestions`. Source:
 **Chrome:** the script starts its browser with `AutofillServerCommunication` and `OptimizationHints` disabled, so a
 Chrome run that finds no autofill request does not show that a user's Chrome sends none.
 
+## Autofill change and rehearsal, 2026-12-28
+
+**The gate is still not passed.** Every plain text box on the meeting page is now `type="search"`, and the capture
+script fills the title before the Context notes. This replaces the `contenteditable` recommendation above.
+
+A rehearsal in Edge on this change (`--stand-in`, so not evidence about LM Studio) passed all nine steps with no
+problems. Only `GET` requests went to `edge.microsoft.com`; the autofill `POST` seen on 2026-12-26 did not appear. The
+report is in the history at commit `9db0155` (`.capture-before/final/report.json`).
+
+Still unproven, checked about 04:30 on 2026-12-28:
+
+- The real-model browser capture: LM Studio on Thunderpeak listed no loaded model.
+- The desktop app capture: not run. The Electron binary is now installed in the checkout used for this task.
+- The Docker check: `docker version` on Thunderpeak did not answer within 20 s, and SSH to SKYNETWIN reset the
+  connection on two of three tries.
+
 ## How to check
 
 Gate item 4, with the resident model already loaded in LM Studio and named in `LM_STUDIO_MODEL` (the script never
