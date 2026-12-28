@@ -186,6 +186,19 @@ Still unproven, checked about 04:30 on 2026-12-28:
 - The Docker check: `docker version` on Thunderpeak did not answer within 20 s, and SSH to SKYNETWIN reset the
   connection on two of three tries.
 
+## Docker check preparation, 2026-12-28 (task #38157)
+
+**The Docker check is still unproven.** The script now sends its requests from inside the container (`docker exec`)
+and publishes no port, so an engine on another computer no longer stops it at the published port. A `--stand-in`
+rehearsal passed with Podman 5.4.2 on `amd-halo`; it is not evidence about LM Studio or about the SKYNETWIN engine.
+
+Needed on Thunderpeak before the real run: `qwen/qwen3.8-27b` loaded in LM Studio; the Docker bridge on
+`127.0.0.1:2375` answering; and, because the engine is SKYNETWIN's, LM Studio serving the local network with
+`LM_STUDIO_URL=http://<Thunderpeak address>:1234/v1`. Then:
+`LM_STUDIO_MODEL=qwen/qwen3.8-27b node scripts/lmstudio-capture.js --docker`.
+
+This replaces the note under "Still to do (2026-12-27)" that the command will not work from Thunderpeak.
+
 ## How to check
 
 Gate item 4, with the resident model already loaded in LM Studio and named in `LM_STUDIO_MODEL` (the script never
