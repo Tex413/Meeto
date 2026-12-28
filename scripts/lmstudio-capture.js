@@ -287,7 +287,7 @@ async function sessionRun(cleanups, output) {
     : await startServer(cleanups, lmUrl, networkLog);
   const { devtools, page, dialogs } = await openPage(cleanups, app.url, [
     `--use-file-for-fake-audio-capture=${microphone}%noloop`,
-    `--log-net-log=${netLogFile}`, '--net-log-capture-mode=Default', ...(desktop ? [] : NO_BROWSER_SERVICES),
+    `--log-net-log=${netLogFile}`, '--net-log-capture-mode=Everything',...(desktop ? [] : NO_BROWSER_SERVICES),
   ], desktop);
   const steps = [];
   let stopped = false;
@@ -312,6 +312,7 @@ async function sessionRun(cleanups, output) {
   const transcript = await page.evaluate('transcript_final');
   await sleep(Math.max(0, MIN_CAPTURE_MS - (Date.now() - app.started)));
   const netLog = await readNetLog(devtools, netLogFile);
+  fs.copyFileSync(netLogFile, path.join(output, 'netlog.tmp.json'));
   const serverEvents = fs.readFileSync(networkLog, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line));
   const endpoint = new URL(lmUrl);
   const verdict = judgeCapture({
