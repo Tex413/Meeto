@@ -141,15 +141,20 @@ Still to do (2026-12-27):
   written: the `docker` command there drives SKYNETWIN, so `host.docker.internal` and the published port are
   SKYNETWIN reset the SSH connection on 2026-12-27.
 
-Docker check attempt, 2026-12-28 (task #37834): **not run, result unknown.** `node scripts/lmstudio-capture.js --docker`
-was not started, so there is no PASS or FAIL. Blockers found on Thunderpeak:
+Docker check attempts, 2026-12-28 (task #37834): **not run, result unknown.** `node scripts/lmstudio-capture.js --docker`
+was not started, so there is no PASS or FAIL. Blockers found across the available machines:
 
-- Docker: Docker Desktop was uninstalled from Thunderpeak on 2026-12-02 (owner). The `docker` command goes to
-  `127.0.0.1:2375`, which accepts the connection and does not answer within 60 s; `docker-up` reports that Docker
-  Desktop is not installed. The check needs a computer with a local Docker engine and LM Studio together, as above.
-- LM Studio: `GET /v1/models` lists no model, and a chat request for `qwen/qwen3.8-27b` fails with "No models loaded".
-  The pinned model must be loaded by the owner (`lms load qwen/qwen3.8-27b`); the agent cannot run `lms` without approval here.
-- `npm test` returned exit 75 (verification capacity occupied) and was not run for this entry.
+- Thunderpeak: Docker Desktop was uninstalled on 2026-12-02 (owner); `DOCKER_HOST=tcp://127.0.0.1:2375` (`docker-skynetwin`)
+  hangs and `docker-up` reports Docker Desktop is not installed. LM Studio (`GET http://127.0.0.1:1234/v1/models` and
+  `lms ps`) reports no models loaded (`lms ls` lists `openai/gpt-oss-20b` and `text-embedding-nomic-embed-text-v1.5`,
+  not `qwen/qwen3.8-27b`); per R4802 the agent must not load or swap models.
+- Other non-production hosts checked via `nucssh`: none has both a local Docker engine and LM Studio.
+  `skynet-blaster` has Docker Desktop 4.42.1 (Engine 28.2.2) running, but no LM Studio and no Node.js.
+  `skynetwin` has Node.js, no LM Studio, and `docker version` hangs.
+  `amd-halo` has Podman 5.4.2 (`docker` emulation) and Node 24, but no LM Studio (runs Ollama and Lemonade `llama-server`).
+- Owner action needed to unblock: provide or designate a host with both a local Docker engine and LM Studio with the
+  resident model loaded (or load a model in LM Studio on Thunderpeak with LAN serving enabled so a container on
+  `amd-halo` or `skynet-blaster` can reach it over the private LAN).
 
 ## Autofill follow-up, 2026-12-27 (task #37832)
 
