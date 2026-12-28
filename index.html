@@ -2962,6 +2962,7 @@ async function aiExtractTodos() {
             }
           });
           if (!added) alert('No new action items found — all already captured or none detected.');
+          await saveTodosToDb.last;
         }
       }
     }
@@ -2971,25 +2972,28 @@ async function aiExtractTodos() {
   btn.disabled = false;
 }
 
-async function saveTodosToDb() {
-  if (!currentMeetingId) return;
-  // Store todos as JSON in a lightweight update
-  try {
-    const r = await fetch('/meeting/todos', {
-      method: 'POST', headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({ id: currentMeetingId, todos: JSON.stringify(todos) })
-    });
-    // The server checks each carried item and keeps its label; take that back so the list shows it.
-    const d = await r.json();
-    if (Array.isArray(d.todos)) {
-      let changed = false;
-      d.todos.forEach(saved => {
-        const mine = todos.find(t => t.id === saved.id);
-        if (mine && JSON.stringify(mine.carried) !== JSON.stringify(saved.carried)) { if (saved.carried) mine.carried = saved.carried; else delete mine.carried; changed = true; }
-      });
-      if (changed) renderTodos();
-    }
-  } catch(e) {}
+function saveTodosToDb() {
+  if (!currentMeetingId) return Promise.resolve();
+  // Each save replaces the stored list, so they are sent one at a time: an older one handled last would drop
+  // to-dos. The list and meeting are taken now, before either can change.
+  const body = JSON.stringify({ id: currentMeetingId, todos: JSON.stringify(todos) });
+  saveTodosToDb.last = Promise.resolve(saveTodosToDb.last).then(async () => {
+    // Store todos as JSON in a lightweight update
+    try {
+      const r = await fetch('/meeting/todos', { method: 'POST', headers: {'Content-Type':'application/json'}, body });
+      // The server checks each carried item and keeps its label; take that back so the list shows it.
+      const d = await r.json();
+      if (Array.isArray(d.todos)) {
+        let changed = false;
+        d.todos.forEach(saved => {
+          const mine = todos.find(t => t.id === saved.id);
+          if (mine && JSON.stringify(mine.carried) !== JSON.stringify(saved.carried)) { if (saved.carried) mine.carried = saved.carried; else delete mine.carried; changed = true; }
+        });
+        if (changed) renderTodos();
+      }
+    } catch(e) {}
+  });
+  return saveTodosToDb.last;
 }
 
 function renderHistoryTodos() {

@@ -6,7 +6,7 @@ const { server, browserFunctions } = require('./fixtures/flow-harness');
 const TRANSCRIPT = 'We reviewed the release plan today. Sam will send the quote by Friday. Somebody should also tidy the shared drive at some point. '
   + 'Jamie will schedule the customer review and bring the updated delivery schedule to the next call.';
 
-async function extractWith(t, reply) {
+async function extractWith(t, reply, { delayTodoSave } = {}) {
   const app = await server(t, { FLOW_PROVIDER_EXTRACT: reply });
   const cookie = await app.register();
   await app.request('POST', '/user/settings', { provider: 'openai', openaiKey: 'sk-flow-valid', model: 'gpt-4o-mini' }, cookie);
@@ -14,7 +14,12 @@ async function extractWith(t, reply) {
   const writes = [];
   const doFetch = app.fetch(cookie);
   const ui = browserFunctions(['esc', 'addTodo', 'renderTodos', 'saveTodosToDb', 'aiExtractTodos'], {
-    fetch(url, options) { const result = doFetch(url, options); if (url === '/meeting/todos') writes.push(result); return result; },
+    fetch(url, options) {
+      if (url !== '/meeting/todos') return doFetch(url, options);
+      const result = delayTodoSave ? delayTodoSave(writes.length).then(() => doFetch(url, options)) : doFetch(url, options);
+      writes.push(result);
+      return result;
+    },
     currentMeetingId: meeting.id, meetingStartedIso: '2026-03-02T09:00:00', todos: [], transcript_final: TRANSCRIPT,
     mayShareMeetingText: () => true, wordCount: value => value.trim().split(/\s+/).filter(Boolean).length,
   });
@@ -45,6 +50,13 @@ test('Extract keeps an owner and a concrete date that were said, and leaves both
   assert.match(system, /took place on 2026-03-02 \(Monday\)/);
   assert.match(system, /Never guess an owner/);
   assert.match(system, /Never guess a date/);
+});
+
+test('a slow earlier save does not overwrite the to-dos added after it', async t => {
+  const { stored } = await extractWith(t, '["Send the quote","Tidy the shared drive","Schedule the customer review"]', {
+    delayTodoSave: sent => new Promise(resolve => setTimeout(resolve, Math.max(0, 2 - sent) * 100)),
+  });
+  assert.deepEqual(stored.map(i => i.text), ['Send the quote', 'Tidy the shared drive', 'Schedule the customer review']);
 });
 
 test('a malformed owner or date from the AI is dropped and never saved; the to-do itself is kept', async t => {
