@@ -7,7 +7,7 @@ const http = require('node:http');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 
-const { NO_BROWSER_SERVICES } = require('../scripts/lmstudio-capture');
+const { NO_BROWSER_SERVICES, buildLabel } = require('../scripts/lmstudio-capture');
 const { judgeCapture } = require('../scripts/network-verdict');
 const { ROOT, tempDataDir } = require('./fixtures/server-harness');
 
@@ -85,6 +85,16 @@ test('a browser byte count that happens to match a figure is not read as meeting
 
 test('the capture leaves the browser\'s autofill on, since it is what the run has to catch', () => {
   assert.doesNotMatch(NO_BROWSER_SERVICES.join(' '), /autofill/i);
+});
+
+test('the report names the browser that ran, so a Chrome check is not recorded as an Edge one', () => {
+  const chrome = 'Mozilla/5.0 (Windows NT 10.0) HeadlessChrome/159.0.0.0 Safari/537.36';
+  const edge = `${chrome} Edg/159.0.0.0`;
+  assert.equal(buildLabel({ executable: 'C:/Google/Chrome/Application/chrome.exe', userAgent: chrome }),
+    'server.js in chrome.exe (HeadlessChrome/159.0.0.0)');
+  assert.equal(buildLabel({ executable: 'C:/Microsoft/Edge/Application/msedge.exe', userAgent: edge }),
+    'server.js in msedge.exe (Edg/159.0.0.0)');
+  assert.equal(buildLabel({ desktop: true }), 'Electron desktop app');
 });
 
 test('a capture that missed the expected traffic does not pass', () => {

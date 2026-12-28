@@ -175,7 +175,8 @@ disables `OptimizationHints` and its model downloads, so a clean run does not sh
 **Edge and Chrome on `amd-halo`:** the official Linux packages (Edge 159.0.4402.72, the checksum matching Microsoft's
 index, and current Chrome) downloaded, but unpacking them needs an approval the run did not have. Neither was run.
 
-**Still needed:** a run on Thunderpeak in Edge and Chrome with its loaded LM Studio model.
+**Still needed:** a run on Thunderpeak in Edge and Chrome with its loaded LM Studio model. For Chrome, set
+`EDGE_PATH` to `chrome.exe`; `report.json` names the browser that ran.
 
 ## How to check
 
