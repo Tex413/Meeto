@@ -118,8 +118,9 @@ Every destination in the run where all nine steps passed (unmodified page):
 Connections logged by address only went to `150.171.28.11` (ports 80 and 443), `150.171.110.5`, `151.101.193.229`,
 `20.99.134.80`, `23.198.7.180`, `34.193.216.181` and `52.84.217.102` (port 443).
 
-The server side of the capture does not see native add-ons that open their own sockets, or child processes. The
-automatic browser check looks for meeting text in addresses and headers only, and fails any upload outside the network.
+The server side of the capture does not see native add-ons that open their own sockets, or child processes. In these
+runs the automatic browser check looked for meeting text in addresses and headers only, and failed any upload outside
+the network. It now reads sent bytes too (below).
 
 Checked on Thunderpeak about 02:50 on 2026-12-27; no capture or container build was run:
 
@@ -169,6 +170,24 @@ account: No". We have not checked that it stops `aiSuggestions`. Source:
 
 **Chrome:** the script starts its browser with `AutofillServerCommunication` and `OptimizationHints` disabled, so a
 Chrome run that finds no autofill request does not show that a user's Chrome sends none.
+
+## Reading what the browser sends, 2026-12-27 (task #38080)
+
+**The Edge and Chrome runs on Thunderpeak have not been made.** The task ran on `amd-halo` (Linux), which has neither
+browser. The leak is not fixed, the `plaintext-only` change is not tried, and there is no new evidence for the owner.
+
+The capture can now record what a Chrome or Edge run needs:
+
+- It reads the bytes the browser sent to each internet address, so meeting text in a POST body is a reported problem.
+- `report.json` lists those bytes under `sentOutside`, with unprintable bytes shown as dots. A compressed body is not
+  readable there.
+- `browser-netlog.json` is kept beside the report. It is large (691 MB in one rehearsal), so delete it after reading.
+- QUIC is off in the captured browser, because its bytes are logged encrypted.
+
+A `--stand-in` rehearsal in Chromium 156 on `amd-halo` passed all nine steps (not evidence about LM Studio, Edge or
+Google Chrome). Chromium's own POSTs went to `accounts.google.com/ListAccounts`, `update.googleapis.com` and
+`optimizationguide-pa.googleapis.com`. No meeting text was found in what was sent; the update check's JSON body was
+readable. Each POST still counts as a problem. How to treat them waits for the bodies from a real Chrome run.
 
 ## How to check
 
