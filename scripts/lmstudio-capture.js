@@ -202,11 +202,12 @@ async function meeting(devtools, page, workDir, step) {
     await page.evaluate('closeSettings()');
   });
   await step('the document is uploaded and indexed', async () => {
+    // Title first: browser autofill sends the filled boxes when the next empty one, here a textarea, is focused.
+    await type(devtools, page, 'meetingTitle', TITLE);
     await type(devtools, page, 'ctx', capture.CONTEXT);
     await capture.uploadDocument(devtools, page, workDir);
   });
   await step('the meeting starts and capture waits for consent', async () => {
-    await type(devtools, page, 'meetingTitle', TITLE);
     await page.click('listenBtn');
     await page.waitFor("/Announcement spoken|could not speak/.test(document.getElementById('consentStatus')"
       + '.textContent)', 'the announcement', 240_000);
