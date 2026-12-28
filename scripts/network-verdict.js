@@ -26,6 +26,9 @@ function plainText(text) {
 
 const found = (text, canaries) => canaries.filter(canary => plainText(text).includes(canary.toLowerCase()));
 
+// The net log's numbers are the browser's own counters and ids, which can hold a canary's digits by chance.
+const withoutNumbers = value => JSON.stringify(value, (_, item) => (typeof item === 'number' ? undefined : item));
+
 function addDestination(destinations, from, host, port, method) {
   const name = `${net.isIPv6(host) ? `[${host}]` : host}:${port}`;
   const key = `${from} ${name}`;
@@ -101,7 +104,7 @@ function judgeBrowser(netLog, canaries, destinations, problems) {
       const { scope } = addDestination(destinations, 'browser', host, port, params.method);
       if (scope !== 'internet') continue;
       const where = `browser: ${params.method} ${url.origin}${url.pathname}`;
-      const leaked = found(JSON.stringify(events.map(event => event.params)), canaries);
+      const leaked = found(withoutNumbers(events.map(event => event.params)), canaries);
       if (leaked.length) problems.push(`${where} carried meeting text (${leaked.join(', ')})`);
       if (!READ_METHODS.has(params.method) || url.protocol.startsWith('ws')) {
         problems.push(`${where} can carry data out`);

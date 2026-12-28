@@ -42,10 +42,11 @@ const STATEMENT = 'Today we need to confirm the launch plan for the Harborline c
 const TYPED_QUESTION = 'Who owns the dealer kit for Harborline?';
 // Strings that occur only in this meeting and its document.
 const CANARIES = ['harborline', 'cargo bike', 'dealer kit', 'launch budget', '42,000', '42000', 'dana reyes', 'priya'];
-// The test browser's own vendor services (updates, sign-in, form and page hints) are not part of the product.
+// The test browser's own vendor services (updates, sign-in, translation) are not part of the product. Form and page
+// hints stay on: they read the product's fields, so a user's browser could send meeting text through them.
 const NO_BROWSER_SERVICES = [
   '--disable-component-update', '--disable-sync', '--allow-browser-signin=false', '--disable-domain-reliability',
-  '--disable-features=OptimizationHints,OptimizationGuideModelDownloading,AutofillServerCommunication,Translate',
+  '--disable-features=OptimizationGuideModelDownloading,Translate',
 ];
 const CARDS = '#cards .card[class*="tag-"]:not(.tag-board-member)';
 const ANSWERS = '#cards .card.tag-board-member';
@@ -381,6 +382,8 @@ async function main() {
     await runCleanups(cleanups);
   }
 }
+
+module.exports = { NO_BROWSER_SERVICES };
 
 if (require.main === module) {
   main().catch(error => {
