@@ -167,8 +167,17 @@ account: No". We have not checked that it stops `aiSuggestions`. Source:
 - A later run also reported a `GET` to `cdn.jsdelivr.net` (the voice's `piper_phonemize.data`) as carrying meeting text
   (`42000`). The network log is not kept, so whether that number was meeting text or a chance match is not known.
 
-**Chrome:** the script starts its browser with `AutofillServerCommunication` and `OptimizationHints` disabled, so a
-Chrome run that finds no autofill request does not show that a user's Chrome sends none.
+**Capture check repaired (task #38026):** the script no longer starts its browser with
+`AutofillServerCommunication` or `OptimizationHints` disabled, and no longer searches the network log's numbers for
+meeting text. A rehearsal in Chromium on `amd-halo` (`--stand-in`, not evidence about LM Studio, Edge or Google Chrome)
+passed all nine steps, listed `GET` requests to `content-autofill.googleapis.com`, and reported no meeting text. It
+still failed on three `POST` requests the browser makes itself (`accounts.google.com/ListAccounts`,
+`update.googleapis.com`, `optimizationguide-pa.googleapis.com`). The check does not exempt them, so expect a Chrome run
+to report them: read them as browser traffic only after confirming their bodies hold no meeting text. The check reads
+addresses and headers, not bodies.
+
+**Next run:** `node scripts/lmstudio-capture.js <output-dir>` on a computer with Edge and LM Studio, then again with
+`EDGE_PATH` set to Chrome.
 
 ## How to check
 

@@ -7,6 +7,7 @@ const http = require('node:http');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 
+const { NO_BROWSER_SERVICES } = require('../scripts/lmstudio-capture');
 const { judgeCapture } = require('../scripts/network-verdict');
 const { ROOT, tempDataDir } = require('./fixtures/server-harness');
 
@@ -70,6 +71,22 @@ test('the browser sending meeting text, an upload or a socket outside the networ
   ]) {
     assert.match(judge([], netLog(APP, request)).problems.join('\n'), expected, request.url);
   }
+});
+
+test('a number the browser counted is not meeting text, the same digits sent as text are', () => {
+  const withParams = params => {
+    const log = netLog(APP, { url: 'https://cdn.example/voice.data' });
+    log.events.push({ type: 2, source: { id: 1 }, params });
+    const canaries = [...CANARIES, '42000'];
+    return judgeCapture({ serverEvents: TO_LM_STUDIO, netLog: log, canaries, lmStudio: LM_STUDIO });
+  };
+  assert.deepEqual(withParams({ byte_count: 42000, source_dependency: { id: 142000 } }).problems, []);
+  assert.match(withParams({ headers: ['x-note: 42000'] }).problems.join('\n'), /carried meeting text \(42000\)/);
+});
+
+test('the test browser keeps the autofill services that could send meeting fields', () => {
+  const disabled = NO_BROWSER_SERVICES.find(flag => flag.startsWith('--disable-features=')).split('=')[1].split(',');
+  assert.deepEqual(disabled.filter(feature => /^(AutofillServerCommunication|OptimizationHints)$/.test(feature)), []);
 });
 
 test('a capture that missed the expected traffic does not pass', () => {
