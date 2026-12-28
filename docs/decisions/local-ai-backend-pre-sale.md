@@ -148,13 +148,16 @@ was not started, so there is no PASS or FAIL. Blockers found across the availabl
   hangs and `docker-up` reports Docker Desktop is not installed. LM Studio (`GET http://127.0.0.1:1234/v1/models` and
   `lms ps`) reports no models loaded (`lms ls` lists `openai/gpt-oss-20b` and `text-embedding-nomic-embed-text-v1.5`,
   not `qwen/qwen3.8-27b`); per R4802 the agent must not load or swap models.
-- Other non-production hosts checked via `nucssh`: none has both a local Docker engine and LM Studio.
+- Other non-production hosts checked via `ssh`/`nucssh`: none has both a local Docker engine and LM Studio.
   `skynet-blaster` has Docker Desktop 4.42.1 (Engine 28.2.2) running, but no LM Studio and no Node.js.
-  `skynetwin` has Node.js, no LM Studio, and `docker version` hangs.
+  `skynetwin` has Node.js (`v24.24.0`) and Docker Desktop installed (`com.docker.service` is `STOPPED`), only 6.75 GB
+  free on `C:\`, and no LM Studio (`where lms` not found, no `LM Studio` under `%LOCALAPPDATA%\Programs`, no
+  `%USERPROFILE%\.lmstudio`, nothing on `127.0.0.1:1234`), so `ssh skynetwin` cannot run the real-model LM Studio check.
   `amd-halo` has Podman 5.4.2 (`docker` emulation) and Node 24, but no LM Studio (runs Ollama and Lemonade `llama-server`).
 - Owner action needed to unblock: provide or designate a host with both a local Docker engine and LM Studio with the
-  resident model loaded (or load a model in LM Studio on Thunderpeak with LAN serving enabled so a container on
-  `amd-halo` or `skynet-blaster` can reach it over the private LAN).
+  resident model loaded (or load the resident model in LM Studio on Thunderpeak with LAN serving enabled so a container
+  on `amd-halo`, `skynet-blaster`, or `skynetwin` can reach it over the private LAN; per R4802 and the Thunderpeak
+  read-only rule, agents may not load/swap models or mutate Thunderpeak).
 
 ## Autofill follow-up, 2026-12-27 (task #37832)
 
