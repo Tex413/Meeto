@@ -151,6 +151,11 @@ async function openPage(cleanups, url, args, desktop) {
   });
   await devtools.send('Page.enable');
   await devtools.send('DOM.enable');
+  if (process.env.TMP_VARIANT) {
+    await devtools.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: require('../.capture-before/variants')[process.env.TMP_VARIANT],
+    });
+  }
   if (!desktop) await devtools.send('Page.navigate', { url });
   await page.waitFor("document.readyState === 'complete' && typeof consent !== 'undefined'", 'the page');
   return { devtools, page, dialogs };
