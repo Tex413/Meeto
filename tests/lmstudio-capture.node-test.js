@@ -5,8 +5,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
-const { spawn } = require('node:child_process');
+const { execFile, spawn } = require('node:child_process');
+const { promisify } = require('node:util');
 
+const { containerRequest } = require('../scripts/lmstudio-capture');
 const { judgeCapture } = require('../scripts/network-verdict');
 const { ROOT, tempDataDir } = require('./fixtures/server-harness');
 
@@ -76,6 +78,35 @@ test('a capture that missed the expected traffic does not pass', () => {
   const verdict = judgeCapture({ serverEvents: [], netLog: netLog(), canaries: CANARIES, lmStudio: LM_STUDIO });
   assert.deepEqual(verdict.problems,
     ['the capture did not see meeting text go to LM Studio', 'the capture holds no browser requests']);
+});
+
+test('the container check asks from inside the container, so a remote Docker engine needs no published port', async t => {
+  const server = http.createServer((req, res) => {
+    let data = '';
+    req.on('data', chunk => { data += chunk; });
+    req.on('end', () => {
+      res.writeHead(201, { 'Set-Cookie': 'session=synthetic; Path=/' });
+      res.end(JSON.stringify({ method: req.method, cookie: req.headers.cookie || '', data }));
+    });
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const url = `http://127.0.0.1:${server.address().port}`;
+  const commands = [];
+  // Stands for docker exec: runs the same program with the same arguments, here instead of in a container.
+  const run = async (command, name, program, ...args) => {
+    commands.push([command, name, program]);
+    return (await promisify(execFile)(process.execPath, args)).stdout;
+  };
+
+  const posted = await containerRequest('check-1', url, { cookie: 'session=old', body: { provider: 'lmstudio' }, run });
+  const read = await containerRequest('check-1', url, { run });
+
+  assert.deepEqual(commands[0], ['exec', 'check-1', 'node']);
+  assert.equal(posted.status, 201);
+  assert.equal(posted.cookie, 'session=synthetic; Path=/');
+  assert.deepEqual(JSON.parse(posted.text), { method: 'POST', cookie: 'session=old', data: '{"provider":"lmstudio"}' });
+  assert.equal(JSON.parse(read.text).method, 'GET');
 });
 
 test('the preload records a real fetch and lookup, including what was written, without blocking them', async t => {

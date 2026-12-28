@@ -16,8 +16,9 @@ const fs = require('node:fs');
 const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
-const { execFileSync, spawn } = require('node:child_process');
+const { execFile, execFileSync, spawn } = require('node:child_process');
 const { setTimeout: sleep } = require('node:timers/promises');
+const { promisify } = require('node:util');
 
 const { DEFAULT_MODEL, DEFAULT_URL } = require('../lm-studio');
 const { until, startBrowser, createDriver } = require('./devtools');
@@ -328,6 +329,26 @@ async function sessionRun(cleanups, output) {
 }
 
 const docker = (...args) => execFileSync('docker', args, { cwd: ROOT, encoding: 'utf8' }).trim();
+// Not synchronous: the stand-in answers from this process while the command runs.
+const dockerAsync = async (...args) => (await promisify(execFile)('docker', args, { timeout: 200_000 })).stdout;
+
+// Runs inside the container, because the engine may be on another computer (DOCKER_HOST), where this one cannot
+// reach a published port.
+const REQUEST_IN_CONTAINER = `
+const [url, cookie, body] = process.argv.slice(1);
+fetch(url, {
+  method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', Cookie: cookie },
+  body: body || undefined, signal: AbortSignal.timeout(180_000),
+}).then(async response => console.log(JSON.stringify({
+  status: response.status, cookie: response.headers.get('set-cookie'), text: await response.text(),
+})));
+`;
+
+async function containerRequest(name, url, { cookie = '', body, run = dockerAsync } = {}) {
+  const output = await run('exec', name, 'node', '-e', REQUEST_IN_CONTAINER, url, cookie,
+    body ? JSON.stringify(body) : '');
+  return JSON.parse(output);
+}
 
 // The container takes its LM Studio address from docker-defaults.env, as docker-compose.yml gives it.
 async function dockerRun(cleanups) {
@@ -342,21 +363,18 @@ async function dockerRun(cleanups) {
   }
   docker('build', '-q', '-t', IMAGE, '.');
   const name = `${IMAGE}-${process.pid}`;
-  docker('run', '-d', '--name', name, '-p', '127.0.0.1::7432', '--add-host', 'host.docker.internal:host-gateway',
+  docker('run', '-d', '--name', name, '--add-host', 'host.docker.internal:host-gateway',
     '--env-file', 'docker-defaults.env', ...overrides, IMAGE);
   cleanups.push(async () => { docker('rm', '-f', name); });
-  const app = `http://${docker('port', name, '7432/tcp').split('\n')[0]}`;
-  await until(() => fetch(app + '/auth/status').then(response => response.ok, () => false), 'the container', 60_000);
+  const app = 'http://127.0.0.1:7432';
+  await until(() => containerRequest(name, app + '/auth/status')
+    .then(response => response.status === 200, () => false), 'the container', 60_000);
   let cookie = '';
   const post = async (route, body) => {
-    const response = await fetch(app + route, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: JSON.stringify(body),
-      signal: AbortSignal.timeout(180_000),
-    });
-    cookie = response.headers.get('set-cookie')?.split(';')[0] || cookie;
-    const reply = await response.json();
-    assert.equal(response.status, 200, `${route} answered ${response.status}: ${JSON.stringify(reply)}`);
-    return reply;
+    const response = await containerRequest(name, app + route, { cookie, body });
+    cookie = response.cookie?.split(';')[0] || cookie;
+    assert.equal(response.status, 200, `${route} answered ${response.status}: ${response.text}`);
+    return JSON.parse(response.text);
   };
   await post('/auth/register', { email: 'synthetic@example.invalid', password: 'synthetic-password' });
   await post('/user/settings', { provider: 'lmstudio' });
@@ -382,6 +400,8 @@ async function main() {
     await runCleanups(cleanups);
   }
 }
+
+module.exports = { containerRequest };
 
 if (require.main === module) {
   main().catch(error => {
