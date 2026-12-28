@@ -162,7 +162,7 @@
     if (result.reply) {
       addLine('assistant', result.reply);
       // Someone who has started talking again is not spoken over; the answer stays on screen.
-      if (!turn) say([result.reply]);
+      say([result.reply]);
     }
     await refresh();
   }
