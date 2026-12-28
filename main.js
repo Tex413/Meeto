@@ -16,6 +16,10 @@ process.env.PORT = process.env.PORT || '7433';
 
 const PORT = parseInt(process.env.PORT);
 
+// The network capture runs an unpackaged build with nothing on screen. Never the installed app, where a hidden
+// window would listen unseen.
+const HIDDEN = !app.isPackaged && process.env.MEETEOR_HIDDEN_WINDOW === '1';
+
 let mainWindow;
 
 function describeStartError(error) {
@@ -46,22 +50,26 @@ async function openMainWindow(serverStarted) {
     width: 1280,
     height: 860,
     title: 'Meetintel',
+    show: !HIDDEN,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
-      nodeIntegration: false
+      nodeIntegration: false,
+      backgroundThrottling: !HIDDEN,   // a hidden page would otherwise run its timers slowly
+      disableDialogs: HIDDEN
     }
   });
 
   mainWindow.setMenuBarVisibility(false);
   const startError = await serverStarted;
   if (startError) {
-    dialog.showErrorBox('Meetintel', describeStartError(startError));
+    if (HIDDEN) console.error(describeStartError(startError));
+    else dialog.showErrorBox('Meetintel', describeStartError(startError));
     app.quit();
     return;
   }
   mainWindow.loadURL(`http://localhost:${PORT}`);
-  if (!app.isPackaged) mainWindow.webContents.openDevTools({ mode: 'detach' });
+  if (!app.isPackaged && !HIDDEN) mainWindow.webContents.openDevTools({ mode: 'detach' });
 }
 
 function startDesktopApp() {
