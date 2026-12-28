@@ -186,6 +186,26 @@ Still unproven, checked about 04:30 on 2026-12-28:
 - The Docker check: `docker version` on Thunderpeak did not answer within 20 s, and SSH to SKYNETWIN reset the
   connection on two of three tries.
 
+## Desktop app rehearsal, 2026-12-28 (task #37833)
+
+**The desktop app is still not proven:** no run used a real model, because no LM Studio answered on `amd-halo`.
+
+The unpackaged Electron app ran a whole session on Linux with no display (`--stand-in --desktop`). The last run passed
+all nine steps with no problems. Server: the stand-in (this computer), `huggingface.co`, `us.aws.cdn.hf.co`,
+`api.eia.gov`, `www.eia.gov`, `oilprice.com`, `www.rigzone.com`. App window: this product (this computer),
+`cdn.jsdelivr.net`, `huggingface.co`, `us.aws.cdn.hf.co`, `redirector.gvt1.com` and one other `gvt1.com` host, GET only.
+`report.json` also lists connections logged by address only.
+
+- Until this change the capture missed the server's worker thread in Electron, and with it the model downloads. A
+  whole session now fails if no worker thread was recorded.
+- One earlier run flagged two model downloads as carrying meeting text (`42000`). It did not recur in the later runs,
+  and what matched was not seen.
+- In one run the spoken question failed: Whisper wrote "Hey Craig" as "A cray".
+
+Still to do: `node scripts/lmstudio-capture.js --desktop <output-dir>` on a computer with the Electron binary and a
+loaded LM Studio model. It runs the unpackaged `main.js`, not the installer. On Thunderpeak it starts only between
+23:00 and 05:30.
+
 ## How to check
 
 Gate item 4, with the resident model already loaded in LM Studio and named in `LM_STUDIO_MODEL` (the script never

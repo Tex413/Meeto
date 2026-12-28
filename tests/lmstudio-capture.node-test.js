@@ -7,6 +7,7 @@ const http = require('node:http');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 
+const { assertWindowsAllowed, windowlessArgs } = require('../scripts/lmstudio-capture');
 const { judgeCapture } = require('../scripts/network-verdict');
 const { ROOT, tempDataDir } = require('./fixtures/server-harness');
 
@@ -76,6 +77,49 @@ test('a capture that missed the expected traffic does not pass', () => {
   const verdict = judgeCapture({ serverEvents: [], netLog: netLog(), canaries: CANARIES, lmStudio: LM_STUDIO });
   assert.deepEqual(verdict.problems,
     ['the capture did not see meeting text go to LM Studio', 'the capture holds no browser requests']);
+});
+
+test('a whole session fails when the server\'s worker thread was not recorded', () => {
+  const session = serverEvents => judgeCapture({
+    serverEvents: [...TO_LM_STUDIO, ...serverEvents], netLog: netLog(APP), canaries: CANARIES, lmStudio: LM_STUDIO,
+    needsWorker: true,
+  }).problems;
+  assert.deepEqual(session([{ type: 'thread', id: 0 }]), ['the capture did not record the server\'s worker thread']);
+  assert.deepEqual(session([{ type: 'thread', id: 0 }, { type: 'thread', id: 1 }]), []);
+});
+
+// Electron's workers do not inherit its -r preload. Node's do, so the version it reports stands in for Electron and
+// the worker is given an empty execArgv: only the preload's own wrapper can then record it.
+test('in Electron the preload is given to worker threads that would not inherit it', async t => {
+  const log = path.join(tempDataDir(t), 'network.jsonl');
+  const preload = path.join(ROOT, 'scripts', 'network-record-preload.js');
+  const script = `const { Worker } = require('node:worker_threads');
+    new Worker("require('node:dns').lookup('localhost', () => {})", { eval: true, execArgv: [] });`;
+  const pretend = `data:text/javascript,process.versions.electron='0'`;
+  const child = spawn(process.execPath, ['--import', pretend, '-e', `require(${JSON.stringify(preload)});${script}`],
+    { env: { ...process.env, MEETEOR_NETWORK_LOG: log } });
+  assert.equal(await new Promise(resolve => child.on('close', resolve)), 0);
+
+  const events = fs.readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line));
+  assert.ok(events.some(event => event.type === 'thread' && event.id > 0));
+  assert.ok(events.some(event => event.type === 'lookup' && event.host === 'localhost'));
+});
+
+test('the desktop capture opens windows on the owner\'s PC only overnight', () => {
+  const at = (hour, minute) => ({ host: 'Thunderpeak', now: new Date(2026, 11, 28, hour, minute) });
+  for (const [hour, minute] of [[23, 0], [0, 0], [5, 29]]) assertWindowsAllowed(at(hour, minute));
+  for (const [hour, minute] of [[5, 30], [6, 0], [12, 0], [22, 59]]) {
+    assert.throws(() => assertWindowsAllowed(at(hour, minute)), /between 23:00 and 05:30/, `${hour}:${minute}`);
+  }
+  assertWindowsAllowed({ ...at(12, 0), host: 'amd-halo' });
+});
+
+test('the desktop app runs windowless only on Linux without a display', () => {
+  const linux = env => windowlessArgs({ platform: 'linux', env });
+  assert.ok(linux({}).includes('--ozone-platform=headless'));
+  assert.deepEqual(linux({ DISPLAY: ':0' }), []);
+  assert.deepEqual(linux({ WAYLAND_DISPLAY: 'wayland-0' }), []);
+  assert.deepEqual(windowlessArgs({ platform: 'win32', env: {} }), []);
 });
 
 test('the preload records a real fetch and lookup, including what was written, without blocking them', async t => {

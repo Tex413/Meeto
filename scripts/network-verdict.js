@@ -111,10 +111,14 @@ function judgeBrowser(netLog, canaries, destinations, problems) {
   return requests;
 }
 
-// `canaries` are strings that occur only in the session's meeting and organisational data.
-function judgeCapture({ serverEvents, netLog, canaries, lmStudio }) {
+// `canaries` are strings that occur only in the session's meeting and organisational data. `needsWorker` is for a
+// whole session, in which the server's worker thread downloads and runs the local models.
+function judgeCapture({ serverEvents, netLog, canaries, lmStudio, needsWorker = false }) {
   const destinations = new Map();
   const problems = [];
+  if (needsWorker && !serverEvents.some(event => event.type === 'thread' && event.id > 0)) {
+    problems.push('the capture did not record the server\'s worker thread');
+  }
   const lmStudioGotMeetingText = judgeServer(serverEvents, canaries, lmStudio, destinations, problems);
   const browserRequests = judgeBrowser(netLog, canaries, destinations, problems);
   // A capture that missed the traffic it must contain proves nothing by being quiet elsewhere.
