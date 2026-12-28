@@ -7,6 +7,7 @@ const http = require('node:http');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 
+const { windowForbidden } = require('../scripts/lmstudio-capture');
 const { judgeCapture } = require('../scripts/network-verdict');
 const { ROOT, tempDataDir } = require('./fixtures/server-harness');
 
@@ -29,8 +30,10 @@ function netLog(...requests) {
 }
 const APP = { url: 'http://127.0.0.1:7432/proxy', method: 'POST' };
 
+const WORKER = { type: 'thread', thread: 1 };
+
 const judge = (serverEvents, log = netLog(APP)) => judgeCapture({
-  serverEvents: [...TO_LM_STUDIO, ...serverEvents], netLog: log, canaries: CANARIES, lmStudio: LM_STUDIO,
+  serverEvents: [WORKER, ...TO_LM_STUDIO, ...serverEvents], netLog: log, canaries: CANARIES, lmStudio: LM_STUDIO,
 });
 
 test('local traffic and plain downloads pass, and every destination is listed with its scope', () => {
@@ -74,8 +77,36 @@ test('the browser sending meeting text, an upload or a socket outside the networ
 
 test('a capture that missed the expected traffic does not pass', () => {
   const verdict = judgeCapture({ serverEvents: [], netLog: netLog(), canaries: CANARIES, lmStudio: LM_STUDIO });
-  assert.deepEqual(verdict.problems,
-    ['the capture did not see meeting text go to LM Studio', 'the capture holds no browser requests']);
+  assert.deepEqual(verdict.problems, [
+    'the capture did not see meeting text go to LM Studio', 'the capture holds no browser requests',
+    'the capture did not record any worker thread of the server',
+  ]);
+});
+
+// Electron's -r is not passed on to workers. Requiring the recorder from the script reproduces that in plain node.
+test('a worker thread is recorded even when the recorder was not passed to node as --require', async t => {
+  const server = http.createServer((req, res) => res.end('received'));
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const { port } = server.address();
+  const log = path.join(tempDataDir(t), 'network.jsonl');
+
+  const preload = JSON.stringify(path.join(ROOT, 'scripts', 'network-record-preload.js'));
+  const inWorker = JSON.stringify(`fetch('http://127.0.0.1:${port}/model')`);
+  const script = `require(${preload}); const { Worker } = require('node:worker_threads'); `
+    + `new Worker(${inWorker}, { eval: true });`;
+  const child = spawn(process.execPath, ['-e', script], { env: { ...process.env, MEETEOR_NETWORK_LOG: log } });
+  await new Promise(resolve => child.on('close', resolve));
+
+  const events = fs.readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line));
+  assert.ok(events.some(event => event.type === 'thread' && event.thread > 0), 'the worker loaded the recorder');
+  assert.ok(events.some(event => event.type === 'connect' && event.port === port), 'its connection was recorded');
+});
+
+test('on Thunderpeak the desktop window may open only from 23:00 to 06:00', () => {
+  for (const hour of [6, 12, 22]) assert.equal(windowForbidden('Thunderpeak', hour), true, `hour ${hour}`);
+  for (const hour of [23, 0, 5]) assert.equal(windowForbidden('THUNDERPEAK', hour), false, `hour ${hour}`);
+  assert.equal(windowForbidden('amd-halo', 12), false);
 });
 
 test('the preload records a real fetch and lookup, including what was written, without blocking them', async t => {
@@ -98,7 +129,7 @@ test('the preload records a real fetch and lookup, including what was written, w
   const events = fs.readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line));
   assert.ok(events.some(event => event.type === 'lookup' && event.host === 'localhost'));
   const verdict = judgeCapture({
-    serverEvents: events, netLog: netLog(APP), canaries: CANARIES, lmStudio: { host: 'localhost', port },
+    serverEvents: [WORKER, ...events], netLog: netLog(APP), canaries: CANARIES, lmStudio: { host: 'localhost', port },
   });
   assert.deepEqual(verdict.problems, []);
 });

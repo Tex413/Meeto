@@ -80,7 +80,7 @@ To Do routes. Docker Compose takes its host default from `docker-defaults.env`, 
 | Gate item | State |
 | --- | --- |
 | 1-3 | Implemented. Stand-in tests are in `tests/lmstudio-gate.node-test.js`. |
-| 4 | **Failed** in a browser (Edge 159), so for a Docker or web install opened in Edge. **Unknown** for the Electron desktop app: not captured. |
+| 4 | **Failed** in a browser (Edge 159), so for a Docker or web install opened in Edge. **Unknown** for the Electron desktop app: only rehearsed with a stand-in model on Linux (below). |
 | 5 | No local claim was added. The public landing page is unchanged (see Owner action). |
 | Docker | **Unknown.** No container was built or run: no Docker engine was reachable. |
 
@@ -170,6 +170,26 @@ account: No". We have not checked that it stops `aiSuggestions`. Source:
 **Chrome:** the script starts its browser with `AutofillServerCommunication` and `OptimizationHints` disabled, so a
 Chrome run that finds no autofill request does not show that a user's Chrome sends none.
 
+## Desktop rehearsal, 2026-12-27 (task #37833)
+
+**Not evidence about LM Studio:** none answered on the computer used (`amd-halo`, Linux), so a stand-in replied.
+
+`node scripts/lmstudio-capture.js --stand-in --desktop` ran the unpackaged Electron app without a display. All nine
+steps passed and the check reported no problem. Apart from this computer, the destinations were reads:
+
+| From | Destination | Methods |
+| --- | --- | --- |
+| Server | `huggingface.co`, `us.aws.cdn.hf.co` (model downloads), port 443 | read |
+| Server | `api.eia.gov`, `www.eia.gov`, `oilprice.com`, `www.rigzone.com` (ticker and news), port 443 | read |
+| App window | `cdn.jsdelivr.net`, `huggingface.co`, `us.aws.cdn.hf.co` (screen assets and voice), port 443 | GET |
+| App window | `redirector.gvt1.com`, `rr5---sn-2o5ua5-5b.gvt1.com` (Google download hosts), port 443 | GET |
+
+The `gvt1.com` requests are probably Electron fetching its spelling dictionary; their paths were not examined. The
+window made no upload outside the network. This does not show what the installed Windows app does.
+
+Item 4 for the desktop app still needs the run with LM Studio on Windows:
+`node scripts/lmstudio-capture.js --desktop <output-dir>`, on Thunderpeak between 23:00 and 06:00.
+
 ## How to check
 
 Gate item 4, with the resident model already loaded in LM Studio and named in `LM_STUDIO_MODEL` (the script never
@@ -177,7 +197,8 @@ loads one):
 
 - `node scripts/lmstudio-capture.js <output-dir>` runs a whole session with invented content, lists every destination
   in the output and `report.json`, and fails if meeting text or an upload could have left the private network.
-- `--desktop` captures the Electron app instead of `server.js` in Edge.
+- `--desktop` captures the Electron app instead of `server.js` in Edge. It opens a window, except on Linux without a
+  display; on Thunderpeak it refuses to run from 06:00 to 23:00.
 - `node scripts/lmstudio-capture.js --docker` builds the Dockerfile and requires the container to get an answer from
   LM Studio on its host.
 
