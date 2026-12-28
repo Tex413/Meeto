@@ -82,6 +82,8 @@ async function seed(server) {
     assert.equal(res.status, 200, url + ' ' + JSON.stringify(res.body));
     return res.body;
   };
+  // A configured account: without a provider or key the meeting screen opens Settings over its toolbar.
+  await post('/user/settings', { provider: 'lmstudio' });
   const { id } = await post('/meeting/start', { title: 'Synthetic release review' });
   await post('/meeting/end', { id, transcript: 'Synthetic transcript.', wordCount: 2 });
   await post('/meeting/todos', { id, todos: JSON.stringify([
