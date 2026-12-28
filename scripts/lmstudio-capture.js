@@ -20,7 +20,7 @@ const { execFileSync, spawn } = require('node:child_process');
 const { setTimeout: sleep } = require('node:timers/promises');
 
 const { DEFAULT_MODEL, DEFAULT_URL } = require('../lm-studio');
-const { until, startBrowser, createDriver } = require('./devtools');
+const { EDGE_PATH, until, startBrowser, createDriver } = require('./devtools');
 const capture = require('./marketing-capture');
 const { judgeCapture } = require('./network-verdict');
 
@@ -258,6 +258,13 @@ async function readNetLog(devtools, file) {
   }, 'the network log');
 }
 
+// EDGE_PATH can name any Chromium browser, so the report takes the name and version from the one that ran.
+function buildLabel({ desktop, executable, userAgent }) {
+  if (desktop) return 'Electron desktop app';
+  const version = /Edg\/[\d.]+/.exec(userAgent) || /(Headless)?Chrome\/[\d.]+/.exec(userAgent);
+  return `server.js in ${path.basename(executable)} (${version ? version[0] : userAgent})`;
+}
+
 function report(directory, result) {
   fs.writeFileSync(path.join(directory, 'report.json'), JSON.stringify(result, null, 2) + '\n');
   console.log('\nDestinations:');
@@ -309,6 +316,7 @@ async function sessionRun(cleanups, output) {
       await capture.reportScreen(devtools).catch(reason => console.error('no screen state: ' + reason.message));
     }
   };
+  const userAgent = await page.evaluate('navigator.userAgent');
   await meeting(devtools, page, workDir, step);
   const transcript = await page.evaluate('transcript_final');
   await sleep(Math.max(0, MIN_CAPTURE_MS - (Date.now() - app.started)));
@@ -321,7 +329,8 @@ async function sessionRun(cleanups, output) {
   });
   const failed = steps.filter(entry => !entry.passed);
   report(output, {
-    rehearsal: STAND_IN, build: DESKTOP ? 'Electron desktop app' : 'server.js in Edge', lmStudio: lmUrl, model: LM_MODEL, steps, transcript, alerts: dialogs, ...verdict,
+    rehearsal: STAND_IN, build: buildLabel({ desktop: DESKTOP, executable: EDGE_PATH, userAgent }), lmStudio: lmUrl,
+    model: LM_MODEL, steps, transcript, alerts: dialogs, ...verdict,
   });
   if (failed.length) console.log(app.output().slice(-3000));
   return !failed.length && !verdict.problems.length;
@@ -383,7 +392,7 @@ async function main() {
   }
 }
 
-module.exports = { NO_BROWSER_SERVICES };
+module.exports = { NO_BROWSER_SERVICES, buildLabel };
 
 if (require.main === module) {
   main().catch(error => {
