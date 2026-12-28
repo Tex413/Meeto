@@ -120,6 +120,10 @@ function judgeCapture({ serverEvents, netLog, canaries, lmStudio }) {
   // A capture that missed the traffic it must contain proves nothing by being quiet elsewhere.
   if (!lmStudioGotMeetingText) problems.push('the capture did not see meeting text go to LM Studio');
   if (!browserRequests) problems.push('the capture holds no browser requests');
+  // The models are downloaded and run in a worker thread.
+  if (!serverEvents.some(event => event.type === 'thread' && event.thread > 0)) {
+    problems.push('the capture did not record any worker thread of the server');
+  }
   return {
     destinations: [...destinations.values()].sort((a, b) => a.from.localeCompare(b.from)
       || a.destination.localeCompare(b.destination)),

@@ -5,7 +5,8 @@
 // log, lists every destination, and fails when meeting data could have left the private network. All meeting
 // content is invented.
 //   node scripts/lmstudio-capture.js [--stand-in] [--desktop | --docker] [output-dir]
-// --desktop captures the Electron app (main.js) instead of server.js in Edge.
+// --desktop captures the Electron app (main.js) instead of server.js in Edge. It opens a window, except on Linux
+// without a display; on Thunderpeak it runs only from 23:00 to 06:00.
 // --docker checks instead that a container built from the Dockerfile gets an answer from LM Studio on this host.
 // --stand-in rehearses either one without LM Studio. It is not evidence about LM Studio.
 // Settings: LM_STUDIO_URL and LM_STUDIO_MODEL (else SOFTBOSS_LOCAL_LLM_URL and _MODEL), EDGE_PATH.
@@ -122,13 +123,21 @@ async function startServer(cleanups, lmUrl, networkLog) {
   return { url: `http://127.0.0.1:${port}`, started: Date.now(), output: () => output };
 }
 
+// The owner works at Thunderpeak by day, so no window may open there then (rulings R13259, R13266).
+function windowForbidden(host, hour) {
+  return host.split('.')[0].toLowerCase() === 'thunderpeak' && hour >= 6 && hour < 23;
+}
+
 // The desktop app as main.js builds it: it serves the product from its own process, with its data in the
-// throwaway profile, so the recorder is preloaded into Electron itself. It opens a real window.
+// throwaway profile, so the recorder is preloaded into Electron itself.
 async function desktopApp(lmUrl, networkLog) {
   const port = await capture.freePort();
+  // Without a display, Chromium draws to memory. Its default screen there is too small to click in.
+  const headless = process.platform === 'linux' && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY
+    ? ['--ozone-platform=headless', '--ozone-override-screen-size=1280,900'] : [];
   return {
     executable: require('electron'),
-    args: ['-r', path.join(__dirname, 'network-record-preload.js'), path.join(ROOT, 'main.js')],
+    args: ['-r', path.join(__dirname, 'network-record-preload.js'), path.join(ROOT, 'main.js'), ...headless],
     env: {
       ...process.env,
       PORT: String(port), ROOM_CAMERA_DEV: '0', LM_STUDIO_URL: lmUrl, LM_STUDIO_MODEL: LM_MODEL,
@@ -370,6 +379,9 @@ async function dockerRun(cleanups) {
 }
 
 async function main() {
+  if (DESKTOP && windowForbidden(os.hostname(), new Date().getHours())) {
+    throw new Error('--desktop opens a window, which on Thunderpeak is allowed only from 23:00 to 06:00');
+  }
   const cleanups = [];
   const output = path.resolve(OUTPUT_ARGUMENT || fs.mkdtempSync(path.join(os.tmpdir(), 'meeteor-capture-report-')));
   fs.mkdirSync(output, { recursive: true });
@@ -388,3 +400,5 @@ if (require.main === module) {
     process.exitCode = 1;
   });
 }
+
+module.exports = { windowForbidden };

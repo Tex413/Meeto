@@ -10,15 +10,30 @@ const dgram = require('node:dgram');
 const dns = require('node:dns');
 const fs = require('node:fs');
 const net = require('node:net');
-const { threadId } = require('node:worker_threads');
+const workerThreads = require('node:worker_threads');
 
+const { threadId } = workerThreads;
 const LOG = process.env.MEETEOR_NETWORK_LOG;
 
 function record(entry) {
   fs.appendFileSync(LOG, JSON.stringify(entry) + '\n');
 }
 
+// Workers inherit node's own --require, but not the -r that Electron takes, so each is given this file explicitly.
+function recordWorkers() {
+  workerThreads.Worker = class extends workerThreads.Worker {
+    constructor(file, options = {}) {
+      const inherited = (options.execArgv || process.execArgv).includes(__filename);
+      super(file, inherited ? options
+        : { ...options, execArgv: [...(options.execArgv || []), '--require', __filename] });
+    }
+  };
+}
+
 function install() {
+  // The verdict needs proof that the thread doing the speech and search work was recorded.
+  record({ type: 'thread', thread: threadId });
+  recordWorkers();
   let nextId = 0;
   const connections = new WeakMap();
 
