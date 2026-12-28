@@ -124,7 +124,7 @@ function createBriefings({
     const meetings = meetingsFor(session.user_id, session.project_id);
     const sessions = earlier(session);
     const facts = content.buildFacts({
-      kind: session.kind, meetings, sessions: [...sessions, session], now: now(), today,
+      kind: session.kind, meetings, sessions: [...sessions, session], now: now(), today, tzOffset: session.tz_offset,
     });
     // Every meeting that has informed this briefing, so deleting one later can scrub what was said.
     session.meetingIds = [...new Set([...session.meetingIds, ...meetings.map(m => m.id)])];

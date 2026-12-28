@@ -52,6 +52,14 @@ test('a weekly briefing covers seven days, lists owners and says which recaps ar
   assert.match(spoken, /Open questions\. 1: Who tests it\?/);
 });
 
+test('source dates are the listener\'s calendar day, not the UTC one', () => {
+  const evening = [{ ...meetings()[0], started_at: '2026-12-28T03:00:00.000Z' }];
+  const result = content.buildFacts({ kind: 'daily', meetings: evening, now: NOW, today: TODAY, tzOffset: 360 });
+  assert.equal(result.meetings[0].date, '2026-12-27');
+  assert.match(result.decisions[0].source, /on 2026-12-27$/);
+  assert.match(result.open[0].source, /on 2026-12-27$/);
+});
+
 test('old data is called stale, and no records or no recaps are never reported as zero decisions', () => {
   const later = content.buildFacts({ kind: 'daily', meetings: meetings(), now: new Date('2027-01-05T00:00:00Z'), today: '2027-01-05' });
   assert.equal(later.stale, true);
