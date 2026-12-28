@@ -167,8 +167,9 @@ account: No". We have not checked that it stops `aiSuggestions`. Source:
 - A later run also reported a `GET` to `cdn.jsdelivr.net` (the voice's `piper_phonemize.data`) as carrying meeting text
   (`42000`). The network log is not kept, so whether that number was meeting text or a chance match is not known.
 
-**Chrome:** the script starts its browser with `AutofillServerCommunication` and `OptimizationHints` disabled, so a
-Chrome run that finds no autofill request does not show that a user's Chrome sends none.
+**Chrome:** the script then started its browser with `AutofillServerCommunication` and `OptimizationHints` disabled,
+so a Chrome run that found no autofill request did not show that a user's Chrome sends none. It no longer disables them
+(see the 2026-12-28 check repair below).
 
 ## Autofill change and rehearsal, 2026-12-28
 
@@ -185,6 +186,21 @@ Still unproven, checked about 04:30 on 2026-12-28:
 - The desktop app capture: not run. The Electron binary is now installed in the checkout used for this task.
 - The Docker check: `docker version` on Thunderpeak did not answer within 20 s, and SSH to SKYNETWIN reset the
   connection on two of three tries.
+
+## Check repair, 2026-12-28 (task #38026)
+
+**The gate is still not passed.** The capture script now leaves autofill and form hints on, looks for meeting text only
+in the network log's strings, and names the browser it ran in the report's `build`.
+
+A `--stand-in` rehearsal in Chromium on Linux passed all nine steps. It now shows `GET` requests to
+`content-autofill.googleapis.com`, which the script had hidden. No meeting text was found in addresses or headers. It
+reported three problems, all requests the browser makes itself: `POST` to `accounts.google.com`,
+`update.googleapis.com` and `optimizationguide-pa.googleapis.com`. Google Chrome is likely to report the same, so read
+a Chrome report for meeting text and for where each request came from.
+
+Still needed, on a computer with Edge, Google Chrome and the resident model loaded in LM Studio:
+`node scripts/lmstudio-capture.js <output-dir>`, then the same with `EDGE_PATH` set to `chrome.exe`. The computer used
+for this repair had none of the three.
 
 ## How to check
 
