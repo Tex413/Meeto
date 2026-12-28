@@ -1,0 +1,316 @@
+{
+  "rehearsal": true,
+  "build": "server.js in Edge",
+  "lmStudio": "http://127.0.0.1:50999/v1",
+  "model": "qwen/qwen3.8-27b",
+  "steps": [
+    {
+      "name": "LM Studio is selected in Settings and stays selected",
+      "passed": true
+    },
+    {
+      "name": "the document is uploaded and indexed",
+      "passed": true
+    },
+    {
+      "name": "the meeting starts and capture waits for consent",
+      "passed": true
+    },
+    {
+      "name": "speech is transcribed locally",
+      "passed": true
+    },
+    {
+      "name": "insight cards appear",
+      "passed": true
+    },
+    {
+      "name": "a spoken wake-word question is answered",
+      "passed": true
+    },
+    {
+      "name": "a typed question is answered from the document",
+      "passed": true
+    },
+    {
+      "name": "the meeting ends and is saved",
+      "passed": true
+    },
+    {
+      "name": "a summary is written",
+      "passed": true
+    }
+  ],
+  "transcript": "Hey Craig, what is our launch budget for the cargo bike? We need to confirm the launch plan for the Harbaugh Lena cargo. bike, and Prier will send the dealer kick to the first shop's next week. ",
+  "alerts": [],
+  "destinations": [
+    {
+      "from": "browser",
+      "destination": "127.0.0.1:50846",
+      "scope": "this computer",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "count": 64
+    },
+    {
+      "from": "browser",
+      "destination": "arc.msn.com:443",
+      "scope": "internet",
+      "methods": [
+        "GET"
+      ],
+      "count": 1
+    },
+    {
+      "from": "browser",
+      "destination": "cdn.jsdelivr.net:443",
+      "scope": "internet",
+      "methods": [
+        "GET"
+      ],
+      "count": 11
+    },
+    {
+      "from": "browser",
+      "destination": "edge-consumer-static.azureedge.net:443",
+      "scope": "internet",
+      "methods": [
+        "GET"
+      ],
+      "count": 1
+    },
+    {
+      "from": "browser",
+      "destination": "edge.microsoft.com:443",
+      "scope": "internet",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "count": 4
+    },
+    {
+      "from": "browser",
+      "destination": "edge.microsoft.com:80",
+      "scope": "internet",
+      "methods": [
+        "GET"
+      ],
+      "count": 1
+    },
+    {
+      "from": "browser",
+      "destination": "huggingface.co:443",
+      "scope": "internet",
+      "methods": [
+        "GET"
+      ],
+      "count": 4
+    },
+    {
+      "from": "browser",
+      "destination": "us.aws.cdn.hf.co:443",
+      "scope": "internet",
+      "methods": [
+        "GET"
+      ],
+      "count": 2
+    },
+    {
+      "from": "browser",
+      "destination": "www.bing.com:443",
+      "scope": "internet",
+      "methods": [
+        "GET"
+      ],
+      "count": 2
+    },
+    {
+      "from": "browser (connection)",
+      "destination": "127.0.0.1:50846",
+      "scope": "this computer",
+      "methods": [],
+      "count": 7
+    },
+    {
+      "from": "browser (connection)",
+      "destination": "150.171.110.5:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 1
+    },
+    {
+      "from": "browser (connection)",
+      "destination": "150.171.27.11:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 5
+    },
+    {
+      "from": "browser (connection)",
+      "destination": "150.171.27.11:80",
+      "scope": "internet",
+      "methods": [],
+      "count": 1
+    },
+    {
+      "from": "browser (connection)",
+      "destination": "151.101.129.229:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 2
+    },
+    {
+      "from": "browser (connection)",
+      "destination": "23.198.7.171:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 1
+    },
+    {
+      "from": "browser (connection)",
+      "destination": "40.116.110.236:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 1
+    },
+    {
+      "from": "browser (connection)",
+      "destination": "52.84.217.102:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 2
+    },
+    {
+      "from": "browser (connection)",
+      "destination": "54.147.56.11:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 1
+    },
+    {
+      "from": "browser (name lookup)",
+      "destination": "127.0.0.1:50846",
+      "scope": "this computer",
+      "methods": [],
+      "count": 2
+    },
+    {
+      "from": "browser (name lookup)",
+      "destination": "arc.msn.com:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 3
+    },
+    {
+      "from": "browser (name lookup)",
+      "destination": "cdn.jsdelivr.net:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 4
+    },
+    {
+      "from": "browser (name lookup)",
+      "destination": "edge-consumer-static.azureedge.net:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 3
+    },
+    {
+      "from": "browser (name lookup)",
+      "destination": "edge.microsoft.com:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 7
+    },
+    {
+      "from": "browser (name lookup)",
+      "destination": "edge.microsoft.com:80",
+      "scope": "internet",
+      "methods": [],
+      "count": 2
+    },
+    {
+      "from": "browser (name lookup)",
+      "destination": "huggingface.co:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 4
+    },
+    {
+      "from": "browser (name lookup)",
+      "destination": "us.aws.cdn.hf.co:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 4
+    },
+    {
+      "from": "browser (name lookup)",
+      "destination": "wpad:80",
+      "scope": "internet",
+      "methods": [],
+      "count": 10
+    },
+    {
+      "from": "browser (name lookup)",
+      "destination": "www.bing.com:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 12
+    },
+    {
+      "from": "server",
+      "destination": "127.0.0.1:50999",
+      "scope": "this computer",
+      "methods": [],
+      "count": 7
+    },
+    {
+      "from": "server",
+      "destination": "api.eia.gov:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 1
+    },
+    {
+      "from": "server",
+      "destination": "huggingface.co:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 7
+    },
+    {
+      "from": "server",
+      "destination": "oilprice.com:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 1
+    },
+    {
+      "from": "server",
+      "destination": "us.aws.cdn.hf.co:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 2
+    },
+    {
+      "from": "server",
+      "destination": "www.eia.gov:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 1
+    },
+    {
+      "from": "server",
+      "destination": "www.rigzone.com:443",
+      "scope": "internet",
+      "methods": [],
+      "count": 1
+    }
+  ],
+  "problems": [
+    "browser: POST https://edge.microsoft.com/autofillservice/core/aiSuggestions can carry data out"
+  ]
+}
