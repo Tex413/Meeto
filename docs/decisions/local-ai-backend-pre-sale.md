@@ -191,6 +191,22 @@ Still unproven, checked about 04:30 on 2026-12-28:
 
 ## How to check
 
+### Docker reach retry, 2026-12-28 (task #37834)
+
+The Docker row remains **Unknown**; this retry did not get a real-model answer or print `PASS`.
+On Thunderpeak, `lms ps` found no running LM Studio installation, and
+`curl.exe --max-time 5 http://127.0.0.1:1234/v1/models` could not connect.
+`docker info --format '{{.ServerVersion}}'` could not reach the configured
+`127.0.0.1:2375` bridge. `ssh skynetwin hostname` failed name resolution;
+connecting directly to its documented tailnet address with the existing key
+returned `Permission denied` on port 22. No model was loaded or swapped, and
+the real-model `--docker` command was not run without a loaded model and engine.
+
+Retry gate item 4 when the resident model is already loaded and a Docker engine
+is reachable from the same execution host. Use the resident model ID from
+`lms ps` and an LM Studio URL reachable from the container, then record the
+command's real-model `PASS` line here.
+
 Gate item 4, with the resident model already loaded in LM Studio and named in `LM_STUDIO_MODEL` (the script never
 loads one):
 
