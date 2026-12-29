@@ -512,6 +512,8 @@ This build is **not** fully local. Choosing **Whisper** keeps speech-to-text on 
 
 With **LM Studio (local)** selected, every row above that names OpenAI or Anthropic goes to your LM Studio server instead, and company research does not run.
 
+**Your browser can send data too.** In a test of the web app on 26 December 2026, Microsoft Edge's AI autofill sent the meeting title, the **Context** notes and the name of the person confirming consent to Microsoft, with LM Studio selected. The text boxes have since been changed to stop this. A rehearsal with a stand-in model then showed no such request, but it has not been confirmed with a real model. Chrome and the desktop app have not been proven either way. For confidential meetings, ask your administrator about the Edge autofill setting before using Edge.
+
 Each consent record also stores the typed name of the person who confirmed, with the time and what was announced, alongside the meeting data on the app's server.
 
 With a cloud provider selected and no key saved, the AI requests above are not made, and cards, answers, extraction and cleanup do not work. Whisper transcription still works.
@@ -524,6 +526,8 @@ The app also contacts outside services without meeting content: market data (EIA
 - **AI backends:** OpenAI, Anthropic and LM Studio. Claude Code and Codex cannot be selected.
 - **Local use:** with a cloud provider, meeting text leaves your network, as listed above. The LM Studio setup has not been verified as fully local.
 - **Spelling:** the app turns off the browser's spell-check and writing suggestions, so meeting text is not sent to the browser's cloud services.
+- **Browser autofill:** see the Edge note under [What leaves your computer](#what-leaves-your-computer).
+- **Esc key:** pressing **Esc** in a one-line text box, such as the session title, question, action item or search box, clears what is in it.
 - **Sources:** answers are told to name an uploaded document they use, but may not; cards do not name sources.
 - **Spoken voice:** the first model download can take several minutes and needs access to the model and phonemization hosts. If playback fails, answers remain on cards and the host reads the consent announcement aloud.
 - **Asking:** by voice with the wake word, or typed in the question box once consent is recorded. Typed questions are refused before consent.
