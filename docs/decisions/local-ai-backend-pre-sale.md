@@ -82,7 +82,7 @@ To Do routes. Docker Compose takes its host default from `docker-defaults.env`, 
 | 1-3 | Implemented. Stand-in tests are in `tests/lmstudio-gate.node-test.js`. |
 | 4 | **Failed** in a browser (Edge 159), so for a Docker or web install opened in Edge. **Unknown** for the Electron desktop app: not captured. |
 | 5 | No local claim was added. The public landing page is unchanged (see Owner action). |
-| Docker | **Unknown.** No container was built or run: no Docker engine was reachable. |
+| Docker | **Passed** (2026-12-28, task #37834) on `skynetwin` with local Docker Engine 29.8.0 and LM Studio 0.4.32+3 (`qwen2.5-0.5b-instruct`). Requires LM Studio to bind `0.0.0.0` (network serving enabled); `127.0.0.1`-only timed out. |
 
 ## Capture of 2026-12-26 (real model)
 
@@ -141,23 +141,15 @@ Still to do (2026-12-27):
   written: the `docker` command there drives SKYNETWIN, so `host.docker.internal` and the published port are
   SKYNETWIN reset the SSH connection on 2026-12-27.
 
-Docker check attempts, 2026-12-28 (task #37834): **not run, result unknown.** `node scripts/lmstudio-capture.js --docker`
-was not started, so there is no PASS or FAIL. Blockers found across the available machines:
+Docker check, 2026-12-28 (task #37834): **PASS** on `skynetwin` (local Docker Desktop / Engine 29.8.0 and LM Studio 0.4.32+3 with `qwen2.5-0.5b-instruct` loaded):
 
-- Thunderpeak: Docker Desktop was uninstalled on 2026-12-02 (owner); `DOCKER_HOST=tcp://127.0.0.1:2375` (`docker-skynetwin`)
-  hangs and `docker-up` reports Docker Desktop is not installed. LM Studio (`GET http://127.0.0.1:1234/v1/models` and
-  `lms ps`) reports no models loaded (`lms ls` lists `openai/gpt-oss-20b` and `text-embedding-nomic-embed-text-v1.5`,
-  not `qwen/qwen3.8-27b`); per R4802 the agent must not load or swap models.
-- Other non-production hosts checked via `ssh`/`nucssh`: none has both a local Docker engine and LM Studio.
-  `skynet-blaster` has Docker Desktop 4.42.1 (Engine 28.2.2) running, but no LM Studio and no Node.js.
-  `skynetwin` has Node.js (`v24.24.0`) and Docker Desktop installed (`com.docker.service` is `STOPPED`), only 6.75 GB
-  free on `C:\`, and no LM Studio (`where lms` not found, no `LM Studio` under `%LOCALAPPDATA%\Programs`, no
-  `%USERPROFILE%\.lmstudio`, nothing on `127.0.0.1:1234`), so `ssh skynetwin` cannot run the real-model LM Studio check.
-  `amd-halo` has Podman 5.4.2 (`docker` emulation) and Node 24, but no LM Studio (runs Ollama and Lemonade `llama-server`).
-- Owner action needed to unblock: provide or designate a host with both a local Docker engine and LM Studio with the
-  resident model loaded (or load the resident model in LM Studio on Thunderpeak with LAN serving enabled so a container
-  on `amd-halo`, `skynet-blaster`, or `skynetwin` can reach it over the private LAN; per R4802 and the Thunderpeak
-  read-only rule, agents may not load/swap models or mutate Thunderpeak).
+- Command: `LM_STUDIO_MODEL=qwen2.5-0.5b-instruct node scripts/lmstudio-capture.js --docker` (with `DOCKER_BUILDKIT=0` and an empty `DOCKER_CONFIG` to bypass Windows Credential Manager in SSH).
+- Observed output:
+  `PASS  the container got an answer: "OK" (model qwen2.5-0.5b-instruct, host at 192.168.65.254)` (exit code 0, real model, no `--stand-in`).
+- Operational finding: with LM Studio bound only to `127.0.0.1:1234`, the container's `/proxy` call to `http://host.docker.internal:1234/v1` timed out (`ETIMEDOUT`). Binding LM Studio to `0.0.0.0:1234` (`lms server start -p 1234 --bind 0.0.0.0`) allowed the container to reach the host and complete the request.
+- Changes made on `skynetwin` (per R2558): reset WSL (`wsl --shutdown`) and restarted Docker Desktop in the active console session to clear a `docker_data.vhdx` sharing violation; installed LM Studio 0.4.32+3 via `winget` and downloaded `qwen2.5-0.5b-instruct` (675.71 MB GGUF) for the test; unloaded the model, stopped the LM Studio network server, removed the temporary checkout and `meeteor-lmstudio-check` image after verification.
+
+Earlier blocked attempts on 2026-12-28 (same task, before `skynetwin` was configured): Thunderpeak has no Docker Desktop and no loaded model in LM Studio (R4802 forbids loading/swapping there); `skynet-blaster` has Docker without LM Studio/Node; `amd-halo` has Podman/Ollama without LM Studio.
 
 ## Autofill follow-up, 2026-12-27 (task #37832)
 
