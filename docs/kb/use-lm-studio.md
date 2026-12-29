@@ -7,7 +7,7 @@ applies_to: Settings, AI Provider
 ---
 
 ## Short answer
-Choose **LM Studio (local)** under **AI Provider** in **Settings** and select **Save**. No API key is needed; your administrator sets the server address and model. This setup has not yet been verified as fully local.
+Choose **LM Studio (local)** under **AI Provider** in **Settings** and select **Save**. No key is needed; your administrator sets the server address and model. This setup has not yet been verified as fully local.
 
 ## Steps
 1. Ask your administrator to confirm that LM Studio is running with the configured model loaded.
@@ -17,3 +17,4 @@ Choose **LM Studio (local)** under **AI Provider** in **Settings** and select **
 5. Use **Whisper** for transcription. **Web Speech** is blocked because it sends audio to the browser vendor.
 6. Company web research and [Microsoft To Do](microsoft-to-do.md) are blocked. If the server cannot be used you see an error; Meeteor does not fall back to a cloud provider.
 7. Market prices, headlines, icons and model downloads still use the internet. Before relying on this where a cloud service is not allowed, have your administrator check the installation.
+8. If you use the web app in Microsoft Edge, read the note about Edge autofill in [Does my meeting data leave my computer?](data-privacy.md).
