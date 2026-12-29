@@ -136,10 +136,13 @@ Still to do (2026-12-27):
 - Capture the desktop app: `node scripts/lmstudio-capture.js --desktop <output-dir>`. The option is written but has
   **not been run** (no verification capacity). It runs the unpackaged `main.js`, not the installer, and opens a real
   window, so on the owner's PC run it between 23:00 and 06:00.
-- Run the Docker check on a computer with both Docker and LM Studio, using that computer's loaded model:
-  `LM_STUDIO_MODEL=<loaded id> node scripts/lmstudio-capture.js --docker`. From Thunderpeak it will not work as
-  written: the `docker` command there drives SKYNETWIN, so `host.docker.internal` and the published port are
-  SKYNETWIN's, not Thunderpeak's. SKYNETWIN reset the SSH connection on 2026-12-27.
+- Run the Docker check against a running Docker engine and a loaded LM Studio model. On a single machine with both
+  Docker and LM Studio, run `LM_STUDIO_MODEL=<loaded id> node scripts/lmstudio-capture.js --docker`. From Thunderpeak
+  (where `docker` drives SKYNETWIN via `TESTCONTAINERS_HOST_OVERRIDE`), the script now publishes on
+  `TESTCONTAINERS_HOST_OVERRIDE` and requires an explicit non-loopback `LM_STUDIO_URL` reachable from the container:
+  `TESTCONTAINERS_HOST_OVERRIDE=<skynetwin address> LM_STUDIO_URL=http://<Thunderpeak LAN address>:1234/v1 LM_STUDIO_MODEL=<resident id> node scripts/lmstudio-capture.js --docker`.
+  The Docker row stays **Unknown** until that real-model run prints `PASS` (as of 2026-12-28, Docker Desktop on
+  SKYNETWIN is off and LM Studio on Thunderpeak has no model loaded and listens only on `127.0.0.1:1234`).
 
 ## Autofill follow-up, 2026-12-27 (task #37832)
 

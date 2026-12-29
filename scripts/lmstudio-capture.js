@@ -14,6 +14,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
+const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync, spawn } = require('node:child_process');
@@ -329,23 +330,133 @@ async function sessionRun(cleanups, output) {
 
 const docker = (...args) => execFileSync('docker', args, { cwd: ROOT, encoding: 'utf8' }).trim();
 
+const UNREACHABLE_REMOTE_LM_NETS = new net.BlockList();
+UNREACHABLE_REMOTE_LM_NETS.addSubnet('127.0.0.0', 8, 'ipv4');
+UNREACHABLE_REMOTE_LM_NETS.addAddress('0.0.0.0', 'ipv4');
+UNREACHABLE_REMOTE_LM_NETS.addAddress('::1', 'ipv6');
+UNREACHABLE_REMOTE_LM_NETS.addAddress('::', 'ipv6');
+
+function formatHostForUrl(host) {
+  return host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
+}
+
+function isUnreachableFromRemoteDocker(hostname) {
+  const host = hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  if (!host || host === 'localhost' || host.endsWith('.localhost') || host === 'host.docker.internal') return true;
+  const family = net.isIP(host);
+  return !!family && UNREACHABLE_REMOTE_LM_NETS.check(host, family === 6 ? 'ipv6' : 'ipv4');
+}
+
+function parseHttpUrl(raw, label) {
+  let parsed;
+  try {
+    parsed = new URL(raw);
+  } catch (_) {
+    throw new Error(`${label} is not a valid URL: ${raw}`);
+  }
+  if (!['http:', 'https:'].includes(parsed.protocol)) {
+    throw new Error(`${label} must use http or https: ${raw}`);
+  }
+  return parsed;
+}
+
+function publishSpec(remoteHost) {
+  const host = (remoteHost || '').trim();
+  return `${host ? formatHostForUrl(host) : '127.0.0.1'}::7432`;
+}
+
+function appUrlFromDockerPort(portOutput, remoteHost) {
+  const firstLine = String(portOutput || '').split(/\r?\n/).map(line => line.trim()).find(Boolean);
+  const match = firstLine && firstLine.match(/:(\d+)$/);
+  if (!match) throw new Error(`Unexpected docker port output: ${firstLine || '(empty)'}`);
+  const host = (remoteHost || '').trim();
+  return host ? `http://${formatHostForUrl(host)}:${match[1]}` : `http://${firstLine}`;
+}
+
+function planDockerRun({ env = process.env, standIn = false, lmModel = LM_MODEL, defaultUrl = DEFAULT_URL } = {}) {
+  const remoteHost = (env.TESTCONTAINERS_HOST_OVERRIDE || '').trim();
+  if (remoteHost && standIn) {
+    throw new Error(
+      `Cannot run --docker --stand-in with remote Docker host ${remoteHost}: `
+      + 'the local stand-in is not reachable via host.docker.internal.',
+    );
+  }
+  const explicitLmUrl = (env.LM_STUDIO_URL || '').trim();
+  if (remoteHost) {
+    if (!explicitLmUrl) {
+      throw new Error(
+        `Remote Docker host ${remoteHost} requires an explicit LM_STUDIO_URL reachable from the container `
+        + '(not localhost or host.docker.internal).',
+      );
+    }
+    const parsed = parseHttpUrl(explicitLmUrl, 'LM_STUDIO_URL');
+    if (isUnreachableFromRemoteDocker(parsed.hostname)) {
+      throw new Error(
+        `Remote Docker host ${remoteHost} cannot reach LM_STUDIO_URL=${explicitLmUrl}; `
+        + 'use an address reachable from the container (not loopback or host.docker.internal).',
+      );
+    }
+    return {
+      remoteHost,
+      lmModel,
+      probeUrl: explicitLmUrl,
+      containerLmUrl: explicitLmUrl,
+      lmHost: parsed.hostname.replace(/^\[|\]$/g, ''),
+    };
+  }
+  if (standIn) {
+    return {
+      remoteHost: '',
+      lmModel,
+      probeUrl: null,
+      containerLmUrl: null,
+      lmHost: 'host.docker.internal',
+    };
+  }
+  const probeUrl = explicitLmUrl || (env.SOFTBOSS_LOCAL_LLM_URL || '').trim() || defaultUrl;
+  const lmHost = explicitLmUrl
+    ? parseHttpUrl(explicitLmUrl, 'LM_STUDIO_URL').hostname.replace(/^\[|\]$/g, '')
+    : 'host.docker.internal';
+  return {
+    remoteHost: '',
+    lmModel,
+    probeUrl,
+    containerLmUrl: explicitLmUrl || null,
+    lmHost,
+  };
+}
+
+function buildDockerRunArgs({ name, image = IMAGE, remoteHost = '', lmModel = LM_MODEL, containerLmUrl = null }) {
+  const args = [
+    'run', '-d', '--name', name,
+    '-p', publishSpec(remoteHost),
+    '--add-host', 'host.docker.internal:host-gateway',
+    '--env-file', 'docker-defaults.env',
+    '-e', `LM_STUDIO_MODEL=${lmModel}`,
+  ];
+  if (containerLmUrl) args.push('-e', `LM_STUDIO_URL=${containerLmUrl}`);
+  args.push(image);
+  return args;
+}
+
 // The container takes its LM Studio address from docker-defaults.env, as docker-compose.yml gives it.
 async function dockerRun(cleanups) {
-  const overrides = ['-e', `LM_STUDIO_MODEL=${LM_MODEL}`];
+  const plan = planDockerRun({ env: process.env, standIn: STAND_IN, lmModel: LM_MODEL, defaultUrl: DEFAULT_URL });
+  let containerLmUrl = plan.containerLmUrl;
   if (STAND_IN) {
     // All interfaces, because a container cannot reach the host's loopback address.
     const port = await startStandIn(cleanups, '0.0.0.0');
-    overrides.push('-e', `LM_STUDIO_URL=http://host.docker.internal:${port}/v1`);
+    containerLmUrl = `http://host.docker.internal:${port}/v1`;
   } else {
-    await requireModel(LM_URL);
-    if (process.env.LM_STUDIO_URL) overrides.push('-e', `LM_STUDIO_URL=${process.env.LM_STUDIO_URL}`);
+    await requireModel(plan.probeUrl);
   }
   docker('build', '-q', '-t', IMAGE, '.');
   const name = `${IMAGE}-${process.pid}`;
-  docker('run', '-d', '--name', name, '-p', '127.0.0.1::7432', '--add-host', 'host.docker.internal:host-gateway',
-    '--env-file', 'docker-defaults.env', ...overrides, IMAGE);
+  docker(...buildDockerRunArgs({
+    name, image: IMAGE, remoteHost: plan.remoteHost, lmModel: plan.lmModel, containerLmUrl,
+  }));
   cleanups.push(async () => { docker('rm', '-f', name); });
-  const app = `http://${docker('port', name, '7432/tcp').split('\n')[0]}`;
+  const app = appUrlFromDockerPort(docker('port', name, '7432/tcp'), plan.remoteHost);
   await until(() => fetch(app + '/auth/status').then(response => response.ok, () => false), 'the container', 60_000);
   let cookie = '';
   const post = async (route, body) => {
@@ -364,9 +475,11 @@ async function dockerRun(cleanups) {
     max_tokens: 2048, messages: [{ role: 'user', content: 'Reply with just the word OK' }],
   });
   const address = docker('exec', name, 'node', '-e',
-    "require('dns').lookup('host.docker.internal', (error, found) => console.log(error ? error.code : found))");
+    "require('dns').lookup(process.argv[1], (error, found) => console.log(error ? error.code : found))",
+    plan.lmHost);
+  const hostEvidence = address === plan.lmHost ? plan.lmHost : `${plan.lmHost} (${address})`;
   console.log(`PASS  the container got an answer${STAND_IN ? ' from the stand-in' : ''}: `
-    + `${JSON.stringify(reply.content[0].text.slice(0, 80))} (model ${reply.model}, host at ${address})`);
+    + `${JSON.stringify(reply.content[0].text.slice(0, 80))} (model ${reply.model}, host ${hostEvidence})`);
   return true;
 }
 
@@ -382,6 +495,14 @@ async function main() {
     await runCleanups(cleanups);
   }
 }
+
+module.exports = {
+  appUrlFromDockerPort,
+  buildDockerRunArgs,
+  isUnreachableFromRemoteDocker,
+  planDockerRun,
+  publishSpec,
+};
 
 if (require.main === module) {
   main().catch(error => {
