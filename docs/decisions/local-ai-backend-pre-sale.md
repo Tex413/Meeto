@@ -207,6 +207,14 @@ is reachable from the same execution host. Use the resident model ID from
 `lms ps` and an LM Studio URL reachable from the container, then record the
 command's real-model `PASS` line here.
 
+On 2026-12-29, a new retry found the same gate unmet. `lms ps` reported no
+running LM Studio installation, and `http://127.0.0.1:1234/v1/models` did not
+connect. The configured Docker bridge at `127.0.0.1:2375` did not answer;
+`docker-up` reported that Docker pipes are denied in this sandbox. Both
+`ssh skynetwin` and `nucssh skynetwin` failed name resolution, while direct
+SSH to its documented tailnet address was denied on port 22. No model was
+loaded or changed, and no real-model `PASS` was observed.
+
 Gate item 4, with the resident model already loaded in LM Studio and named in `LM_STUDIO_MODEL` (the script never
 loads one):
 
