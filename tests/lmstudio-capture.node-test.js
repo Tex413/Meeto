@@ -7,7 +7,7 @@ const http = require('node:http');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 
-const { judgeCapture } = require('../scripts/network-verdict');
+const { judgeCapture, readNetLogFile } = require('../scripts/network-verdict');
 const { ROOT, tempDataDir } = require('./fixtures/server-harness');
 
 const CANARIES = ['harborline', 'cargo bike'];
@@ -70,6 +70,56 @@ test('the browser sending meeting text, an upload or a socket outside the networ
   ]) {
     assert.match(judge([], netLog(APP, request)).problems.join('\n'), expected, request.url);
   }
+});
+
+// A socket of Chromium's net log: what it connected to and the bytes it sent.
+function socketLog(address, type, text) {
+  return [
+    { type: 3, source: { id: 90 }, params: { address } },
+    { type, source: { id: 90 }, params: { bytes: Buffer.from(text).toString('base64') } },
+  ];
+}
+const SOCKET_TYPES = {
+  URL_REQUEST_START_JOB: 1, SEND_HEADERS: 2, TCP_CONNECT_ATTEMPT: 3, SOCKET_BYTES_SENT: 4,
+  SSL_SOCKET_BYTES_SENT: 5, URL_REQUEST_JOB_BYTES_READ: 6,
+};
+const withSocket = (log, events) => ({
+  constants: { logEventTypes: SOCKET_TYPES }, events: [...log.events, ...events],
+});
+
+test('meeting text in a request body sent outside the network fails, and what was sent is recorded', () => {
+  const log = withSocket(netLog(APP), socketLog('93.0.0.1:443', 5, 'POST /s HTTP/1.1\r\n\r\n\x00Harborline'));
+  const verdict = judge([], log);
+  assert.deepEqual(verdict.problems, ['browser: bytes sent to 93.0.0.1:443 carried meeting text (harborline)']);
+  assert.deepEqual(verdict.sentOutside, [
+    { to: '93.0.0.1:443', meetingText: ['harborline'], text: 'POST /s HTTP/1.1\r\n\r\n.Harborline' },
+  ]);
+  const local = judge([], withSocket(netLog(APP), socketLog('192.168.1.20:80', 4, 'Harborline')));
+  assert.deepEqual([local.problems, local.sentOutside], [[], []]);
+});
+
+test('a number in the log that is not meeting text does not count as it', () => {
+  const log = netLog(APP, { url: 'https://cdn.jsdelivr.net/voice.data' });
+  log.events.push({ type: 6, source: { id: 1 }, params: { byte_count: 42000, bytes: 'ab42000cd' } });
+  const verdict = judgeCapture({
+    serverEvents: TO_LM_STUDIO, netLog: log, canaries: ['42000'], lmStudio: LM_STUDIO,
+  });
+  assert.deepEqual(verdict.problems.filter(problem => problem.startsWith('browser')), []);
+});
+
+test('the net log is read line by line, keeping only the bytes sent, once the browser has finished it', async t => {
+  const file = path.join(tempDataDir(t), 'netlog.json');
+  assert.equal(await readNetLogFile(file), null);
+  const head = `{"constants":${JSON.stringify({ logEventTypes: SOCKET_TYPES })},\n"events": [\n`;
+  const sent = '{"params":{"bytes":"c2VudA=="},"source":{"id":1},"type":5},\n';
+  const received = '{"params":{"bytes":"cmVjZWl2ZWQ=","byte_count":8},"source":{"id":1},"type":6}';
+  for (const unfinished of [head, head + sent, head + sent + received.slice(0, 20)]) {
+    fs.writeFileSync(file, unfinished);
+    assert.equal(await readNetLogFile(file), null, unfinished);
+  }
+  fs.writeFileSync(file, `${head}${sent}${received}],\n"polledData": []\n}\n`);
+  const { events } = await readNetLogFile(file);
+  assert.deepEqual(events.map(event => event.params), [{ bytes: 'c2VudA==' }, { byte_count: 8 }]);
 });
 
 test('a capture that missed the expected traffic does not pass', () => {
