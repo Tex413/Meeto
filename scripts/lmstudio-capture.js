@@ -22,7 +22,7 @@ const { setTimeout: sleep } = require('node:timers/promises');
 const { DEFAULT_MODEL, DEFAULT_URL } = require('../lm-studio');
 const { until, startBrowser, createDriver } = require('./devtools');
 const capture = require('./marketing-capture');
-const { judgeCapture } = require('./network-verdict');
+const { judgeCapture, readNetLogFile } = require('./network-verdict');
 
 const ROOT = path.join(__dirname, '..');
 const FLAGS = new Set(process.argv.slice(2).filter(argument => argument.startsWith('--')));
@@ -249,13 +249,7 @@ async function readNetLog(devtools, file) {
     ? devtools.send('Runtime.evaluate', { expression: 'window.close()' })
     : devtools.send('Browser.close');
   close.catch(() => { /* the connection closes with the browser, so no reply is due */ });
-  return until(() => {
-    try {
-      return JSON.parse(fs.readFileSync(file, 'utf8'));
-    } catch (_) {
-      return null; // still being written
-    }
-  }, 'the network log');
+  return until(() => readNetLogFile(file), 'the network log', 120_000);
 }
 
 function report(directory, result) {
@@ -281,14 +275,18 @@ async function sessionRun(cleanups, output) {
   }
 
   const networkLog = path.join(workDir, 'server-network.jsonl');
-  const netLogFile = path.join(workDir, 'browser-netlog.json');
+  // Kept with the report, so that what the browser sent can be read again.
+  const netLogFile = path.join(output, 'browser-netlog.json');
+  fs.rmSync(netLogFile, { force: true });   // an earlier run's log must not be read as this one's
   const desktop = DESKTOP ? await desktopApp(lmUrl, networkLog) : undefined;
   const app = desktop
     ? { url: desktop.url, started: Date.now(), output: () => '' }
     : await startServer(cleanups, lmUrl, networkLog);
   const { devtools, page, dialogs } = await openPage(cleanups, app.url, [
     `--use-file-for-fake-audio-capture=${microphone}%noloop`,
-    `--log-net-log=${netLogFile}`, '--net-log-capture-mode=Default', ...(desktop ? [] : NO_BROWSER_SERVICES),
+    // Everything logs the bytes sent, which hold the request bodies. QUIC is off because its bytes stay encrypted.
+    `--log-net-log=${netLogFile}`, '--net-log-capture-mode=Everything', '--disable-quic',
+    ...(desktop ? [] : NO_BROWSER_SERVICES),
   ], desktop);
   const steps = [];
   let stopped = false;

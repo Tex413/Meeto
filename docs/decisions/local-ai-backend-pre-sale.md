@@ -186,6 +186,24 @@ Still unproven, checked about 04:30 on 2026-12-28:
 - The Docker check: `docker version` on Thunderpeak did not answer within 20 s, and SSH to SKYNETWIN reset the
   connection on two of three tries.
 
+## Reading what the browser sends, 2026-12-28 (tasks #38080, #38130)
+
+**The real-model Edge and Chrome runs on Thunderpeak have not been made.** The tasks ran on `amd-halo` (Linux), which
+has neither browser.
+
+The capture now records what those runs need:
+
+- It reads the bytes the browser sent to each internet address, so meeting text in a POST body is a reported problem.
+- `report.json` lists those bytes under `sentOutside`, with unprintable bytes shown as dots. A compressed body is not
+  readable there.
+- `browser-netlog.json` is kept beside the report. It is large (hundreds of MB), so delete it after reading.
+- QUIC is off in the captured browser, because its bytes are logged encrypted.
+
+A `--stand-in` rehearsal in Chromium on `amd-halo` passed all nine steps (not evidence about LM Studio, Edge or Google
+Chrome). Its own POSTs went to `accounts.google.com`, `update.googleapis.com` and
+`optimizationguide-pa.googleapis.com`. Each still counts as a problem. How to treat them waits for the bodies from a
+real Chrome run.
+
 ## How to check
 
 Gate item 4, with the resident model already loaded in LM Studio and named in `LM_STUDIO_MODEL` (the script never
