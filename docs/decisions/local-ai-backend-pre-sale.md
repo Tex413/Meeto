@@ -213,7 +213,12 @@ connect. The configured Docker bridge at `127.0.0.1:2375` did not answer;
 `docker-up` reported that Docker pipes are denied in this sandbox. Both
 `ssh skynetwin` and `nucssh skynetwin` failed name resolution, while direct
 SSH to its documented tailnet address was denied on port 22. No model was
-loaded or changed, and no real-model `PASS` was observed.
+loaded or changed. A direct check of Docker's `desktop-linux` context found
+that its engine pipe does not exist, and the local Tailscale status pipe was
+denied. `node scripts/lmstudio-capture.js --docker` exited 1 with `FAIL Remote
+Docker host 100.95.164.53 requires an explicit LM_STUDIO_URL reachable from
+the container`; there was no loaded model or reachable LM Studio URL to supply.
+No real-model `PASS` was observed.
 
 Gate item 4, with the resident model already loaded in LM Studio and named in `LM_STUDIO_MODEL` (the script never
 loads one):
