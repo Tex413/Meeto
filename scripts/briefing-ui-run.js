@@ -3,7 +3,7 @@
 // Runs the spoken briefing in a real headless browser against the real server.js: clicks, microphone,
 // audio playback and interruption. Synthetic only: a temporary data folder, a stubbed speech model and
 // voice (both need a download), and a microphone fed by a tone generator or a generated WAV file.
-//   node scripts/briefing-ui-run.js [screenshot-dir]
+//   node scripts/briefing-ui-run.js [screenshot-dir] [avatomic-files-dir]
 // EDGE_PATH points at any other Chromium-based browser.
 
 const assert = require('node:assert/strict');
@@ -15,6 +15,7 @@ const { startServer, tempDataDir } = require('../tests/fixtures/server-harness')
 const { until, startBrowser, createDriver } = require('./devtools');
 
 const SCREENSHOT_DIR = process.argv[2] || '';
+const CHARACTER_DIR = process.argv[3] || process.env.AVATOMIC_DIR || '';
 const JSON_TYPE = { 'content-type': 'application/json' };
 const ACCOUNT = { email: 'briefing-ui@example.invalid', password: 'synthetic-pass' };
 const CLIP_SECONDS = 4;
@@ -279,6 +280,64 @@ async function conversation(cleanups, server, heard) {
   step('no page errors and no request to another host from the briefing');
 }
 
+const talkFor = 'window.__talk(900)';
+
+async function settings(cleanups, server) {
+  const page = await openPage(cleanups, server);
+  await page.goto('/briefing');
+  const checked = id => page.evaluate(`document.getElementById("${id}").checked`);
+  await page.waitFor('document.getElementById("keepHistory").checked', 'the settings');
+  await page.click('start');
+  await page.waitFor(playing, 'the briefing to be spoken');
+  await turnMicOn(page);
+  await page.click('bargeIn');
+  await page.click('tomorrow');
+  await page.waitFor(playing, 'the assistant speaking');
+  await page.evaluate('window.__pausedAt = 0, ' + talkFor);
+  await sleep(1000);
+  assert.equal(await page.evaluate('window.__pausedAt'), 0);
+  step('with interrupting turned off, talking does not stop the voice');
+
+  await page.click('keepHistory');
+  await page.waitFor('!document.getElementById("mic").classList.contains("on")', 'the mic off');
+  await page.goto('/briefing');
+  await page.waitFor('document.getElementById("announcement") && !document.getElementById("keepHistory").checked',
+    'the saved setting');
+  assert.equal(await checked('bargeIn'), false);
+  step('settings survive a reload, and changing what is kept closes the mic so people are asked again');
+  await page.click('keepHistory');
+  await page.waitFor('document.getElementById("keepHistory").checked', 'history on');
+  await page.click('bargeIn');
+  await sleep(300);
+}
+
+// Only when AVATOMIC_DIR holds the character files: they are not part of this repository.
+async function character(cleanups, t, dataDir) {
+  const server = await startServer(t, { dataDir, env: { AVATOMIC_DIR: CHARACTER_DIR } });
+  await seed(server);
+  const page = await openPage(cleanups, server);
+  await page.goto('/briefing');
+  const state = name => page.waitFor(`document.getElementById("avatar").dataset.character === "${name}"`, name);
+  await state('attend');
+  assert.equal(await page.evaluate('getComputedStyle(document.getElementById("avatar")).visibility'), 'hidden');
+  await page.click('start');
+  await state('talk');
+  assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".av-bubble")).display'), 'none');
+  await page.screenshot('briefing-character');
+  await page.click('stopTalking');
+  await state('attend');
+  const offset = await page.evaluate(`(() => {
+    const a = document.querySelector('.av-canvas').getBoundingClientRect();
+    const b = document.getElementById('avatar').getBoundingClientRect();
+    return [Math.abs(a.x + a.width / 2 - b.x - b.width / 2), Math.abs(a.y - b.y)];
+  })()`);
+  assert.ok(offset.every(gap => gap < 3), 'the character stands in the drawing\'s place: ' + offset);
+  await turnMicOn(page);
+  await state('listen');
+  assert.deepEqual(page.errors, []);
+  step('the Avatomic character talks with the voice, stops with it, and shows that it is listening');
+}
+
 // The microphone path with nothing replaced: the browser's own capture device, fed from a WAV file.
 async function realDevice(cleanups, server, heard, dataDir) {
   const file = path.join(dataDir, 'speech.wav');
@@ -303,12 +362,15 @@ async function main() {
     const dataDir = tempDataDir(t);
     const heard = path.join(dataDir, 'heard.txt');
     fs.writeFileSync(heard, '');
-    const server = await startServer(t, { dataDir, env: { FAKE_TRANSCRIPT_FILE: heard } });
+    const server = await startServer(t, { dataDir, env: { FAKE_TRANSCRIPT_FILE: heard, AVATOMIC_DIR: '' } });
     await seed(server);
     const browsers = [];
     cleanups.unshift(async () => { for (const stop of browsers.reverse()) await stop(); });
     await conversation(browsers, server, heard);
     await realDevice(browsers, server, heard, dataDir);
+    await settings(browsers, server);
+    if (CHARACTER_DIR) await character(browsers, t, tempDataDir(t));
+    else console.log('skip Avatomic character: no folder of its files was given');
     console.log('PASS briefing browser run');
   } finally {
     for (const cleanup of cleanups) await cleanup();

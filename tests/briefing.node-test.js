@@ -215,6 +215,20 @@ test('the avatar follows state and mouth level, and stop closes its mouth', () =
   assert.equal(parts.mouth.attributes.height, '3');
 });
 
+test('an Avatomic character talks while the voice plays and goes back to listening or waiting', () => {
+  const said = [];
+  const character = Object.fromEntries(['talk', 'listening', 'attend'].map(name => [name, () => said.push(name)]));
+  const label = {};
+  const avatar = client.createCharacterAvatar({ character, label });
+  for (const state of ['ready', 'speaking']) avatar.setState(state);
+  avatar.stop(); // the voice was cut off
+  avatar.stop(); // a second stop changes nothing
+  avatar.setState('listening');
+  avatar.stop();
+  assert.deepEqual(said, ['attend', 'talk', 'attend', 'listening']);
+  assert.equal(label.textContent, 'AI assistant · listening');
+});
+
 test('echo, mouth levels and the calendar file', () => {
   assert.equal(client.isEcho('one saved meeting in the last', '1 saved. One saved meeting in the last 24 hours.'), true);
   assert.equal(client.isEcho('who owns it', 'Ask who owns it, or say stop.'), false);
