@@ -38,7 +38,7 @@ function announcement(destination, settings) {
 
 function createBriefings({
   getDb, saveDb, readBody, sendJson, getDestination, projectMemory, localComplete, log,
-  now = () => new Date(),
+  hasCharacter = () => false, now = () => new Date(),
 }) {
   function all(sql, params = []) {
     const statement = getDb().prepare(sql);
@@ -286,6 +286,7 @@ function createBriefings({
       const destination = getDestination(userId);
       return {
         settings,
+        character: hasCharacter(),
         localAiAvailable: destination.ai === 'lmstudio',
         announcement: announcement(destination, settings),
         projects: all('SELECT id, name FROM projects WHERE user_id = ? ORDER BY name COLLATE NOCASE', [userId]),
