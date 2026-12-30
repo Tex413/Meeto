@@ -150,6 +150,24 @@
     return { setState, setMouthLevel, stop: () => setMouthLevel(0) };
   }
 
+  // The same states shown by an Avatomic character. It has a talk cycle but takes no mouth level.
+  function createCharacterAvatar({ character, label }) {
+    let state = '';
+    function setState(name) {
+      state = name;
+      label.textContent = 'AI assistant · ' + name;
+      if (name === 'speaking') character.talk();
+      else if (name === 'listening') character.listening();
+      else character.attend();
+    }
+    function stop() {
+      if (state !== 'speaking') return;
+      state = '';
+      character.attend();
+    }
+    return { setState, setMouthLevel: () => {}, stop };
+  }
+
   // A calendar file for the next briefing; `at` is the listener's local time, YYYY-MM-DDTHH:MM.
   function briefingIcs(at, kind) {
     const start = at.replace(/[-:]/g, '') + '00';
@@ -159,7 +177,10 @@
       `SUMMARY:${kind === 'weekly' ? 'Weekly' : 'Daily'} briefing`, 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
   }
 
-  const exported = { createTurnDetector, createSpeaker, splitSentences, isEcho, lipEnvelope, mouthAt, createAvatar, briefingIcs };
+  const exported = {
+    createTurnDetector, createSpeaker, splitSentences, isEcho, lipEnvelope, mouthAt, createAvatar, createCharacterAvatar,
+    briefingIcs,
+  };
   if (typeof module === 'object' && module.exports) module.exports = exported;
   else root.BriefingClient = exported;
 })(globalThis);
