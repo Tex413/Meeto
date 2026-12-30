@@ -3,7 +3,9 @@
 // The briefing routes on the real server.js, with synthetic meetings and no outbound calls.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const http = require('node:http');
+const path = require('node:path');
 const { startServer, tempDataDir } = require('./fixtures/server-harness');
 
 const JSON_TYPE = { 'content-type': 'application/json' };
@@ -222,4 +224,25 @@ test('free-form questions reach only LM Studio, only when chosen, and invented f
   answer = 'You will lose 4821 dollars.';
   assert.match((await say(me, sessionId, question)).reply, /figure that is not in your records/);
   assert.doesNotMatch(app.output(), /outbound/);
+});
+
+test('only the three Avatomic files are served, and only from a folder that holds them all', async t => {
+  const files = ['avatomic.js', 'avatomic.wasm', 'robot.avpack'];
+  const folder = tempDataDir(t);
+  for (const name of [...files, 'private.txt']) fs.writeFileSync(path.join(folder, name), name);
+  const status = async (app, name) => (await app.send('GET', '/vendor/avatomic/' + name)).status;
+
+  const without = await startServer(t, { dataDir: tempDataDir(t), env: { AVATOMIC_DIR: '' } });
+  assert.equal(await status(without, 'avatomic.js'), 404);
+  const me = await account(without, 'plain@example.invalid');
+  assert.equal((await me.call('GET', '/briefing/overview')).body.character, false);
+
+  const withFiles = await startServer(t, { dataDir: tempDataDir(t), env: { AVATOMIC_DIR: folder } });
+  for (const name of files) assert.equal(await status(withFiles, name), 200);
+  for (const name of ['private.txt', '..%2Fserver.js', '']) assert.notEqual(await status(withFiles, name), 200);
+  const other = await account(withFiles, 'drawn@example.invalid');
+  assert.equal((await other.call('GET', '/briefing/overview')).body.character, true);
+
+  fs.rmSync(path.join(folder, 'robot.avpack'));
+  assert.equal((await other.call('GET', '/briefing/overview')).body.character, false);
 });
