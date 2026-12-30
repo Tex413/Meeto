@@ -115,7 +115,7 @@ With LM Studio selected:
 
 - **Web Speech** is blocked; if you choose it, the app switches back to Whisper.
 - Company web research does not run.
-- **Microsoft To Do** is blocked: the **To Do** panel shows its setup screen even if you connected before. **Export .ics for Outlook** there still works.
+- **Microsoft To Do** is blocked: the **To Do** panel says **Microsoft To Do is disabled with the local AI backend** and shows no setup screen. **Export .ics for Outlook** there still works.
 - If the server cannot be used, you see **Local AI (LM Studio) error**. The app never falls back to a cloud provider.
 - Changing provider stops capture and asks for consent again.
 - This setup has not yet been verified as fully local.
@@ -308,7 +308,7 @@ For a recorded meeting, saved to-dos are available under **History â†’ meeting â
 1. Select **To Do** in the To-dos heading.
 2. Select **Export .ics for Outlook**. The file contains the open items as tasks.
 
-This button appears only while **no Microsoft client ID is saved** for your account. After you save one, use **Export action items** or send to Microsoft To Do. **Disconnect** does not remove the saved ID. Whether another program imports the file's tasks depends on that program.
+This button appears only while **no Microsoft client ID is saved** for your account, or while **LM Studio (local)** is selected. With a cloud provider, after you save one, use **Export action items** or send to Microsoft To Do. **Disconnect** does not remove the saved ID. Whether another program imports the file's tasks depends on that program.
 
 ## Send action items to Microsoft To Do
 

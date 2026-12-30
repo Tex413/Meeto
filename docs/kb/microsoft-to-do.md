@@ -16,5 +16,5 @@ Connect with your own Microsoft app client ID, choose a list, select **Send task
 4. Go to `microsoft.com/devicelogin`, enter the code shown and sign in.
 5. Choose a list and select **Send tasks**. Only open items are sent.
 6. Check Microsoft To Do. The app's sent count does not confirm that each task was accepted, and sending again creates duplicates.
-7. To disconnect, open the panel while you have an open item and select **Disconnect**. The client ID stays saved.
-8. With **LM Studio (local)**, the panel shows the setup screen even if you connected before, and signing in answers **Microsoft To Do is disabled with the local AI backend**. **Export .ics for Outlook** on that screen still works. Switch to OpenAI or Anthropic to send tasks.
+7. To disconnect, open the panel while you have an open item and select **Disconnect** (cloud providers only). The client ID stays saved.
+8. With **LM Studio (local)**, the panel says **Microsoft To Do is disabled with the local AI backend** and shows no setup screen. **Export .ics for Outlook** there still works. Switch to OpenAI or Anthropic to send tasks.

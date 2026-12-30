@@ -15,5 +15,5 @@ Type items or use **Extract**, then export them before you leave the page.
 3. Check an item when it is done, or select **Remove** to delete it.
 4. Optional: under an item, type an **Owner** and pick a **Due** date. Leave them empty if you do not need them; adding an item with only text works as always. An item whose due date has gone by shows the word **Overdue**.
 5. Select **Export action items** on the toolbar to download `action-items.txt` with open and completed items, each with its owner and due date when set.
-6. For a task file in `.ics` format, select **To Do**, then **Export .ics for Outlook**. This button appears only while no Microsoft client ID is saved. It contains open items only; import support depends on your other program.
+6. For a task file in `.ics` format, select **To Do**, then **Export .ics for Outlook**. This button appears only while no Microsoft client ID is saved, or while **LM Studio (local)** is selected. It contains open items only; import support depends on your other program.
 7. To filter by owner, see what is late or save a spreadsheet across meetings, see [How do I set an owner and due date on an action item?](action-item-owner-due.md).

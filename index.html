@@ -4915,11 +4915,24 @@ async function renderMsftPanel() {
   panel.className = 'msft-panel';
   panel.innerHTML = '<div style="color:var(--text3);font-size:11px;">Checking…</div>';
   try {
-    const st = await (await fetch('/msft/status')).json();
+    const res = await fetch('/msft/status');
+    const st = await res.json();
+    if (!res.ok) { renderMsftUnavailable(panel, st.error); return; }
     if (!st.hasClientId) { renderMsftSetup(panel); return; }
     if (!st.authenticated) { renderMsftAuth(panel); return; }
     renderMsftSend(panel);
   } catch(e) { panel.innerHTML = '<div style="color:var(--danger-text);">Error: ' + e.message + '</div>'; }
+}
+
+// The server refused (LM Studio selected, for one): say why and keep the offline export.
+function renderMsftUnavailable(panel, message) {
+  document.getElementById('msftBtnLabel').textContent = 'To Do';
+  panel.innerHTML = `
+    <div style="font-weight:600;margin-bottom:6px;"><i class="ti ti-plug-connected-x" aria-hidden="true"></i> ${esc(message || 'Microsoft To Do is unavailable')}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+      <button class="msft-btn" onclick="exportTodosIcs()" title="No sign-in required — imports directly into Outlook"><i class="ti ti-calendar-down" aria-hidden="true"></i> Export .ics for Outlook</button>
+      <button class="msft-btn secondary" onclick="document.getElementById('msftPanel').style.display='none'">Close</button>
+    </div>`;
 }
 
 function renderMsftSetup(panel) {
@@ -5227,6 +5240,8 @@ async function saveSettings() {
     }
     await loadUserSettings();
     loadStockBadge();
+    // An open To Do panel still shows the old provider's state.
+    if (newDestination) document.getElementById('msftPanel').style.display = 'none';
     btn.disabled = false; btn.textContent = 'Save';
     closeSettings();
   };
