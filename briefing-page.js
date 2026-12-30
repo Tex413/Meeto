@@ -22,7 +22,7 @@
     $('error').hidden = !message;
   }
 
-  async function api(path, body) {
+  async function callServer(path, body) {
     const response = await fetch(path, body === undefined ? {} : {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
     });
@@ -151,7 +151,7 @@
     if (!session) return;
     const id = session.id;
     speaker.stop();
-    const result = await api('/briefing/turn', { sessionId: id, today: today(), ...body });
+    const result = await callServer('/briefing/turn', { sessionId: id, today: today(), ...body });
     if (session?.id !== id) return; // ended while the answer was on its way
     if (body.text) addLine('user', body.text);
     else addLine('user', body.accept ? 'Save' : 'Discard');
@@ -171,7 +171,7 @@
     speaker.stop();
     micOff(true);
     const kind = $('kind').value;
-    const result = await api('/briefing/start', {
+    const result = await callServer('/briefing/start', {
       kind, projectId: $('project').value || null, today: today(), tzOffset: new Date().getTimezoneOffset(),
     });
     session = { id: result.sessionId, kind, spoken: '' };
@@ -192,7 +192,7 @@
     if (!session) return;
     micOff(true);
     speaker.stop();
-    const result = await api('/briefing/end', { sessionId: session.id });
+    const result = await callServer('/briefing/end', { sessionId: session.id });
     session = null;
     $('live').hidden = true;
     $('mic').disabled = true;
@@ -220,7 +220,7 @@
     stream.getTracks().forEach(track => track.stop());
     context.close().catch(error => console.warn(error.message));
     renderMic();
-    if (withdraw) guard(api)('/briefing/consent/withdraw', { sessionId });
+    if (withdraw) guard(callServer)('/briefing/consent/withdraw', { sessionId });
   }
 
   function askConsent() {
@@ -235,7 +235,7 @@
   async function micOn() {
     const request = ++micRequest;
     const sessionId = session.id;
-    const { consentId } = await api('/briefing/consent', {
+    const { consentId } = await callServer('/briefing/consent', {
       sessionId, confirmer: $('confirmer').value, everyoneAgreed: $('agreed').checked,
     });
     speaker.stop();
@@ -246,7 +246,7 @@
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
       });
     } catch (error) {
-      await api('/briefing/consent/withdraw', { sessionId });
+      await callServer('/briefing/consent/withdraw', { sessionId });
       throw new Error(error.name === 'NotAllowedError'
         ? 'Microphone access was refused. Allow it in your browser, or type your questions.'
         : `The microphone could not be opened (${error.name}). You can type your questions.`);
@@ -279,7 +279,7 @@
         if (!mine) return;
         mine.chain = mine.chain.then(guard(async () => {
           if (mic !== active) return;
-          const { text } = await api('/transcribe', {
+          const { text } = await callServer('/transcribe', {
             source: 'briefing', sessionId: active.sessionId, consentId: active.consentId,
             audio: toBase64(samples), sampleRate: active.context.sampleRate,
           });
@@ -343,7 +343,7 @@
       remove.onclick = guard(async () => {
         if (!confirm('Delete this briefing and what it recorded?')) return;
         if (entry.id === session?.id) closeSession();
-        await api('/briefing/delete', { sessionId: entry.id });
+        await callServer('/briefing/delete', { sessionId: entry.id });
         await refresh();
       });
       row.append(text, remove);
@@ -360,7 +360,7 @@
   }
 
   async function refresh() {
-    overview = await api('/briefing/overview');
+    overview = await callServer('/briefing/overview');
     for (const key of ['bargeIn', 'keepHistory', 'useLocalAi']) $(key).checked = overview.settings[key];
     $('useLocalAi').disabled = !overview.localAiAvailable;
     const chosen = $('project').value;
@@ -399,7 +399,7 @@
   };
   for (const key of ['bargeIn', 'keepHistory', 'useLocalAi']) {
     $(key).onchange = guard(async () => {
-      await api('/briefing/settings', { [key]: $(key).checked });
+      await callServer('/briefing/settings', { [key]: $(key).checked });
       // The announcement describes these settings, so people are asked again.
       if (key !== 'bargeIn') micOff(true);
       await refresh();
@@ -408,7 +408,7 @@
   $('deleteAll').onclick = guard(async () => {
     if (!confirm('Delete every saved briefing, with its decisions and action items?')) return;
     closeSession();
-    await api('/briefing/delete', { all: true });
+    await callServer('/briefing/delete', { all: true });
     await refresh();
   });
   window.addEventListener('pagehide', () => micOff(false));
