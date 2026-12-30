@@ -13,6 +13,7 @@
 
     function release(clip, why) {
       if (!playing.delete(clip)) return;
+      clip.end();
       revokeUrl(clip.url);
       log('Piper TTS ' + why);
       if (playing.size === 0) onIdle();
@@ -35,11 +36,13 @@
         }
         const url = createUrl(wav);
         clip = { url, audio: createAudio(url) };
+        const done = new Promise(resolve => { clip.end = resolve; });
         playing.add(clip);
         clip.audio.onplay = () => { if (playing.has(clip)) onPlaying(); };
         clip.audio.onended = () => release(clip, 'finished');
         clip.audio.onerror = () => release(clip, 'playback error');
         await clip.audio.play();
+        return { done }; // resolves when this clip stops, so a caller can queue the next sentence
       } catch (e) {
         // Pausing a clip that is still starting rejects play(); that is the mute working, not a failure.
         if (requestedAt === muteCount) log('Piper TTS failed: ' + e.message);
@@ -48,15 +51,18 @@
       }
     }
 
+    // Interrupts what is being said or prepared, without muting what comes next.
+    function stop(why = 'stopped') {
+      muteCount += 1;
+      for (const clip of playing) {
+        clip.audio.pause();
+        release(clip, why);
+      }
+    }
+
     function setMuted(next) {
       muted = Boolean(next);
-      if (muted) {
-        muteCount += 1;
-        for (const clip of playing) {
-          clip.audio.pause();
-          release(clip, 'stopped (voice muted)');
-        }
-      }
+      if (muted) stop('stopped (voice muted)');
       // Saved last: a storage failure must never keep the audio playing.
       try {
         storage.setItem(STORAGE_KEY, muted ? '1' : '0');
@@ -65,7 +71,7 @@
       }
     }
 
-    return { speak, setMuted, isMuted: () => muted };
+    return { speak, stop, setMuted, isMuted: () => muted };
   }
 
   if (typeof module === 'object' && module.exports) module.exports = { createSpokenAudio };

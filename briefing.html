@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script type="importmap">{"imports":{"onnxruntime-web/wasm":"/vendor/piper-ort-shim.js"}}</script>
+<title>Meeteor briefing</title>
+<style>
+:root {
+  --bg: #0d1117; --surface: #13161f; --surface2: #1a1e2b; --border: rgba(255,255,255,0.14);
+  --text: #e8eaf0; --text2: #a3abc0; --accent: #2563eb; --accent-bg: rgba(59,130,246,0.14); --blue: #60a5fa;
+  --green: #22c55e; --amber: #fbbf24; --danger: #f87171; --radius: 12px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; background: var(--bg);
+  color: var(--text); font-size: 14px; line-height: 1.5; }
+header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+header h1 { font-size: 17px; flex: 1; }
+a { color: var(--blue); }
+main { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 16px; padding: 16px; max-width: 1100px; margin: 0 auto; }
+@media (max-width: 760px) { main { grid-template-columns: minmax(0, 1fr); padding: 10px; } }
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; margin-bottom: 16px; }
+h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--blue); margin-bottom: 8px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+button, select, input[type=text], .button { font: inherit; color: var(--text); background: var(--surface2);
+  border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; min-height: 40px; }
+button, .button { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button.on { border-color: var(--green); color: var(--green); }
+button.danger { color: var(--danger); }
+button:disabled { opacity: 0.45; cursor: default; }
+svg.icon { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+input[type=text] { flex: 1 1 180px; min-width: 0; }
+label.check { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; color: var(--text2); }
+.hint { color: var(--text2); font-size: 12px; margin-top: 8px; }
+.alert { border: 1px solid var(--amber); color: var(--amber); border-radius: 8px; padding: 8px 10px; margin-top: 8px; }
+#avatar { display: block; width: 160px; height: 160px; margin: 0 auto; }
+#avatar .ring { stroke: var(--border); transition: stroke 0.2s; }
+#avatar.speaking .ring { stroke: var(--blue); }
+#avatar.listening .ring { stroke: var(--green); }
+#state { text-align: center; color: var(--text2); }
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-bottom: 8px; }
+.metric { background: var(--surface2); border-radius: 8px; padding: 8px 10px; }
+.metric b { display: block; font-size: 20px; }
+#log { list-style: none; max-height: 46vh; overflow-y: auto; }
+#log li { padding: 8px 10px; border-radius: 8px; margin-bottom: 6px; background: var(--surface2); overflow-wrap: anywhere; }
+#log li.user { background: var(--accent-bg); margin-left: 32px; }
+#heard { color: var(--text2); font-style: italic; min-height: 21px; overflow-wrap: anywhere; }
+#history > li { display: flex; gap: 8px; justify-content: space-between; align-items: center; border-top: 1px solid var(--border); padding: 8px 0; }
+#history { list-style: none; }
+ul.plain { margin-left: 18px; }
+</style>
+</head>
+<body>
+<header>
+  <a class="button" href="/" title="Back to the meeting screen">
+    <svg class="icon" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg> Meeting</a>
+  <h1>Daily and weekly briefing</h1>
+  <span class="hint" id="asOf"></span>
+</header>
+<main>
+  <div>
+    <section class="panel">
+      <svg id="avatar" viewBox="0 0 120 120" role="img" aria-label="Animated AI assistant">
+        <circle class="ring" cx="60" cy="60" r="56" fill="none" stroke-width="4"/>
+        <line x1="60" y1="14" x2="60" y2="26" stroke="#60a5fa" stroke-width="3"/><circle cx="60" cy="13" r="4" fill="#60a5fa"/>
+        <rect x="28" y="26" width="64" height="68" rx="24" fill="#1a1e2b" stroke="#60a5fa" stroke-width="3"/>
+        <circle cx="47" cy="52" r="6" fill="#e8eaf0"/><circle cx="73" cy="52" r="6" fill="#e8eaf0"/>
+        <rect id="mouth" x="46" y="72" width="28" height="3" rx="1.5" fill="#22c55e"/>
+      </svg>
+      <p id="state">AI assistant · ready</p>
+      <div class="row">
+        <button id="stopTalking" title="Stop what is being said now">
+          <svg class="icon" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg> Stop talking</button>
+        <button id="mute" aria-pressed="false" title="Keep the voice silent until you unmute">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M5 9v6h4l5 4V5L9 9z"/><path d="M17 9a4 4 0 010 6"/></svg> <span>Mute voice</span></button>
+        <button id="mic" disabled title="Ask everyone for consent, then listen">
+          <svg class="icon" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg> <span>Turn mic on</span></button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Settings</h2>
+      <label class="check"><input type="checkbox" id="bargeIn"> Let me interrupt by talking</label>
+      <label class="check"><input type="checkbox" id="keepHistory"> Keep briefing history on this installation</label>
+      <label class="check"><input type="checkbox" id="useLocalAi"> Let the local AI (LM Studio) answer free-form questions</label>
+      <p class="hint">No cloud AI provider is used for briefings.</p>
+    </section>
+  </div>
+
+  <div>
+    <section class="panel" id="startPanel">
+      <h2>Start</h2>
+      <div class="row">
+        <select id="kind" aria-label="Briefing template"><option value="daily">Daily</option><option value="weekly">Weekly</option></select>
+        <select id="project" aria-label="Which meetings to include"><option value="">All my meetings</option></select>
+        <button class="primary" id="start">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg> Start briefing</button>
+      </div>
+      <p class="hint" id="next"></p>
+      <div class="row" id="nextRow" hidden><button id="ics" title="Download a calendar file for the next briefing">
+        <svg class="icon" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg> Add to calendar</button></div>
+    </section>
+
+    <p class="alert" id="error" role="alert" hidden></p>
+
+    <section class="panel" id="consent" hidden>
+      <h2>Everyone agrees before the mic starts</h2>
+      <p id="announcement"></p>
+      <div class="row"><input type="text" id="confirmer" maxlength="120" placeholder="Your name" aria-label="Your name"></div>
+      <label class="check"><input type="checkbox" id="agreed"> Everyone present heard this and agrees</label>
+      <div class="row"><button class="primary" id="consentYes">Start listening</button><button id="consentNo">Not now</button></div>
+    </section>
+
+    <section class="panel" id="live" hidden>
+      <h2 id="liveTitle">Briefing</h2>
+      <div class="metrics" id="metrics"></div>
+      <ul id="log" aria-live="polite"></ul>
+      <p id="heard"></p>
+      <div class="row" id="confirmRow" hidden>
+        <button class="primary" id="save">Save</button><button id="discard">Discard</button>
+      </div>
+      <form class="row" id="ask">
+        <input type="text" id="text" maxlength="1000" placeholder="Type a question, or turn the mic on" aria-label="Ask a follow-up">
+        <button type="submit">Ask</button>
+      </form>
+      <div class="row">
+        <button id="tomorrow">Schedule tomorrow 9:00</button>
+        <button id="end">End briefing</button>
+      </div>
+    </section>
+
+    <section class="panel" id="recap" hidden>
+      <h2>Recap</h2>
+      <p id="recapText"></p>
+    </section>
+
+    <section class="panel">
+      <h2>Your saved briefings</h2>
+      <ul id="history"></ul>
+      <p class="hint" id="noHistory">Nothing saved yet. Decisions and action items you confirm will appear here.</p>
+      <div class="row">
+        <a class="button" href="/briefing/export" download="briefings.json">Export all</a>
+        <button class="danger" id="deleteAll">Delete all</button>
+      </div>
+    </section>
+  </div>
+</main>
+<script src="/speech-mute.js"></script>
+<script src="/briefing-client.js"></script>
+<script src="/briefing-page.js"></script>
+</body>
+</html>
