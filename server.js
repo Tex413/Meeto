@@ -39,6 +39,11 @@ const DESKTOP_DEV = process.env.DESKTOP_DEV === '1';
 const ROOM_CAMERA_ENABLED = consentGate.roomCameraEnabled(
   { env: process.env, desktop: DESKTOP_MODE, desktopDev: DESKTOP_DEV });
 const PAGE_SCRIPTS = new Set(['/consent-client.js', '/consent-prompt.js', '/briefing-client.js', '/briefing-page.js']);
+// Optional Avatomic character for the briefing screen, from a folder on this machine. Its files are
+// licensed separately and are not part of this repository.
+const AVATOMIC_DIR = process.env.AVATOMIC_DIR || '';
+const AVATOMIC_FILES = new Set(['avatomic.js', 'avatomic.wasm', 'robot.avpack']);
+const hasCharacter = () => !!AVATOMIC_DIR && [...AVATOMIC_FILES].every(f => fs.existsSync(path.join(AVATOMIC_DIR, f)));
 let LOCAL_USER_ID = 1; // resolved during initDb when DESKTOP_MODE is on
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'meetintel.sqlite');
@@ -410,6 +415,7 @@ const deleteMeeting = createMeetingDeleter({
 // no cloud provider is ever used for a briefing.
 const briefings = createBriefings({
   getDb: () => db, saveDb, readBody, sendJson: json, getDestination: consentDestination, projectMemory, log,
+  hasCharacter,
   localComplete: async request => (await lmStudio.complete(request)).content[0].text,
 });
 
@@ -1062,6 +1068,11 @@ const server = http.createServer(async (req, res) => {
   // ONNX Runtime Web WASM binaries from cdnjs and voice model weights from
   // HuggingFace at runtime — same "needs internet once, then cached" shape
   // Whisper already has.
+  if (req.method === 'GET' && url.startsWith('/vendor/avatomic/')) {
+    const file = url.slice('/vendor/avatomic/'.length);
+    if (!AVATOMIC_DIR || !AVATOMIC_FILES.has(file)) { res.writeHead(404); return res.end('not found'); }
+    return serveVendorFile(file, AVATOMIC_DIR);
+  }
   if (req.method === 'GET' && url.startsWith('/vendor/piper/')) {
     return serveVendorFile(decodeURIComponent(url.slice('/vendor/piper/'.length)),
       path.join(__dirname, 'node_modules', '@mintplex-labs', 'piper-tts-web', 'dist'));
