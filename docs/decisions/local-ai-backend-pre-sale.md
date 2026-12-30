@@ -82,7 +82,7 @@ To Do routes. Docker Compose takes its host default from `docker-defaults.env`, 
 | 1-3 | Implemented. Stand-in tests are in `tests/lmstudio-gate.node-test.js`. |
 | 4 | **Failed** in a browser (Edge 159), so for a Docker or web install opened in Edge. **Unknown** for the Electron desktop app: not captured. |
 | 5 | No local claim was added. The public landing page is unchanged (see Owner action). |
-| Docker | **Unknown.** No container was built or run: no Docker engine was reachable. |
+| Docker | **Passed** on 2026-12-30 on SKYNETWIN with a small model (see [Docker reach result](#docker-reach-result-2026-12-30-task-37834)). |
 
 ## Capture of 2026-12-26 (real model)
 
@@ -136,13 +136,28 @@ Still to do (2026-12-27):
 - Capture the desktop app: `node scripts/lmstudio-capture.js --desktop <output-dir>`. The option is written but has
   **not been run** (no verification capacity). It runs the unpackaged `main.js`, not the installer, and opens a real
   window, so on the owner's PC run it between 23:00 and 06:00.
-- Run the Docker check against a running Docker engine and a loaded LM Studio model. On a single machine with both
-  Docker and LM Studio, run `LM_STUDIO_MODEL=<loaded id> node scripts/lmstudio-capture.js --docker`. From Thunderpeak
-  (where `docker` drives SKYNETWIN via `TESTCONTAINERS_HOST_OVERRIDE`), the script now publishes on
-  `TESTCONTAINERS_HOST_OVERRIDE` and requires an explicit non-loopback `LM_STUDIO_URL` reachable from the container:
-  `TESTCONTAINERS_HOST_OVERRIDE=<skynetwin address> LM_STUDIO_URL=http://<Thunderpeak LAN address>:1234/v1 LM_STUDIO_MODEL=<resident id> node scripts/lmstudio-capture.js --docker`.
-  The Docker row stays **Unknown** until that real-model run prints `PASS` (as of 2026-12-28, Docker Desktop on
-  SKYNETWIN is off and LM Studio on Thunderpeak has no model loaded and listens only on `127.0.0.1:1234`).
+
+The Docker check passed on 2026-12-30 (below). To repeat it, run it on one machine with both Docker and LM Studio. From
+Thunderpeak (where `docker` drives SKYNETWIN via `TESTCONTAINERS_HOST_OVERRIDE`), the script instead needs an explicit
+non-loopback `LM_STUDIO_URL` reachable from the container; that path has not been observed.
+
+## Docker reach result, 2026-12-30 (task #37834)
+
+**Passed.** A container built from the Dockerfile got an answer from a real model in LM Studio on its own host.
+
+- Host: SKYNETWIN, Docker Engine 29.8.0, Node v24.24.0, source at commit `49262df`.
+- Model: `qwen2.5-0.5b-instruct`, a small model already on that machine, not the `qwen/qwen3.8-27b` that ruling R4802
+  pins on Thunderpeak. This shows the network path, not answer quality.
+- LM Studio's server used its default address (this computer only); no local-network serving was needed.
+- Command, with `TESTCONTAINERS_HOST_OVERRIDE`, `LM_STUDIO_URL` and `SOFTBOSS_LOCAL_LLM_URL` unset:
+  `LM_STUDIO_MODEL=qwen2.5-0.5b-instruct node scripts/lmstudio-capture.js --docker` (no `--stand-in`).
+- Output:
+
+  ```
+  PASS  the container got an answer: "OK" (model qwen2.5-0.5b-instruct, host host.docker.internal (192.168.65.254))
+  ```
+
+This does not change gate item 4: the whole-session capture is still open.
 
 ## Autofill follow-up, 2026-12-27 (task #37832)
 
