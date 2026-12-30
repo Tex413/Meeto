@@ -2,7 +2,7 @@
 
 // Builds the job that deletes the stored data of trials which ran out long enough ago.
 // Meetings go through the meeting deleter, so their recordings and cached research go with them.
-function createTrialCleanup({ getDb, saveDb, deleteMeeting, log, trialSeconds, deleteAfterMs }) {
+function createTrialCleanup({ getDb, saveDb, deleteMeeting, log, trialSeconds, deleteAfterMs, deleteUserData = () => {} }) {
   function ids(sql, params) {
     const statement = getDb().prepare(sql);
     try {
@@ -25,6 +25,7 @@ function createTrialCleanup({ getDb, saveDb, deleteMeeting, log, trialSeconds, d
       db.run('DELETE FROM document_chunks WHERE doc_id = ?', [docId]);
     }
     db.run('DELETE FROM documents WHERE user_id = ?', [userId]);
+    deleteUserData(userId);
 
     // Left unmarked, the user is picked up again by the next run.
     if (keptMeetingIds.length) {

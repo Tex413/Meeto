@@ -7,7 +7,11 @@ const https = require('node:https');
 
 class FakeWorker extends EventEmitter {
   postMessage({ id, type }) {
-    const result = type === 'transcribe' ? { text: process.env.FAKE_TRANSCRIPT || '' } : { embedding: [] };
+    // FAKE_TRANSCRIPT_FILE lets a browser run change what is "heard" from one utterance to the next.
+    const heard = process.env.FAKE_TRANSCRIPT_FILE
+      ? require('node:fs').readFileSync(process.env.FAKE_TRANSCRIPT_FILE, 'utf8')
+      : process.env.FAKE_TRANSCRIPT || '';
+    const result = type === 'transcribe' ? { text: heard } : { embedding: [] };
     setTimeout(() => this.emit('message', { id, result }), Number(process.env.FAKE_TRANSCRIBE_MS || 0));
   }
 }
