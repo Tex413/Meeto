@@ -185,8 +185,9 @@ account: No". We have not checked that it stops `aiSuggestions`. Source:
 - A later run also reported a `GET` to `cdn.jsdelivr.net` (the voice's `piper_phonemize.data`) as carrying meeting text
   (`42000`). The network log is not kept, so whether that number was meeting text or a chance match is not known.
 
-**Chrome:** the script starts its browser with `AutofillServerCommunication` and `OptimizationHints` disabled, so a
-Chrome run that finds no autofill request does not show that a user's Chrome sends none.
+**Chrome:** the script then started its browser with `AutofillServerCommunication` and `OptimizationHints` disabled,
+so a Chrome run that found no autofill request did not show that a user's Chrome sends none. It no longer disables them
+(see the check repair below).
 
 ## Autofill change and rehearsal, 2026-12-28
 
@@ -203,6 +204,21 @@ Still unproven, checked about 04:30 on 2026-12-28:
 - The desktop app capture: not run. The Electron binary is now installed in the checkout used for this task.
 - The Docker check: `docker version` on Thunderpeak did not answer within 20 s, and SSH to SKYNETWIN reset the
   connection on two of three tries.
+
+## Check repair, 2026-12-30 (task #38026)
+
+**The gate is still not passed, the real-browser run is outstanding, and the Edge leak is not shown to be fixed.** The
+capture script now leaves autofill and form hints on, looks for meeting text only in the network log's strings, and
+names the browser it ran in the report's `build`.
+
+A `--stand-in` rehearsal in Chromium on Linux (not evidence about LM Studio, Edge or Google Chrome) passed all nine
+steps. It now lists `GET` requests to `content-autofill.googleapis.com`, which the script had hidden. It reported no
+meeting text in addresses or headers. It reported three problems, all requests the browser makes itself: `POST` to
+`accounts.google.com`, `update.googleapis.com` and `optimizationguide-pa.googleapis.com`. Their bodies were not read.
+A Chrome run is likely to report the same, so read its report for meeting text and for where each request came from.
+
+Still needed (task #38080, on Thunderpeak), with the resident model loaded in LM Studio:
+`node scripts/lmstudio-capture.js <output-dir>` in Edge, then the same with `EDGE_PATH` set to `chrome.exe`.
 
 ## How to check
 
