@@ -21,7 +21,7 @@ const { execFileSync, spawn } = require('node:child_process');
 const { setTimeout: sleep } = require('node:timers/promises');
 
 const { DEFAULT_MODEL, DEFAULT_URL } = require('../lm-studio');
-const { until, startBrowser, createDriver } = require('./devtools');
+const { EDGE_PATH, until, startBrowser, createDriver } = require('./devtools');
 const capture = require('./marketing-capture');
 const { judgeCapture } = require('./network-verdict');
 
@@ -43,10 +43,11 @@ const STATEMENT = 'Today we need to confirm the launch plan for the Harborline c
 const TYPED_QUESTION = 'Who owns the dealer kit for Harborline?';
 // Strings that occur only in this meeting and its document.
 const CANARIES = ['harborline', 'cargo bike', 'dealer kit', 'launch budget', '42,000', '42000', 'dana reyes', 'priya'];
-// The test browser's own vendor services (updates, sign-in, form and page hints) are not part of the product.
+// The test browser's own vendor services (updates, sign-in, model downloads) are not part of the product. Autofill
+// and form hints stay on: they can send what is typed into the page.
 const NO_BROWSER_SERVICES = [
   '--disable-component-update', '--disable-sync', '--allow-browser-signin=false', '--disable-domain-reliability',
-  '--disable-features=OptimizationHints,OptimizationGuideModelDownloading,AutofillServerCommunication,Translate',
+  '--disable-features=OptimizationGuideModelDownloading,Translate',
 ];
 const CARDS = '#cards .card[class*="tag-"]:not(.tag-board-member)';
 const ANSWERS = '#cards .card.tag-board-member';
@@ -322,7 +323,8 @@ async function sessionRun(cleanups, output) {
   });
   const failed = steps.filter(entry => !entry.passed);
   report(output, {
-    rehearsal: STAND_IN, build: DESKTOP ? 'Electron desktop app' : 'server.js in Edge', lmStudio: lmUrl, model: LM_MODEL, steps, transcript, alerts: dialogs, ...verdict,
+    rehearsal: STAND_IN, build: DESKTOP ? 'Electron desktop app' : `server.js in ${path.basename(EDGE_PATH)}`,
+    lmStudio: lmUrl, model: LM_MODEL, steps, transcript, alerts: dialogs, ...verdict,
   });
   if (failed.length) console.log(app.output().slice(-3000));
   return !failed.length && !verdict.problems.length;
@@ -497,6 +499,7 @@ async function main() {
 }
 
 module.exports = {
+  NO_BROWSER_SERVICES,
   appUrlFromDockerPort,
   buildDockerRunArgs,
   isUnreachableFromRemoteDocker,
