@@ -47,6 +47,7 @@
     "@electron/universal": {
       "minimatch": "^11.0.1"
     },
+    "js-yaml": "^4.3.3",
     "plist": "^5.2.2",
     "tar": "^8.1.12"
   },
