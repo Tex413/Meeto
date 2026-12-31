@@ -101,7 +101,10 @@ function judgeBrowser(netLog, canaries, destinations, problems) {
       const { scope } = addDestination(destinations, 'browser', host, port, params.method);
       if (scope !== 'internet') continue;
       const where = `browser: ${params.method} ${url.origin}${url.pathname}`;
-      const leaked = found(JSON.stringify(events.map(event => event.params)), canaries);
+      // Numbers are Chromium's own sizes and times, which can match a figure from the meeting by chance.
+      const logged = JSON.stringify(events.map(event => event.params),
+        (_, value) => (typeof value === 'number' ? undefined : value));
+      const leaked = found(logged, canaries);
       if (leaked.length) problems.push(`${where} carried meeting text (${leaked.join(', ')})`);
       if (!READ_METHODS.has(params.method) || url.protocol.startsWith('ws')) {
         problems.push(`${where} can carry data out`);
