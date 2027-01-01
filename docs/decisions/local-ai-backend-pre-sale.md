@@ -220,6 +220,20 @@ A Chrome run is likely to report the same, so read its report for meeting text a
 Still needed (task #38080, on Thunderpeak), with the resident model loaded in LM Studio:
 `node scripts/lmstudio-capture.js <output-dir>` in Edge, then the same with `EDGE_PATH` set to `chrome.exe`.
 
+## Run attempt, 2027-01-01 (task #37875)
+
+**No capture ran, so the gate is unchanged.** On Thunderpeak:
+
+- `quiet node scripts/lmstudio-capture.js` waited 300 s for verification capacity and exited 75 before the script
+  started. This is not a pass or a failure of the capture.
+- Google Chrome was not found under `Program Files`, `Program Files (x86)` or the user's `AppData\Local`. The Chrome
+  run needs it installed, or a machine that has both Chrome and LM Studio. Playwright's Chromium builds are not Chrome.
+- LM Studio's `/v1/models` listed only `openai/gpt-oss-20b`, not the `qwen/qwen3.8-27b` of ruling R4802. No model was
+  loaded or swapped. Check which model is resident before the run and name it in `LM_STUDIO_MODEL`.
+
+Still open: the Edge run, whether `aiSuggestions` still occurs with the `type="search"` boxes, the Chrome run, and
+whether Settings stays open after the spoken question.
+
 ## How to check
 
 ### Docker reach retry, 2026-12-28 (task #37834)
