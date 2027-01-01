@@ -1,6 +1,6 @@
 ---
 title: How do I use the room camera, and what does it detect?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [camera, privacy, room]
 applies_to: Enable room camera button

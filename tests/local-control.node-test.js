@@ -147,11 +147,11 @@ test('the MCP tools start and stop through the real server with and without a to
   const { StdioClientTransport } = require('@modelcontextprotocol/sdk/client/stdio.js');
   for (const tokenEnv of [{}, { LOCAL_CONTROL_TOKEN: TOKEN }]) {
     const server = await startServer(t, { dataDir: tempDataDir(t), env: { ...OPT_IN, ...tokenEnv } });
-    const client = new Client({ name: 'meeteor-test', version: '1.0.0' });
+    const client = new Client({ name: 'minutesboss-test', version: '1.0.0' });
     await client.connect(new StdioClientTransport({
       command: process.execPath,
       args: [path.join(ROOT, 'mcp-server.js')],
-      env: { MEETO_BASE_URL: `http://127.0.0.1:${server.port}`, ...tokenEnv },
+      env: { MINUTESBOSS_BASE_URL: `http://127.0.0.1:${server.port}`, ...tokenEnv },
     }));
     try {
       for (const name of ['start_meeting_recording', 'stop_meeting_recording']) {

@@ -1,6 +1,6 @@
 ---
 title: What do the market prices and headlines show?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [market, energy, news]
 applies_to: Market strip, stock badge, Stock symbol setting, EIA.gov API Key setting

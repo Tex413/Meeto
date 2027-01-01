@@ -1,6 +1,6 @@
 ---
 title: How do company research and suggestions work?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [research, suggestions, anthropic]
 applies_to: Injection mode setting, suggestion banner

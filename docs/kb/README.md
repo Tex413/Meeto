@@ -1,6 +1,6 @@
-# Meeteor help index
+# MinutesBoss help index
 
-Product: **Meeteor**. Supported application runtime: **2.1.0** (`GET /version`). Some of its current screens and its installer show the label `Meetintel`; the help files quote that label only where a reader needs to match it. These files describe the features in this repository, not planned features.
+Product: **MinutesBoss**. Supported application runtime: **2.1.0** (`GET /version`). Some of its current screens and its installer show the label `MinutesBoss`; the help files quote that label only where a reader needs to match it. These files describe the features in this repository, not planned features.
 
 This file is an index. It is not a knowledge article.
 
@@ -13,7 +13,7 @@ This file is an index. It is not a knowledge article.
 
 ### Getting started, account and license
 
-- [How do I get started with Meeteor?](getting-started.md)
+- [How do I get started with MinutesBoss?](getting-started.md)
 - [How do I create an account, sign in, or sign out?](sign-in.md)
 - [How do I reset a forgotten password?](reset-password.md)
 - [What are the free trial limits, and is my data deleted?](free-trial.md)
@@ -26,10 +26,10 @@ This file is an index. It is not a knowledge article.
 - [How does the consent step work before capture?](meeting-consent.md)
 - [How do I choose the microphone and transcription settings?](audio-and-recording.md)
 - [How do I manage insight cards?](use-cards.md)
-- [How do I ask Meeteor a spoken question?](ask-a-question.md)
-- [How do I mute Meeteor's spoken voice?](mute-voice.md)
+- [How do I ask MinutesBoss a spoken question?](ask-a-question.md)
+- [How do I mute MinutesBoss's spoken voice?](mute-voice.md)
 - [How do company research and suggestions work?](research-suggestions.md)
-- [How do I show the Meeteor status orb to the room?](presenter-view.md)
+- [How do I show the MinutesBoss status orb to the room?](presenter-view.md)
 - [How do I use the room camera, and what does it detect?](room-camera.md)
 - [What do the market prices and headlines show?](market-strip.md)
 - [How do I add or remove a document for context?](add-documents.md)
@@ -58,7 +58,7 @@ This file is an index. It is not a knowledge article.
 - [Why are no insight cards appearing?](no-cards.md)
 - [How do I fix "Microphone access denied"?](microphone-denied.md)
 - [Why is no transcript appearing?](no-transcript.md)
-- [Why did Meeteor not answer my spoken question?](no-spoken-answer.md)
+- [Why did MinutesBoss not answer my spoken question?](no-spoken-answer.md)
 - [Why did my document upload fail?](document-upload-fails.md)
 - [Why is my license key rejected?](license-key-rejected.md)
 - [Why does my new meeting contain the last meeting's text or to-dos?](old-text-in-new-meeting.md)
@@ -70,7 +70,7 @@ This file is an index. It is not a knowledge article.
 - [Does my meeting data leave my computer?](data-privacy.md)
 - [What are the known limitations of this version?](known-limitations.md)
 - [Can I use LM Studio, Claude Code, Codex or a fully local setup?](local-ai-and-other-backends.md)
-- [Can Meeteor write plans, documents or slides, cite sources or remember earlier meetings?](plans-documents-and-memory.md)
+- [Can MinutesBoss write plans, documents or slides, cite sources or remember earlier meetings?](plans-documents-and-memory.md)
 
 ## Load into Sulenna
 
@@ -93,9 +93,9 @@ Running `--stage` again uses the same article ids, so it updates them in place. 
 
 `--apply` does the following:
 
-- It uses the tenant with id `meeteor`, or the one named `Meeteor`. It creates the tenant from the settings file only when neither exists, and never changes an existing tenant. A single-business pilot server refuses to create a tenant other than its own.
+- It uses the tenant with id `minutesboss`, or the one named `MinutesBoss`. It creates the tenant from the settings file only when neither exists, and never changes an existing tenant. A single-business pilot server refuses to create a tenant other than its own.
 - It looks up existing article ids first, by id and then by title. It updates changed articles in place, keeps their SKU and source link, writes nothing for unchanged ones, and stops before writing any article if two published articles share a title. Each file is published, including one that was unpublished by hand.
-- It warns about published Meeteor articles that have no file. Unpublish those by hand.
+- It warns about published MinutesBoss articles that have no file. Unpublish those by hand.
 - It then asks each answer-check question as a customer would and fails unless the reply cites the expected article. Each run opens one support case per question in the tenant.
 - If the server reports a rate limit, wait a minute and run it again.
 
@@ -106,13 +106,13 @@ The settings use `demo` inference, which cites only the article ranked first. Ti
 Use these steps only without the admin key.
 
 1. Run `node docs/validate-help.js` and fix any failure.
-2. Sign in to the Sulenna admin workspace, select the Meeteor tenant, and open **Knowledge**.
+2. Sign in to the Sulenna admin workspace, select the MinutesBoss tenant, and open **Knowledge**.
 3. Under **Add an article**, fill in the form from one file:
 
    | Form field | Value |
    | --- | --- |
    | **Title** | The front matter `title` |
-   | **Product (blank = all)** | `Meeteor` |
+   | **Product (blank = all)** | `MinutesBoss` |
    | **Version (blank = all)** | `2.1.0` |
    | **Instructions** | The whole file, including the front matter (it carries `applies_to`) |
    | **Official source URL (optional)** | Leave blank |
@@ -120,7 +120,7 @@ Use these steps only without the admin key.
 
 4. Review the content, keep **I have reviewed this content for publication** selected, and select **Save article**.
 5. Repeat steps 3 and 4 for every article. Check that **Knowledge library** shows each title once, marked **Published**.
-6. In a support chat for the tenant, with product `Meeteor` and version `2.1.0`, ask "How do I get started with Meeteor?", "Does my meeting data leave my computer?" and "What are the known limitations of this version?" Confirm that the cited sources are `getting-started.md`, `data-privacy.md` and `known-limitations.md`, matched by title.
+6. In a support chat for the tenant, with product `MinutesBoss` and version `2.1.0`, ask "How do I get started with MinutesBoss?", "Does my meeting data leave my computer?" and "What are the known limitations of this version?" Confirm that the cited sources are `getting-started.md`, `data-privacy.md` and `known-limitations.md`, matched by title.
 
 On 2026-11-29, `npm run kb:check` passed against a local build of Sulenna commit `25920a2a`: 37 articles loaded, 12 of 12 answer checks passed, and the repeat sync wrote nothing. Loading and answer checks have **not** been run against the live Sulenna server. The screen and field names in the manual steps were read from the Sulenna source code, not tried on a running installation.
 

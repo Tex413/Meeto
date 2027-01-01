@@ -1,6 +1,6 @@
 ---
 title: How do I record screen and audio in the desktop app?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [desktop, recording]
 applies_to: Record A/V button

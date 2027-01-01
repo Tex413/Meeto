@@ -1,6 +1,6 @@
 ---
-title: How do I mute Meeteor's spoken voice?
-product: Meeteor
+title: How do I mute MinutesBoss's spoken voice?
+product: MinutesBoss
 version: 2.1.0
 tags: [voice, mute]
 applies_to: Live meeting screen, presenter view

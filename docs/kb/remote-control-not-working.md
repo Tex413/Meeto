@@ -1,6 +1,6 @@
 ---
 title: Why is remote start or stop refused or doing nothing?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [troubleshooting, mcp, remote-control]
 applies_to: npm run mcp, local start and stop commands
@@ -13,5 +13,5 @@ Commands must come directly from the same computer and be allowed by the server'
 1. If nothing changes, open the app, sign in and keep the window open.
 2. For a `401` response, ask your administrator to make the controller's token match the server's. Do not send the token to support.
 3. For `403` or `local_control_token_required`, ask your administrator to check local-control setup.
-4. Check the MCP client's `MEETO_BASE_URL`: the default is `http://127.0.0.1:7432`; the desktop app uses port 7433 by default.
+4. Check the MCP client's `MINUTESBOSS_BASE_URL`: the default is `http://127.0.0.1:7432`; the desktop app uses port 7433 by default.
 5. Do not connect through a proxy, tunnel or another computer. The supplied Docker setup is also likely to refuse these commands.

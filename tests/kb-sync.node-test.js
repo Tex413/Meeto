@@ -115,14 +115,14 @@ test('hand-added articles keep their ids, SKU and source link; the tenant is not
   const set = loadSet();
   const [first] = set.articles;
   const agenta = fakeAgenta({
-    tenants: [{ id: 'abc123', name: 'Meeteor', inferenceMode: 'local_first' }],
+    tenants: [{ id: 'abc123', name: 'MinutesBoss', inferenceMode: 'local_first' }],
     articles: [
       {
-        id: 'hand-1', tenantId: 'abc123', title: first.title, product: 'Meeteor', version: '2.1.0', body: 'old',
+        id: 'hand-1', tenantId: 'abc123', title: first.title, product: 'MinutesBoss', version: '2.1.0', body: 'old',
         published: true, tags: [], sku: 'SKU-1', sourceUrl: 'https://example.com/help',
       },
-      { id: 'old-1', tenantId: 'abc123', title: 'Retired page', product: 'Meeteor', published: true },
-      { id: 'other-1', tenantId: 'someone-else', title: first.title, product: 'Meeteor', published: true },
+      { id: 'old-1', tenantId: 'abc123', title: 'Retired page', product: 'MinutesBoss', published: true },
+      { id: 'other-1', tenantId: 'someone-else', title: first.title, product: 'MinutesBoss', published: true },
     ],
   });
   const result = await syncKnowledge({ client: agenta.client, set });
@@ -139,9 +139,9 @@ test('hand-added articles keep their ids, SKU and source link; the tenant is not
 test('an ambiguous title match stops the sync before any article is written', async () => {
   const set = loadSet();
   const title = set.articles.at(-1).title;
-  const copy = { tenantId: 'meeteor', title, product: 'Meeteor', published: true };
+  const copy = { tenantId: 'minutesboss', title, product: 'MinutesBoss', published: true };
   const agenta = fakeAgenta({
-    tenants: [{ id: 'meeteor', name: 'Meeteor' }],
+    tenants: [{ id: 'minutesboss', name: 'MinutesBoss' }],
     articles: [{ ...copy, id: 'a' }, { ...copy, id: 'b' }],
   });
   await assert.rejects(syncKnowledge({ client: agenta.client, set }), /2 tenant articles are titled/);
@@ -150,7 +150,7 @@ test('an ambiguous title match stops the sync before any article is written', as
 
 test('--apply passes only when every reply cites the expected article, and keeps the key off public routes', async () => {
   const set = loadSet();
-  const expected = new Map(set.manifest.answerChecks.map((c) => [c.question, `meeteor-${c.expectArticle}`]));
+  const expected = new Map(set.manifest.answerChecks.map((c) => [c.question, `minutesboss-${c.expectArticle}`]));
   const good = fakeAgenta({ cite: (question) => [expected.get(question)] });
   const lines = [];
   const log = (line) => lines.push(line);
@@ -162,7 +162,7 @@ test('--apply passes only when every reply cites the expected article, and keeps
   }
   assert.equal(lines.join('\n').includes(KEY), false);
 
-  const bad = fakeAgenta({ cite: () => ['meeteor-getting-started'] });
+  const bad = fakeAgenta({ cite: () => ['minutesboss-getting-started'] });
   assert.equal(await main(['--apply'], { env: ENV, fetchFn: bad.fetchFn, log }), 1);
   const synced = await syncKnowledge({ client: bad.client, set });
   const checks = await checkAnswers({ client: bad.client, set, tenantId: synced.tenantId, ids: synced.ids });
@@ -184,7 +184,7 @@ test('a rejected request reports the route and status', async () => {
 
 test('the local check passes a good tenant and fails one where a repeat sync writes again', async (t) => {
   const set = loadSet();
-  const expected = new Map(set.manifest.answerChecks.map((c) => [c.question, `meeteor-${c.expectArticle}`]));
+  const expected = new Map(set.manifest.answerChecks.map((c) => [c.question, `minutesboss-${c.expectArticle}`]));
   const cite = (question) => [expected.get(question)];
   const verify = (fetchFn) => {
     const work = fs.mkdtempSync(path.join(testTempRoot(), 'kb-check-test-'));

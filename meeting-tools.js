@@ -221,7 +221,7 @@ function checkDue(value) {
   const due = typeof value === 'string' ? value.trim() : value;
   if (due === '') return { value: '' };
   if (typeof due !== 'string' || !validDate(due)) {
-    return { error: 'bad_due', message: `"${String(value).slice(0, 40)}" is not a date Meeteor can use. Pick a real date from the calendar (written year-month-day, like 2026-03-31), or clear the box.` };
+    return { error: 'bad_due', message: `"${String(value).slice(0, 40)}" is not a date MinutesBoss can use. Pick a real date from the calendar (written year-month-day, like 2026-03-31), or clear the box.` };
   }
   return { value: due };
 }
@@ -345,13 +345,13 @@ function icsFold(line) {
 function todosIcs(meeting) {
   const stamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
   const body = parseTodos(meeting.todos).map((todo, i) => [
-    'BEGIN:VTODO', `UID:meeteor-${meeting.id}-${i}@meeteor`, 'DTSTAMP:' + stamp,
+    'BEGIN:VTODO', `UID:minutesboss-${meeting.id}-${i}@minutesboss`, 'DTSTAMP:' + stamp,
     icsFold('SUMMARY:' + icsEscape(todo.text)),
     ...(cleanDue(todo.due) ? ['DUE;VALUE=DATE:' + cleanDue(todo.due).replace(/-/g, '')] : []),
     ...(cleanOwner(todo.owner) ? [icsFold('DESCRIPTION:' + icsEscape('Owner: ' + cleanOwner(todo.owner)))] : []),
     todo.done ? 'STATUS:COMPLETED' : 'STATUS:NEEDS-ACTION', 'PRIORITY:5', 'END:VTODO',
   ].join('\r\n'));
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Meeteor//Tasks//1.0//EN', 'CALSCALE:GREGORIAN', ...body, 'END:VCALENDAR', ''].join('\r\n');
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MinutesBoss//Tasks//1.0//EN', 'CALSCALE:GREGORIAN', ...body, 'END:VCALENDAR', ''].join('\r\n');
 }
 
 // The same items as plain text, done ones under COMPLETED.
@@ -377,7 +377,7 @@ function recapMarkdown(meeting, cards) {
   if (meeting.project_name) lines.splice(2, 0, '**Project:** ' + mdLine(meeting.project_name), '');
   if (meeting.interrupted) lines.push('> This meeting was interrupted: it was never ended, so the text stops at the last autosave.', '');
   lines.push('## Summary', '', recap ? mdLine(recap.summary)
-    : '_No recap has been written for this meeting yet. Open it in Meeteor, press Summarize, then download again._', '');
+    : '_No recap has been written for this meeting yet. Open it in MinutesBoss, press Summarize, then download again._', '');
   if (recap) {
     lines.push('## Decisions', '', ...(recap.decisions && recap.decisions.length ? recap.decisions.map(item => '- ' + mdLine(item)) : [none]), '');
     lines.push('## Open questions', '', ...(recap.open_questions && recap.open_questions.length ? recap.open_questions.map(item => '- ' + mdLine(item)) : [none]), '');
@@ -391,7 +391,7 @@ function recapMarkdown(meeting, cards) {
   else lines.push('_No action items were saved for this meeting._');
   lines.push('', '---', recap
     ? '_Recap written by AI from the saved transcript' + (recap.created_at ? ' on ' + String(recap.created_at).slice(0, 10) : '') + '. Check it against the transcript before relying on it._'
-    : '_Exported from Meeteor._', '');
+    : '_Exported from MinutesBoss._', '');
   return lines.join('\n');
 }
 

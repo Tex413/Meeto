@@ -1,6 +1,6 @@
 ---
 title: How do I set up and test the AI provider?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [settings, ai, getting-started]
 applies_to: Settings, Test AI

@@ -1,6 +1,6 @@
 'use strict';
 
-// Loads docs/kb into the Meeteor tenant in Sulenna (Agenta) and checks that its answers cite the expected articles.
+// Loads docs/kb into the MinutesBoss tenant in Sulenna (Agenta) and checks that its answers cite the expected articles.
 // Dry run (default, no network):  node scripts/kb-sync.js
 // Load, then check answers:       AGENTA_URL=... AGENTA_ADMIN_KEY=... node scripts/kb-sync.js --apply
 // Stage on a live server:         AGENTA_URL=... AGENTA_SERVICE_KEY=... node scripts/kb-sync.js --stage

@@ -1,6 +1,6 @@
 ---
 title: How do I create an account, sign in, or sign out?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [account, sign-in]
 applies_to: Sign-in screen, Sign out button
