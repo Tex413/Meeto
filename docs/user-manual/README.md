@@ -287,7 +287,7 @@ When you ask a question or cards are analysed, the app looks for passages relate
 ## Manage action items
 
 1. Type in **Add action item…** and press Enter or select the plus button.
-2. To have the AI find items, select **Extract** after at least 20 words of transcript. It reads the most recent 400 words or so. After the first use the button is labelled **Extract from transcript**. Review every result. If the request fails, nothing may appear; run **Test AI**. Use **Extract** before you select **End**: ending the meeting also ends consent, so afterwards the app refuses with **Meeting text is sent to AI only while consent is recorded**. Do not select **Start listening** to get round it after **End**, because that starts a new meeting and clears the screen. Type any missing items instead.
+2. To have the AI find items, select **Extract** after at least 20 words of transcript. It reads the most recent 400 words or so. After the first use the button is labelled **Extract from transcript**. Review every result. If the request fails, nothing may appear; run **Test AI**. Use **Extract** before you select **End**: ending the meeting also ends consent, so afterwards **Extract** is greyed out and its tooltip says to extract before **End**. Do not select **Start listening** to get round it after **End**, because that starts a new meeting and clears the screen. Type any missing items instead.
 3. Select an item's checkbox to mark it done. Point at an item and select **Remove** to delete it.
 4. To save the list, select **Export action items** (clipboard icon). It downloads `action-items.txt` with open and completed items, each with its owner and due date when it has one. Nothing happens if the list is empty.
 
