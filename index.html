@@ -893,7 +893,8 @@ html, body {
   cursor: pointer; white-space: nowrap; font-family: inherit;
   font-weight: 500; transition: all 0.15s;
 }
-.todo-ai-btn:hover { background: var(--accent-bg); color: var(--blue); border-color: var(--accent-border); }
+.todo-ai-btn:hover:not(:disabled) { background: var(--accent-bg); color: var(--blue); border-color: var(--accent-border); }
+.todo-ai-btn:disabled { opacity: 0.55; cursor: default; }
 .todo-add-btn {
   font-size: 12px; padding: 5px 10px;
   border-radius: var(--radius); border: 1px solid var(--border);
@@ -1467,6 +1468,7 @@ let autoSaveTimer = null;
 let currentHistMeetingId = null;
 let historyTodos = [];
 let _meetingEnded = false;
+let _extracting = false;
 
 // ── meeting consent (rules: consent-client.js, server: consent-gate.js) ──
 async function consentFetch(url, body) {
@@ -1550,8 +1552,19 @@ function lateArrival() { return reaskConsent('late_arrival'); }
 // Meeting text leaves the page for an AI provider or Microsoft only while consent is live.
 function mayShareMeetingText() { return !!consent.current(); }
 
+// Consent ends with the meeting, so after End the button says so instead of failing on click.
+function updateExtractButton() {
+  const btn = document.querySelector('.todo-ai-btn');
+  const ended = _meetingEnded && !mayShareMeetingText();
+  btn.disabled = ended || _extracting;
+  btn.title = ended
+    ? 'Extract before End: this meeting has ended, so its text is no longer sent to AI. You can still type to-dos.'
+    : 'AI: extract action items from transcript';
+}
+
 // Driven by the open devices themselves, not by button state.
 function updateCaptureIndicator() {
+  updateExtractButton();
   const bar = document.getElementById('captureBar');
   if (!bar) return;
   const isLive = stream => !!stream && stream.getTracks().some(t => t.readyState === 'live');
@@ -1858,6 +1871,7 @@ async function endMeeting() {
   await stopListen({ drain: true }); // finish already captured words while the meeting's consent is still valid
   consent.end();   // stops all capture (and uploads any A/V recording); consent ends with the meeting
   _meetingEnded = true;
+  updateExtractButton();
   try {
     await saveTodosToDb();
     const response = await fetch('/meeting/end', {
@@ -2942,6 +2956,7 @@ async function aiExtractTodos() {
   const btn = document.querySelector('.todo-ai-btn');
   btn.innerHTML = '<i class="ti ti-loader" aria-hidden="true"></i> Extracting…';
   btn.disabled = true;
+  _extracting = true;
   try {
     const resp = await fetch('/proxy', {
       method: 'POST', headers: {'Content-Type':'application/json'},
@@ -2973,7 +2988,8 @@ async function aiExtractTodos() {
     else if (data.error) showApiError(data.error);
   } catch(e) { showApiError(e.message); }
   btn.innerHTML = '<i class="ti ti-sparkles" aria-hidden="true"></i> Extract from transcript';
-  btn.disabled = false;
+  _extracting = false;
+  updateExtractButton();
 }
 
 async function saveTodosToDb() {
@@ -4811,6 +4827,7 @@ function clearAll() {
   document.getElementById('wc').textContent = '0 words';
   document.getElementById('cc').textContent = '0 cards';
   clearCardSearch();
+  updateExtractButton();
 }
 
 function esc(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
