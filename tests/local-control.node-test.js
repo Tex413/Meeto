@@ -145,9 +145,17 @@ test('when LOCAL_CONTROL_TOKEN is set, commands need it as a bearer header', asy
 test('the MCP tools start and stop through the real server with and without a token', async t => {
   const { Client } = require('@modelcontextprotocol/sdk/client/index.js');
   const { StdioClientTransport } = require('@modelcontextprotocol/sdk/client/stdio.js');
+<<<<<<< HEAD
   for (const tokenEnv of [{}, { LOCAL_CONTROL_TOKEN: TOKEN }]) {
     const server = await startServer(t, { dataDir: tempDataDir(t), env: { ...OPT_IN, ...tokenEnv } });
     const client = new Client({ name: 'minutesboss-test', version: '1.0.0' });
+=======
+  for (const [serverEnv, tokenEnv] of [
+    [OPT_IN, {}], [OPT_IN, { LOCAL_CONTROL_TOKEN: TOKEN }], [{ DESKTOP_MODE: '1' }, {}],
+  ]) {
+    const server = await startServer(t, { dataDir: tempDataDir(t), env: { ...serverEnv, ...tokenEnv } });
+    const client = new Client({ name: 'meeteor-test', version: '1.0.0' });
+>>>>>>> softboss/work
     await client.connect(new StdioClientTransport({
       command: process.execPath,
       args: [path.join(ROOT, 'mcp-server.js')],
