@@ -1,6 +1,6 @@
 ---
-title: Why did Meeteor not answer my spoken question?
-product: Meeteor
+title: Why did MinutesBoss not answer my spoken question?
+product: MinutesBoss
 version: 2.1.0
 tags: [troubleshooting, voice, questions]
 applies_to: Live meeting screen, wake word badge

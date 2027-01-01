@@ -1,6 +1,6 @@
 ---
 title: Why did my document upload fail?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [troubleshooting, documents]
 applies_to: Documents panel

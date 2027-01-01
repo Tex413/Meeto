@@ -18,7 +18,8 @@ function freePort() {
   return new Promise((resolve, reject) => {
     const probe = net.createServer();
     probe.on('error', reject);
-    probe.listen(0, '127.0.0.1', () => {
+    // Probe the address server.js listens on: a port free on loopback alone can still be taken.
+    probe.listen(0, '0.0.0.0', () => {
       const { port } = probe.address();
       probe.close(() => resolve(port));
     });
@@ -29,7 +30,7 @@ function freePort() {
 const stopsByDataDir = new Map();
 
 function tempDataDir(t) {
-  const dir = fs.mkdtempSync(path.join(testTempRoot(), 'meeteor-test-'));
+  const dir = fs.mkdtempSync(path.join(testTempRoot(), 'minutesboss-test-'));
   stopsByDataDir.set(dir, []);
   t.after(async () => {
     await Promise.all(stopsByDataDir.get(dir).map(stop => stop()));

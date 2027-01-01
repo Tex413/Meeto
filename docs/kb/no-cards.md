@@ -1,6 +1,6 @@
 ---
 title: Why are no insight cards appearing?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [troubleshooting, cards, ai]
 applies_to: Insight cards panel

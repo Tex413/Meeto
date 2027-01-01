@@ -1,13 +1,13 @@
 ---
 title: Can I use LM Studio, Claude Code, Codex or a fully local setup?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [limitations, privacy, ai-provider]
 applies_to: Settings, AI provider
 ---
 
 ## Short answer
-LM Studio can be selected; Claude Code and Codex cannot. With **LM Studio (local)**, AI requests go to the LM Studio server your administrator configured, and Web Speech, web research and Microsoft To Do are blocked. Meeteor has not yet been verified as fully local, so do not rely on it as such.
+LM Studio can be selected; Claude Code and Codex cannot. With **LM Studio (local)**, AI requests go to the LM Studio server your administrator configured, and Web Speech, web research and Microsoft To Do are blocked. MinutesBoss has not yet been verified as fully local, so do not rely on it as such.
 
 ## Steps
 1. Open **Settings**, choose **LM Studio (local)** under **AI provider**, select **Save**, then **Test AI**. LM Studio must be running with its model loaded.

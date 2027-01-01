@@ -1,6 +1,6 @@
 ---
 title: How do I fix an AI error card?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [troubleshooting, ai]
 applies_to: Insight cards panel, Settings, Test AI

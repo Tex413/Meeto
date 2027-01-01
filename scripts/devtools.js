@@ -62,7 +62,7 @@ async function connect(url, replyTimeoutMs) {
 // Starts a throwaway-profile browser and connects to its first page. `args` are added to the defaults.
 // A page busy on its main thread answers late, so a caller expecting that raises replyTimeoutMs.
 async function startBrowser(cleanups, args, { replyTimeoutMs = 30_000 } = {}) {
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'meeteor-ui-profile-'));
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'minutesboss-ui-profile-'));
   const browser = spawn(EDGE_PATH, [
     '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run',
     '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream',
@@ -126,4 +126,4 @@ function createDriver(devtools) {
   return { evaluate, waitFor, click, clickSelector };
 }
 
-module.exports = { until, startBrowser, createDriver };
+module.exports = { until, connect, startBrowser, createDriver };

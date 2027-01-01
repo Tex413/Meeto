@@ -1,6 +1,6 @@
-# Meeteor administrator guide
+# MinutesBoss administrator guide
 
-Supported application runtime: **2.1.0** (`GET /version`). Meeteor's package and Windows installer carry the label `Meetintel` and version `2.0.0`; the Docker image and Compose service are named `meetintel`. Some screens, buttons and file names use the same label, and this guide quotes it only where you need to match it exactly. `Meeto` is an earlier name retained in `MEETO_BASE_URL` and the launcher filename. These labels do not mark a separate product or release. Source web defaults to port **7432**; desktop defaults to **7433**.
+Supported application runtime: **2.1.0** (`GET /version`). The package is `minutesboss` version `2.0.0`; the Windows installer is `minutesboss-setup.exe`; the Docker image and Compose service are named `minutesboss`. Builds before 2026-12-23 used the labels Meetintel and Meeto. Source web defaults to port **7432**; desktop defaults to **7433**.
 
 ## Read before you deploy
 
@@ -17,7 +17,7 @@ Supported application runtime: **2.1.0** (`GET /version`). Meeteor's package and
 
 Use Node.js 24 with npm for a source installation, or Docker with Compose. The container image also uses Node.js 24. The server needs outbound internet access for AI calls and for the first download of the transcription and document-indexing models, which are cached under `DATA_DIR/models`. Users' browsers need access to the icon, voice and camera-model hosts listed in the user manual.
 
-**Spoken voice.** The spoken answer uses the Piper voice `en_US-norman-medium`, chosen because its licence allows commercial use. The browser downloads the voice file once and keeps it; the speech runtime itself (`onnxruntime-web`, pinned to 1.18.0 in `package.json`) is served by the Meeteor server from `/vendor/onnxruntime-web/`, with `/vendor/piper-ort-shim.js` pointing Piper at it, so only the voice file needs the internet. Do not upgrade `onnxruntime-web` without testing a spoken answer: the voice models failed to load on version 1.29. If users report no voice, ask them to open **Debug log** and look for a **Piper TTS failed** line.
+**Spoken voice.** The spoken answer uses the Piper voice `en_US-norman-medium`, chosen because its licence allows commercial use. The browser downloads the voice file once and keeps it; the speech runtime itself (`onnxruntime-web`, pinned to 1.18.0 in `package.json`) is served by the MinutesBoss server from `/vendor/onnxruntime-web/`, with `/vendor/piper-ort-shim.js` pointing Piper at it, so only the voice file needs the internet. Do not upgrade `onnxruntime-web` without testing a spoken answer: the voice models failed to load on version 1.29. If users report no voice, ask them to open **Debug log** and look for a **Piper TTS failed** line.
 
 ### Docker Compose
 
@@ -59,10 +59,10 @@ The [user manual](user-manual/README.md) describes the controls, the trial limit
 ### Desktop app
 
 - `npm run desktop` starts the Electron app from source. An unpackaged build skips the license check and opens developer tools; use it only for testing.
-- `npm run dist` builds the Windows installer into `dist/`. Packaging does not test the build. Installer packaging was not exercised while writing this guide.
+- `npm run installer` builds the Windows installer, `dist/minutesboss-setup.exe`. Run `npm ci --ignore-scripts` first.
 - A packaged app shows the activation screen until a valid license key is saved.
 - The local server uses port 7433 unless `PORT` is set. If another program already uses `127.0.0.1` on that port, the app shows an error and quits; it does not close that program. Opening the app a second time focuses the running window.
-- Data is in a `data` folder under Electron's `userData` directory for the app. The `Database ready:` line in `meetintel.log` shows the path.
+- Data is in a `data` folder under Electron's `userData` directory for the app. The `Database ready:` line in `minutesboss.log` shows the path.
 
 ## Configure
 
@@ -73,8 +73,7 @@ The [user manual](user-manual/README.md) describes the controls, the trial limit
 | `PORT` | Process environment | Server port. Default 7432. |
 | `PUBLIC_URL`, else `APP_URL` | Process environment, then `DATA_DIR/.env` | Base address for password-reset and checkout links. Default `http://localhost:<PORT>`. |
 | `DATA_DIR` | Process environment | Data directory. Default `data` in the application folder. |
-| `MEETEOR_LICENSE_SIGNING_PEM` | Process environment | License signing key. Needed only on the server that issues keys. |
-| `MEETEOR_ADMIN_EMAIL` | Process environment or `DATA_DIR/.env` | The one account allowed to use `/admin`. |
+| `MINUTESBOSS_ADMIN_EMAIL` | Process environment or `DATA_DIR/.env` | The one account allowed to use `/admin`. |
 | `LOCAL_CONTROL_TOKEN`, `LOCAL_CONTROL_ALLOW_TOKENLESS` | Process environment or `DATA_DIR/.env` | Remote start and stop. Read at startup. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | `DATA_DIR/.env` | Password-reset email. |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | `DATA_DIR/.env` | Checkout and webhook. Can also be saved from the admin console. |
@@ -91,7 +90,7 @@ AI provider, model and API keys are per account and are entered by each user in 
 ### Set up the administrator
 
 1. Register the administrator's account in the web app **first**.
-2. Set `MEETEOR_ADMIN_EMAIL` to that account's email address.
+2. Set `MINUTESBOSS_ADMIN_EMAIL` to that account's email address.
 3. Restart the server if you set it in the process environment. For Compose, run `docker compose up -d --force-recreate`.
 4. Sign in with that account and open `/admin`.
 
@@ -118,7 +117,7 @@ The server exposes `POST /api/local/start-recording`, `POST /api/local/stop-reco
 
 1. Set a long random `LOCAL_CONTROL_TOKEN` and restart.
 2. For MCP, set the same token in the MCP server's own environment (it does not read `DATA_DIR/.env`).
-3. Set `MEETO_BASE_URL` for the MCP server. The default is `http://127.0.0.1:7432`; use port 7433 for the desktop app.
+3. Set `MINUTESBOSS_BASE_URL` for the MCP server. The default is `http://127.0.0.1:7432`; use port 7433 for the desktop app.
 4. Configure the MCP client to run `node <application folder>/mcp-server.js`, or run `npm run mcp`.
 5. With an app window open and signed in, test a start and a stop, and watch the screen. A successful response does not prove that a window received it; the response's `listeners` value shows how many were connected.
 
@@ -126,39 +125,36 @@ The server exposes `POST /api/local/start-recording`, `POST /api/local/stop-reco
 
 **Docker:** a request from the host through a published container port normally reaches the app from a container-network address, not loopback, so expect these routes to be refused under the supplied Compose file. This was not tested here. Use a source or desktop installation for remote start and stop.
 
-### Licensing and checkout
+### Licensing
 
-- License keys are signed with an Ed25519 private key, delivered through SecretsBoss as `MEETEOR_LICENSE_SIGNING_PEM`. It must pair with the public key built into the app. Without a matching key, no keys are issued and checkout does not open. Deliver it only to the server that issues keys.
-- `tools/sign-license.js` is an offline signing utility that reads a private key file. Use it only under your approved secret-handling procedure.
-- Checkout needs `STRIPE_SECRET_KEY` and a ready signing key. The success page issues the key for a paid checkout created by this application, and shows the same key if reloaded. Treat that page's address as sensitive.
-- **The app does not email license keys.** The webhook route verifies the signature when both Stripe settings are present and logs the event type; it does not issue or deliver a key. A buyer who loses the success page needs your support process.
-- Users activate from the trial dialog or the desktop activation screen. The checkout confirmation page explains those paths.
-- Prices are written in the application code and shown on the landing and admin pages. AI-provider usage is separate. No automatic app-update service, refund processing, or renewal-key delivery is built in.
-- Replacing the signing key requires a new app release with the matching public key. Keys signed with the old key stop working in that release.
+- The desktop app uses softBoss license format 1 keys (`VB-...`), issued by the Bandera Pass Labs store at purchase. This app only verifies them: it holds the public key `k2026` (in `license.js`) and this product's license id (`PRODUCT` in `license.js`), and checks the key offline at activation and at every start-up. No private key belongs on this server or in this repository.
+- The verifier is `vendor/softboss-license/softboss-license.mjs` (from softBoss-next `sdk/licensing`). Keys for another product, altered keys, expired keys and keys whose updates ended before this build (`BUILD_DATE` in `server.js`) are refused with a plain message.
+- The key is stored in `DATA_DIR/license.key`. **Admin console → Verify Key** checks a pasted key and shows the result.
+- This app no longer issues keys, creates checkout sessions or lists license plans; selling and delivery are done by the store. Test keys are in `tests/fixtures` (made with the published test key; the shipped keyring refuses them).
+- Without a key the packaged desktop app shows only the activation screen. The web demo and an unpackaged development build are not gated.
 
 ### Trial limits and automatic deletion
 
-Web accounts get 20 minutes of Whisper-transcribed audio and 2 document uploads. **The server automatically deletes the meetings, cards, cached research, recordings and documents of trial accounts about 7 days after the trial time is used up.** It checks hourly while running. If a recording file cannot be deleted, that meeting is kept, the failure is written to `meetintel.log`, and the account is tried again on the next hourly run until every meeting is gone. The account itself remains and is marked **deleted** in the admin user list. Tell trial users, and back up if your policy requires recovery.
+Web accounts get 20 minutes of Whisper-transcribed audio and 2 document uploads. **The server automatically deletes the meetings, cards, cached research, recordings and documents of trial accounts about 7 days after the trial time is used up.** It checks hourly while running. If a recording file cannot be deleted, that meeting is kept, the failure is written to `minutesboss.log`, and the account is tried again on the next hourly run until every meeting is gone. The account itself remains and is marked **deleted** in the admin user list. Tell trial users, and back up if your policy requires recovery.
 
 ### Logs and meeting data
 
-The server writes `DATA_DIR/meetintel.log` and standard output. It does not write transcript text there. Earlier builds did, so at each start the server replaces transcript text in that file with `[redacted]`. If it cannot, it logs a warning and starts anyway; fix the file's permissions and restart, or delete the file. This does not reach copies elsewhere, such as container logs, captured console output or backups. Delete any that cover builds that logged transcripts; recreating the Compose container discards its container log. The log can still contain account email addresses and, without SMTP, password-reset links.
+The server writes `DATA_DIR/minutesboss.log` and standard output. It does not write transcript text there. Earlier builds did, so at each start the server replaces transcript text in that file with `[redacted]`. If it cannot, it logs a warning and starts anyway; fix the file's permissions and restart, or delete the file. This does not reach copies elsewhere, such as container logs, captured console output or backups. Delete any that cover builds that logged transcripts; recreating the Compose container discards its container log. The log can still contain account email addresses and, without SMTP, password-reset links.
 
-**Interrupted meetings.** A meeting that is never ended (the app or browser closed or crashed) keeps the text from its last autosave, made every 15 seconds. History shows it as **Interrupted** once it has gone 180 seconds without a save, and the customer ends it with **Finish this meeting**. `MEETEOR_LIVE_WINDOW_SECONDS` in the process environment changes those 180 seconds; it is meant for testing.
+**Interrupted meetings.** A meeting that is never ended (the app or browser closed or crashed) keeps the text from its last autosave, made every 15 seconds. History shows it as **Interrupted** once it has gone 180 seconds without a save, and the customer ends it with **Finish this meeting**. `MINUTESBOSS_LIVE_WINDOW_SECONDS` in the process environment changes those 180 seconds; it is meant for testing.
 
 **Deleting a meeting** removes its record, its saved recap, cards, cached research, consent records and recording files. If the recording file cannot be deleted, the app reports an error and keeps the meeting. Backups, logs and downloaded exports are not changed.
 
 ## Use the admin console
 
 1. Sign in with the administrator account and open `/admin`.
-2. **Overview:** check **Server running**, the counts for meetings and cards and documents, database size, uptime, and whether **Stripe** and **License signing** are ready.
-3. **License Keys:** under **Generate Key**, choose the **Lifetime** or **Annual** plan, select **Generate**, then **Copy key** and deliver it through your approved process. To check a key, paste it under **Verify Key** and select **Verify**.
+2. **Overview:** check **Server running**, the counts for meetings and cards and documents, database size, uptime, and whether **Stripe** is ready.
+3. **License Keys:** paste a key under **Verify Key** and select **Verify** to see whether it is valid for this product and why not if it is not. The console no longer generates keys.
 4. **Users:** review email, tier, trial time used and join date.
-   - **Grant lifetime** (shown for accounts that are not paid) issues a lifetime license to that account. It needs a ready signing key.
    - **Reset pwd** asks you to type a new password of at least 6 characters and **sets it immediately**. It does not send an email. Give the password to the user privately and ask them to change it with **Forgot password?**
    - **Pending Password Resets** appears when users have unexpired reset links. Use **Copy** to deliver a link through an approved private channel, only after confirming who is asking.
 5. **Stripe:** view masked status. To change it, enter the secret key and webhook secret through your approved process and select **Save Stripe config**. The page shows a webhook address on `meetintel.io`; use your own server's `/stripe/webhook` address, with the `checkout.session.completed` event.
-6. **Settings:** **Sign out of Meetintel** ends your session after confirmation. **Back to App** returns to the main screen.
+6. **Settings:** **Sign out of MinutesBoss** ends your session after confirmation. **Back to App** returns to the main screen.
 
 ## Upgrade
 
@@ -193,18 +189,18 @@ The data directory (`DATA_DIR`) contains:
 
 | Item | Contents |
 | --- | --- |
-| `meetintel.sqlite` | Accounts, settings including saved API keys and Microsoft sign-in tokens, meetings, transcripts, saved recaps, cards, to-dos, document text |
+| `minutesboss.sqlite` | Accounts, settings including saved API keys and Microsoft sign-in tokens, meetings, transcripts, saved recaps, cards, to-dos, document text |
 | `documents/` | Folder the app creates; uploaded document text is held in the database |
 | `recordings/` | Desktop A/V recordings |
 | `models/` | Downloaded transcription and indexing models; can be downloaded again |
 | `.env` | Server configuration, which can contain secrets |
 | `license.key` | Desktop license, when activated |
-| `meetintel.log` | Server log |
+| `minutesboss.log` | Server log |
 | `cloudflared/` | Tunnel configuration, if you use that profile |
 
 Browser-held items (wake word, injection mode, Context text) are not in this directory.
 
-At startup and every hour, the server removes cached research and recording files whose meeting no longer exists. It only removes files named like its own recordings (`meeting-<number>.webm` or `meeting-<number>-<id>.webm`) whose meeting number the current database has already used, so recordings newer than a restored or replaced database are left in place. A file that cannot be deleted is named in `meetintel.log` and tried again on the next run.
+At startup and every hour, the server removes cached research and recording files whose meeting no longer exists. It only removes files named like its own recordings (`meeting-<number>.webm` or `meeting-<number>-<id>.webm`) whose meeting number the current database has already used, so recordings newer than a restored or replaced database are left in place. A file that cannot be deleted is named in `minutesboss.log` and tried again on the next run.
 
 ### Back up
 

@@ -1,83 +1,44 @@
 'use strict';
 
-// Ed25519 desktop licences (offline-verifiable). Format:
-//   MEETINTEL2-<payloadB64url>.<ed25519SigB64url>
-const crypto = require('crypto');
+// softBoss license format 1 (Ed25519, checked offline). Keys are issued by the Bandera Pass Labs
+// store at purchase; this app only verifies them. Spec: softBoss-next docs/LICENSING_SPEC.md.
+const path = require('path');
+const { pathToFileURL } = require('url');
 
-// SecretsBoss delivers the private signing PEM to the fulfilment server under this name.
-const SIGNING_ENV_NAME = 'MEETEOR_LICENSE_SIGNING_PEM';
-const CHECKOUT_PRODUCT = 'meetintel';
-const UPDATE_DAYS = 365;
+// The store issues keys for 'minutesboss'. 'verbatimely' was this product's license id until the
+// product was named on 2026-12-23; keys issued under it are still honoured.
+const PRODUCT = 'minutesboss';
+const EARLIER_PRODUCTS = ['verbatimely'];
+// Public keyring: configuration, never a private key. kid -> 64 hex digits of the Ed25519 public key.
+const KEYRING = {
+  k2026: '05201544544187f72927019901cdad567ffdf85a33984bd2254464b1c63261b2',
+};
 
-function createLicensing({ publicKey, env = process.env }) {
-  const verifier = crypto.createPublicKey(publicKey);
-
-  function verify(key) {
-    try {
-      const m = (key || '').trim().match(/^MEETINTEL2-([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/);
-      if (!m) return null;
-      const [, payloadB64, sigB64] = m;
-      const ok = crypto.verify(null, Buffer.from(payloadB64), verifier, Buffer.from(sigB64, 'base64url'));
-      if (!ok) return null;
-      return JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
-    } catch (_) {
-      return null; // a malformed key is simply not a licence
-    }
+let verifierModule;
+// The verifier is an ES module; load it once from CommonJS.
+function loadVerifier() {
+  if (!verifierModule) {
+    verifierModule = import(pathToFileURL(path.join(__dirname, 'vendor', 'softboss-license', 'softboss-license.mjs')).href);
   }
-
-  // Error messages must never carry the PEM.
-  function signingKey() {
-    const pem = env[SIGNING_ENV_NAME];
-    if (!pem) throw new Error(`License signing unavailable: ${SIGNING_ENV_NAME} is not set`);
-    let privateKey;
-    try {
-      privateKey = crypto.createPrivateKey(pem.replace(/\\n/g, '\n'));
-    } catch (_) {
-      throw new Error(`License signing unavailable: ${SIGNING_ENV_NAME} is not a readable private key`);
-    }
-    // A key from another pair would sign licences that the desktop app rejects.
-    if (!crypto.createPublicKey(privateKey).equals(verifier)) {
-      throw new Error(`License signing unavailable: ${SIGNING_ENV_NAME} does not match the app's public key`);
-    }
-    return privateKey;
-  }
-
-  function signingReady() {
-    try {
-      signingKey();
-      return true;
-    } catch (_) {
-      return false; // callers only need yes or no; issue() reports the reason
-    }
-  }
-
-  function issue({ plan, email = '', purchasedAt = new Date() }) {
-    const privateKey = signingKey();
-    const payload = {
-      plan,
-      email,
-      purchasedAt: purchasedAt.toISOString(),
-      updatesUntil: new Date(purchasedAt.getTime() + UPDATE_DAYS * 86400000).toISOString(),
-    };
-    const payloadB64 = Buffer.from(JSON.stringify(payload)).toString('base64url');
-    const sig = crypto.sign(null, Buffer.from(payloadB64), privateKey).toString('base64url');
-    return `MEETINTEL2-${payloadB64}.${sig}`;
-  }
-
-  // Returns null unless the session is a paid Meetintel checkout. Everything signed comes from
-  // the session and Ed25519 is deterministic, so a reload returns the same key without storing it.
-  function issueForCheckout(session) {
-    if (session?.payment_status !== 'paid' || session.metadata?.product !== CHECKOUT_PRODUCT) return null;
-    const plan = session.mode === 'subscription' ? 'annual' : 'lifetime';
-    const key = issue({
-      plan,
-      email: session.customer_details?.email || '',
-      purchasedAt: new Date(session.created * 1000),
-    });
-    return { key, plan };
-  }
-
-  return { verify, signingReady, issue, issueForCheckout };
+  return verifierModule;
 }
 
-module.exports = { createLicensing, CHECKOUT_PRODUCT };
+// buildDate is the day this build was made; a license whose updates ended before it is refused.
+function createLicensing({ keys = KEYRING, product = PRODUCT, earlierProducts = EARLIER_PRODUCTS, buildDate } = {}) {
+  // Never throws for a bad key: read reason/message. A passing result carries the payload
+  // (edition, addons, expires...) that unlocks what the buyer paid for.
+  async function verify(text, { today } = {}) {
+    const { verify: check } = await loadVerifier();
+    const first = await check(String(text || ''), { product, keys, today, buildDate });
+    if (first.valid || first.reason !== 'wrong_product') return first;
+    // Only a key that is sound in every other way but names an earlier id of this product is tried again.
+    for (const earlier of earlierProducts) {
+      const again = await check(String(text || ''), { product: earlier, keys, today, buildDate });
+      if (again.reason !== 'wrong_product') return again;
+    }
+    return first;
+  }
+  return { verify };
+}
+
+module.exports = { createLicensing, PRODUCT, EARLIER_PRODUCTS, KEYRING };

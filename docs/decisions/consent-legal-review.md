@@ -33,7 +33,7 @@ Read in the code on 2026-11-25; not run in a browser. `index.html` unless stated
 | Record A/V (desktop) | `startRecord` starts a meeting if needed, then captures screen, system audio and microphone | `.webm` file on disk |
 | Remote start | `/api/local/start-recording` in `server.js`; `initLocalControlChannel` then calls `startListen` | Starts listening with no on-screen confirmation |
 | Room camera | `toggleRoomCamera`: one click, off at each start, shows a "Camera active" badge to whoever sees the screen | MediaPipe `FaceDetector` and `HandLandmarker` run on frames; the screen keeps a face count and a hand-raised flag |
-| Server log | `/transcribe` in `server.js` calls `log` with the transcribed text | **Every transcribed chunk is appended to `meetintel.log`**, with or without a meeting |
+| Server log | `/transcribe` in `server.js` calls `log` with the transcribed text | **Every transcribed chunk is appended to `minutesboss.log`**, with or without a meeting |
 
 The AI does not announce itself. It speaks only after the wake word or an approved suggestion, which is not notice
 before capture. No code that creates voiceprints or identifies speakers was found: the "mine / theirs" label comes
@@ -138,7 +138,7 @@ Found while reading; separate from the gate. Task #23021 later changed the code 
 deletion and remote start gaps below (remote start still gives no consent; see `README.md` for the proxy requirement).
 The rest of this review, including the capture table, describes the code as it was read.
 
-- Meeting text reaches `meetintel.log`, and deleting a meeting does not remove it.
+- Meeting text reaches `minutesboss.log`, and deleting a meeting does not remove it.
 - `DELETE /meeting/` does not delete the meeting's `intel_cache` rows, ignores a failed recording-file deletion and
   reports success. Its card deletion is not limited to the signed-in user, so a user could delete another user's cards
   by meeting id in the multi-user web app.

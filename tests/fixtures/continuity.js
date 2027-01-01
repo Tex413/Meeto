@@ -31,7 +31,7 @@ async function turnMemoryOn(app, cookie, project) {
 }
 
 // What the live page sends for a card or answer; the provider log shows what actually left the server.
-const ask = (app, cookie, meeteor, system = 'You are X, a virtual board member. You were just addressed by name and asked a direct question — answer it now.') =>
-  app.request('POST', '/proxy', { max_tokens: 100, system, messages: [{ role: 'user', content: 'What did we decide last time?' }], meeteor }, cookie);
+const ask = (app, cookie, minutesboss, system = 'You are X, a virtual board member. You were just addressed by name and asked a direct question — answer it now.') =>
+  app.request('POST', '/proxy', { max_tokens: 100, system, messages: [{ role: 'user', content: 'What did we decide last time?' }], minutesboss }, cookie);
 
 module.exports = { recurring, startIn, turnMemoryOn, ask };

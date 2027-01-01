@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Activate Meeteor</title>
+<title>Activate MinutesBoss</title>
 <style>
   :root { --bg:#0b0f17; --surface:#131a26; --surface2:#1b2433; --border:#26303f; --text:#e8edf4; --text2:#9fb0c3; --text3:#6b7a8d; --accent:#3b82f6; --danger:#ef4444; --ok:#22c55e; }
   * { box-sizing: border-box; }
@@ -28,17 +28,19 @@
 <body>
   <div class="card">
     <div class="logo">☄️</div>
-    <h1>Activate Meeteor</h1>
-    <p class="sub">Paste the license key from your checkout confirmation or administrator. Desktop needs no account and stores data on this computer. AI features send meeting text to your OpenAI or Anthropic provider; they need your own key.</p>
+    <h1>Activate MinutesBoss</h1>
+    <p class="sub">Paste the license key from your purchase, or choose its .license file, to unlock the desktop app. It is checked on this machine, so it works offline. Everything runs locally on this machine — no account needed.</p>
 
     <label for="key">License key</label>
-    <textarea id="key" placeholder="MEETINTEL2-..." autofocus spellcheck="false"></textarea>
+    <textarea id="key" placeholder="Paste your license key, or choose your .license file below" autofocus spellcheck="false"></textarea>
+    <input type="file" id="file" accept=".license,.txt" aria-label="Choose a .license file">
     <button id="btn" onclick="activate()">Activate</button>
     <div id="msg" class="msg"></div>
 
     <div class="foot">
-      No license yet? Ask your administrator for a signed key or configured checkout address. To try the web app from source, run <code>npm start</code> and open <code>http://localhost:7432</code>.
+      No license yet? <a href="https://banderapasslabs.com/store" target="_blank" rel="noopener">Buy from the Bandera Pass Labs store</a>.
     </div>
+    <div class="foot" id="legalNotice">&copy; 2026 Bandera Pass Labs. All rights reserved. MinutesBoss&trade; is a trademark of Bandera Pass Labs.</div>
   </div>
 
 <script>
@@ -55,10 +57,15 @@
         body: JSON.stringify({ key })
       });
       const d = await r.json();
-      if (r.ok && d.ok) { show('ok', 'Activated! Loading Meeteor…'); setTimeout(() => location.href = '/', 700); }
+      if (r.ok && d.ok) { show('ok', 'Activated! Loading MinutesBoss…'); setTimeout(() => location.href = '/', 700); }
       else { show('err', d.error || 'Activation failed.'); $('btn').disabled = false; }
     } catch(e) { show('err', 'Could not reach the app. Try again.'); $('btn').disabled = false; }
   }
+  // A .license file is read as text; the app strips its # notes when it checks the key.
+  $('file').addEventListener('change', async e => {
+    const f = e.target.files[0];
+    if (f && f.size < 20000) $('key').value = await f.text();
+  });
   $('key').addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') activate(); });
 </script>
 </body>

@@ -1,6 +1,6 @@
 ---
 title: How do I group my meetings into projects?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [history, projects, ask]
 applies_to: History, Project box

@@ -1,4 +1,4 @@
-# Meetintel — Product Plan & Roadmap
+# MinutesBoss — Product Plan & Roadmap
 
 > Living plan. Last updated 2026-06-04. Source of truth for direction so work can resume after any interruption.
 
@@ -48,14 +48,12 @@ Pivot from "hosted multi-user SaaS" to:
 - **Launch:** `npm run electron`. (Transcription needs the Phase-3 native rebuild; UI + non-Whisper features work now.)
 
 ### Phase 2 — Licensing  ✅ DONE (commit 33fe5f7)
-- Ed25519 sign/verify. App embeds the PUBLIC key (`LICENSE_PUBLIC_KEY` in server.js); owner mints keys with the private key via `node tools/sign-license.js <plan> [email] [updatesDays]`.
-- Format `MEETINTEL2-<payloadB64url>.<sigB64url>`, payload `{plan,email,purchasedAt,updatesUntil}`. Stored at `DATA_DIR/license.key`.
+- **Superseded (task #35400):** keys are softBoss license format 1 (`VB-...`), issued by the Bandera Pass Labs store and verified offline by `vendor/softboss-license` against key id `k2026`, using the product id in `license.js`. The MINUTESBOSS2 scheme and `tools/sign-license.js` are gone. Stored at `DATA_DIR/license.key`.
 - Desktop gating: unlicensed → `/` serves `activate.html`; `/transcribe`, `/transcribe/refine`, `/proxy` → 402. Endpoints `/license/status`, `/license/activate`. All gates behind `DESKTOP_MODE` (web demo unaffected).
-- **KEY CUSTODY (owner):** `keys/license-private.pem` is gitignored — **back it up & keep secret**. A dev keypair was generated 2026-06-04; for production either keep it secure or regenerate (`crypto.generateKeyPairSync('ed25519')`) and replace `LICENSE_PUBLIC_KEY` in server.js. Lose the private key = can't mint new licenses; leak it = anyone can.
 - TODO later: surface license status/deactivate in Settings; enforce `updatesUntil` for update-gating (currently any valid sig = licensed).
 
 ### Phase 3 — Installer  ✅ DONE (build config committed; artifact in dist/, gitignored)
-- `electron-builder` (NSIS) config in package.json `build`. Produces `dist/Meetintel Setup 2.0.0.exe` (~130 MB).
+- `electron-builder` (NSIS) config in package.json `build`. Produces `dist/MinutesBoss Setup 2.0.0.exe` (~130 MB).
 - **No native rebuild needed:** `onnxruntime-node` ships **N-API (napi-v3)** binaries which load under Electron as-is → `npmRebuild: false`. `asarUnpack` puts onnxruntime (.node/.dll), sql.js `.wasm`, sharp into `app.asar.unpacked` (verified present). App files (main.js/server.js/*.html) confirmed inside the asar.
 - **Whisper model**: NOT bundled — downloads on first run to userData (`DATA_DIR/models`). Needs internet on first transcription.
 - **Build command:** `CSC_IDENTITY_AUTO_DISCOVERY=false npm run dist` (or `npm run dist:dir` for a fast unpacked build at `dist/win-unpacked/`).
@@ -63,7 +61,7 @@ Pivot from "hosted multi-user SaaS" to:
 - **STILL TODO (owner inputs):**
   - 🎨 **App icon** — currently the default Electron icon. Add `build/icon.ico` and set `build.win.icon`.
   - 🛡️ **Code-signing** — currently unsigned → SmartScreen "unknown publisher" warning. Buy a cert (~$200–400/yr) and set `CSC_LINK`/`CSC_KEY_PASSWORD`, or ship unsigned to start.
-  - ✅ **Smoke test on the machine:** run the installer (or `dist/win-unpacked/Meetintel.exe`) → activate screen → paste a minted license → confirm transcription works (first-run model download).
+  - ✅ **Smoke test on the machine:** run the installer (or `dist/win-unpacked/MinutesBoss.exe`) → activate screen → paste a minted license → confirm transcription works (first-run model download).
 
 ### Phase 4 — Site reframe + cap the demo
 - Rewrite `landing.html`: honest positioning (download the desktop app; **bring your own AI key** stated clearly), Features (real ones), **Roadmap** section for unbuilt/"cool" features, pricing ($69.99 one-time), "Try the demo" CTA → hosted app.
@@ -81,8 +79,8 @@ Pivot from "hosted multi-user SaaS" to:
 
 ## Constraints & gotchas
 - **Host is a laptop** (24 logical CPUs but only ~15.3 GiB RAM to Docker, mostly consumed by an existing localai stack; Whisper runs on CPU, not the GPU). Realistic **~3–6 concurrent live transcriptions**. Fine for a demo; not a scale host. → keep heavy work on customers' machines (desktop app); cap the demo.
-- **`index.html` is one giant inline `<script>`** — a syntax error silently kills the whole app. Always validate it parses before deploying (`node -e` + `vm.Script` over the inline block). See memory `meetintel-inline-script-fragility`.
-- **Deploy:** `docker-compose --profile tunnel up -d`. Rebuild after code changes: `docker-compose build meetintel && docker-compose up -d meetintel`.
+- **`index.html` is one giant inline `<script>`** — a syntax error silently kills the whole app. Always validate it parses before deploying (`node -e` + `vm.Script` over the inline block). See memory `minutesboss-inline-script-fragility`.
+- **Deploy:** `docker-compose --profile tunnel up -d`. Rebuild after code changes: `docker-compose build minutesboss && docker-compose up -d minutesboss`.
 - **Transcription is local Whisper** on the server (no third-party STT cloud). Keep offline; don't switch to a paid STT API.
 - BYOK is unusual vs competitors (Fireflies/Otter/Fathom are fully managed) — a differentiator for technical buyers, but the site MUST say "bring your own AI key" up front to avoid refunds.
 

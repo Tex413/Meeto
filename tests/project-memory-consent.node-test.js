@@ -21,8 +21,8 @@ test('turning memory on without the customer\'s confirmation is refused, names t
   const live = await startIn(app, cookie, project);
   const before = app.sentToProvider().length;
   const r = await ask(app, cookie, { projectId: project.id, meetingId: live, memory: true });
-  assert.equal(r.body.meeteor.memory.used, false);
-  assert.equal(r.body.meeteor.memory.reason, 'not_enabled');
+  assert.equal(r.body.minutesboss.memory.used, false);
+  assert.equal(r.body.minutesboss.memory.reason, 'not_enabled');
   assert.doesNotMatch(app.sentToProvider().slice(before).join('\n'), /Sync week 1|release notes/);
 });
 
