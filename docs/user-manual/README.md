@@ -287,7 +287,7 @@ When you ask a question or cards are analysed, the app looks for passages relate
 ## Manage action items
 
 1. Type in **Add action item…** and press Enter or select the plus button.
-2. To have the AI find items, select **Extract** after at least 20 words of transcript. It reads the most recent 400 words or so. After the first use the button is labelled **Extract from transcript**. Review every result. If the request fails, nothing may appear; run **Test AI**.
+2. To have the AI find items, select **Extract** after at least 20 words of transcript. It reads the most recent 400 words or so. After the first use the button is labelled **Extract from transcript**. Review every result. If the request fails, nothing may appear; run **Test AI**. Use **Extract** before you select **End**: ending the meeting also ends consent, so afterwards the app refuses with **Meeting text is sent to AI only while consent is recorded**. Do not select **Start listening** to get round it after **End**, because that starts a new meeting and clears the screen. Type any missing items instead.
 3. Select an item's checkbox to mark it done. Point at an item and select **Remove** to delete it.
 4. To save the list, select **Export action items** (clipboard icon). It downloads `action-items.txt` with open and completed items, each with its owner and due date when it has one. Nothing happens if the list is empty.
 
@@ -481,6 +481,7 @@ Open **Debug log** for more detail.
 | **Web Speech API not available in this browser. Switch to Whisper.** | Select **Whisper**. |
 | Listening, but no transcript | Check the microphone menu and level line, raise **Boost**, speak closer. Quiet or noisy audio is skipped. |
 | **Not enough transcript yet** | Speak at least 20 words, then select **Extract**. |
+| **Meeting text is sent to AI only while consent is recorded** | During a meeting, select **Start listening** and record consent, then **Extract**. After **End**, **Extract** is not available: type the items. |
 | **Camera access denied** | Allow camera access, then try again. |
 | **A/V recording is available in the desktop app.** | Use the desktop app. |
 | **File too large (max 20 MB).** | Use a smaller file. |
@@ -528,6 +529,8 @@ The app also contacts outside services without meeting content: market data (EIA
 - **Spelling:** the app turns off the browser's spell-check and writing suggestions, so meeting text is not sent to the browser's cloud services.
 - **Browser autofill:** see the Edge note under [What leaves your computer](#what-leaves-your-computer).
 - **Esc key:** pressing **Esc** in a one-line text box, such as the session title, question, action item or search box, clears what is in it.
+- **Extract after End:** **Extract** works only while the meeting's consent is recorded, so run it before **End**.
+- **Local model speed:** a local model can be slow. In testing on one computer, a spoken answer and the cards each timed out in some runs; the app waits 2 minutes.
 - **Sources:** answers are told to name an uploaded document they use, but may not; cards do not name sources.
 - **Spoken voice:** the first model download can take several minutes and needs access to the model and phonemization hosts. If playback fails, answers remain on cards and the host reads the consent announcement aloud.
 - **Asking:** by voice with the wake word, or typed in the question box once consent is recorded. Typed questions are refused before consent.
