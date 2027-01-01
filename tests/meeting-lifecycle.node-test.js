@@ -97,7 +97,7 @@ test('End waits for the captured speech tail before closing consent and saving i
     currentMeetingId: 42, autoSaveTimer: null, _meetingEnded: false, _meetingEnding: false,
     transcript_final: 'The release is ready.', cardCount: 0,
     wordCount: value => value.trim().split(/\s+/).length,
-    clearInterval() {}, updateCaptureIndicator() {},
+    clearInterval() {}, updateCaptureIndicator() {}, mayShareMeetingText: () => false,
     async stopListen(options) {
       assert.equal(options?.drain, true, 'ending must drain captured audio while consent is live');
       events.push('draining');
@@ -121,6 +121,36 @@ test('End waits for the captured speech tail before closing consent and saving i
   await ending;
   assert.deepEqual(events, ['draining', 'drained', 'consent-ended', 'saved']);
   assert.equal(ui.context.currentMeetingId, null);
+});
+
+test('after End, Extract is disabled with a before-End tooltip until the next meeting starts', async () => {
+  let consented = true;
+  let finishExtract;
+  const ui = browserFunctions(['startMeeting', 'endMeeting', 'aiExtractTodos', 'mayShareMeetingText', 'clearAll'], {
+    currentMeetingId: 42, autoSaveTimer: null, transcript_final: TRANSCRIPT, cardCount: 0, todos: [],
+    consent: { end() { consented = false; }, current: () => (consented ? { consentId: 1 } : null) },
+    wordCount: value => value.trim().split(/\s+/).length,
+    setInterval: () => 1, clearInterval() {}, updateCaptureIndicator() {}, stopListen: async () => {},
+    async saveTodosToDb() {}, renderTodos() {}, clearCardSearch() {},
+    fetch(url) {
+      if (url === '/proxy') return new Promise(resolve => { finishExtract = () => resolve({ json: async () => ({}) }); });
+      return Promise.resolve({ ok: true, json: async () => ({ id: 43 }) });
+    },
+  });
+  const button = ui.document.querySelector('.todo-ai-btn');
+
+  const extracting = ui.context.aiExtractTodos();
+  await ui.context.endMeeting();
+  finishExtract();
+  await extracting;
+  assert.equal(button.disabled, true, 'an extraction finishing after End must not re-enable the button');
+  assert.match(button.title, /Extract before End/);
+  assert.doesNotMatch(button.title, /Start listening|Record/);
+  assert.equal(ui.context.transcript_final, TRANSCRIPT, 'the ended meeting stays on screen');
+
+  await ui.context.startMeeting();
+  assert.equal(button.disabled, false);
+  assert.equal(button.title, 'AI: extract action items from transcript');
 });
 
 test('meeting and card writes are isolated between accounts', async t => {

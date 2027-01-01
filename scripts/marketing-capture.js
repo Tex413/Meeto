@@ -176,29 +176,37 @@ async function startApp(cleanups, model) {
   return { url, output: () => output };
 }
 
-// The microphone input: the question as 16-bit PCM, after a pause and at a normal microphone level
-// (the app boosts its input ten times).
-const synthesizeQuestion = `(async () => {
-  const speak = async text => {
+// The microphone input: the sentences as 16-bit PCM, after a pause and at a normal microphone level
+// (the app boosts its input ten times). `gapSeconds` of silence separates one sentence from the next.
+const synthesizeQuestion = (sentences = [QUESTION], gapSeconds = 0) => `(async () => {
+  const context = new AudioContext();
+  const parts = [];
+  let rate;
+  for (const text of ${JSON.stringify(sentences)}) {
     const wav = await (await getPiper()).predict({ text, voiceId: '${QUESTION_VOICE}' });
-    const context = new AudioContext();
     const audio = await context.decodeAudioData(await wav.arrayBuffer());
-    await context.close();
-    return audio;
-  };
-  const audio = await speak(${JSON.stringify(QUESTION)});
-  const rate = audio.sampleRate;
-  const voice = audio.getChannelData(0);
-  const peak = voice.reduce((max, value) => Math.max(max, Math.abs(value)), 0);
-  const more = ${WHOLE_MEETING} ? (await speak(${JSON.stringify(MORE_TALK)})).getChannelData(0) : new Float32Array(0);
+    rate = audio.sampleRate;
+    const voice = audio.getChannelData(0);
+    const peak = voice.reduce((max, value) => Math.max(max, Math.abs(value)), 0);
+    // The app ends a chunk after 0.6 s of quiet. This voice pauses longer at the comma, and the app would then
+    // answer "Hey Craig" before the question arrived, so no pause within a sentence is longer than 0.25 s.
+    let quiet = 0;
+    const trimmed = voice.filter(value => {
+      quiet = Math.abs(value) < peak * 0.03 ? quiet + 1 : 0;
+      return quiet <= rate * 0.25;
+    });
+    if (parts.length) parts.push(new Float32Array(Math.round(rate * ${gapSeconds})));
+    parts.push(trimmed.map(value => value / peak * 0.1));
+  }
+  const moreWav = ${WHOLE_MEETING}
+    ? await (await getPiper()).predict({ text: ${JSON.stringify(MORE_TALK)}, voiceId: '${QUESTION_VOICE}' })
+    : null;
+  const more = moreWav ? (await context.decodeAudioData(await moreWav.arrayBuffer())).getChannelData(0)
+    : new Float32Array(0);
+  await context.close();
   const morePeak = more.reduce((max, value) => Math.max(max, Math.abs(value)), 0) || 1;
-  // The app ends a chunk after 0.6 s of quiet. This voice pauses longer at the comma, and the app would then
-  // answer "Hey Craig" before the question arrived, so no pause here is longer than 0.25 s.
-  let quiet = 0;
-  const samples = voice.filter(value => {
-    quiet = Math.abs(value) < peak * 0.03 ? quiet + 1 : 0;
-    return quiet <= rate * 0.25;
-  });
+  const samples = new Float32Array(parts.reduce((sum, part) => sum + part.length, 0));
+  parts.reduce((at, part) => { samples.set(part, at); return at + part.length; }, 0);
   // Just past the app's first 4 s audio chunk, so the question is not cut in two.
   const lead = Math.round(rate * 4.1);
   const total = lead + samples.length + rate * 60;
@@ -208,8 +216,7 @@ const synthesizeQuestion = `(async () => {
   view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
   view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true);
   view.setUint16(32, 2, true); view.setUint16(34, 16, true); text(36, 'data'); view.setUint32(40, total * 2, true);
-  samples.forEach((value, i) => view.setInt16(44 + (lead + i) * 2, Math.round(value / peak * 0.1 * 32767), true));
-  // The rest of the meeting, after the app has answered. It fits inside the minute of quiet that follows.
+  samples.forEach((value, i) => view.setInt16(44 + (lead + i) * 2, Math.round(value * 32767), true));
   const moreAt = lead + samples.length + rate * ${MORE_TALK_AFTER_S};
   more.forEach((value, i) => view.setInt16(44 + (moreAt + i) * 2, Math.round(value / morePeak * 0.1 * 32767), true));
   const bytes = new Uint8Array(view.buffer);
@@ -486,7 +493,7 @@ async function main() {
       await devtools.send('Input.insertText', { text: CONTEXT });
       await uploadDocument(devtools, page, workDir);
       console.log('PASS  the sample document is uploaded and indexed');
-      fs.writeFileSync(microphone, Buffer.from(await page.evaluate(synthesizeQuestion), 'base64'));
+      fs.writeFileSync(microphone, Buffer.from(await page.evaluate(synthesizeQuestion()), 'base64'));
       // The page downloads its own voice at start-up. A second download at the same time breaks the file.
       await page.waitFor('(async () => (await (await getPiper()).stored()).includes(PIPER_VOICE))()',
         'the app voice', 300_000);
@@ -548,4 +555,6 @@ if (require.main === module) {
   });
 }
 
-module.exports = { checkAnswer, reportScreen };
+module.exports = {
+  CONTEXT, DOCUMENT_NAME, QUESTION, agree, checkAnswer, freePort, reportScreen, synthesizeQuestion, uploadDocument,
+};

@@ -7,11 +7,11 @@ applies_to: Settings, Test AI
 ---
 
 ## Short answer
-Save an OpenAI or Anthropic key in **Settings**, then run **Test AI** with the **Debug log** open. These are the only two providers in this build.
+Save an OpenAI or Anthropic key in **Settings**, or choose **LM Studio (local)**, which needs no key. Then run **Test AI** with the **Debug log** open. These are the only three providers in this build.
 
 ## Steps
 1. Select **Settings** (gear).
-2. Choose **AI Provider** (**OpenAI** or **Anthropic (Claude)**) and a **Model**.
+2. Choose **AI Provider**. For a local model, choose **LM Studio (local)**, select **Save**, skip to step 5 and see [switching to LM Studio](use-lm-studio.md). For **OpenAI** or **Anthropic (Claude)**, also choose a **Model**.
 3. Paste the key into the field that matches the provider and select **Save**.
 4. Reopen Settings and look for **✓ Key saved**. The key field itself is always blank.
 5. Select **Debug log** (bug icon), then **Test AI**.
