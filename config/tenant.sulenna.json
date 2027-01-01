@@ -8,8 +8,13 @@
   "branding": {
     "agentName": "MinutesBoss Help",
     "avatarUrl": "",
+<<<<<<< HEAD
     "accentColor": "#3b82f6",
     "welcomeMessage": "I am an automated assistant. Ask how to use MinutesBoss, fix a problem, or check its limits.",
+=======
+    "accentColor": "#2563eb",
+    "welcomeMessage": "I am an automated assistant. Ask how to use Meeteor, fix a problem, or check its limits.",
+>>>>>>> softboss/work
     "suggestedQuestions": [
       "How do I get started with MinutesBoss?",
       "Does my meeting data leave my computer?",

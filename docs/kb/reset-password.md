@@ -16,3 +16,4 @@ Select **Forgot password?** on the sign-in screen and use the emailed link withi
 4. Under **Set a new password**, enter at least 6 characters twice and select **Set new password**.
 5. **Reset link is invalid or has expired** means you need to request a new link.
 6. If no email arrives, check your spam folder and contact your administrator. Some servers do not have email set up.
+7. **Enter your email address.** means the box is empty. **The reset request could not be completed** means the request did not reach the app or it refused it: check that Meeteor is running, then try again.

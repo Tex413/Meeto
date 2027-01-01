@@ -24,7 +24,7 @@ test('the History screen has labelled Open to-dos, ask-the-past and recap downlo
 
 test('the live Ask box and its button are untouched', () => {
   assert.match(page, /id="askBtn" onclick="submitTypedQuestion\(\)"/);
-  assert.match(page, /<input type="text" id="askInput"/);
+  assert.match(page, /<input type="search" id="askInput"/);
 });
 
 test('the Open to-dos view lists items with their meeting, ticking saves them, and an empty list explains itself', async t => {

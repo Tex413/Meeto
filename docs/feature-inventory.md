@@ -37,11 +37,17 @@ This inventory maps the source to customer help. A route used only by a screen i
 | `server.js:942-965` | Vendor assets, `/auth/status`, `/version` | Internal; Admin: Install, Upgrade |
 | Outbound calls in `index.html`, `server.js`, `inference-worker.js` | Data flows | UM: What leaves your computer; `data-privacy` |
 | Install, configuration, data layout: `Dockerfile`, `docker-compose.yml`, `package.json`, `server.js:19-43, 310-344`, `log-redaction.js` | Install, configure, upgrade, back up | Admin guide |
+<<<<<<< HEAD
 | `MinutesBoss.vbs`, `scripts/*.js` | Developer and owner utilities | `MinutesBoss.vbs` (a developer launcher for Electron) and `scripts/` are not customer features |
+=======
+| `Meeto.vbs`, `scripts/*.js`, `tools/sign-license.js` | Developer and owner utilities | `Meeto.vbs` (a developer launcher for Electron) and `scripts/` are not customer features; the signing tool is in Admin: Licensing and checkout |
+| `consent-gate.js` (`createConsentRouter`, `createConsentStore`), `consent-client.js`, `consent-prompt.js`; `/consent/preview`, `/consent/grant`, `/consent/withdraw` | Consent before capture, optional announcement clip, **Someone joined**, **Withdraw consent · stop all capture** | UM: Run a meeting; `meeting-consent` |
+| `lm-studio.js`; `server.js` (`/proxy`, `/transcribe/refine` with provider `lmstudio`) | **LM Studio (local)** as the AI provider | UM: Set up the AI provider, What leaves your computer; Admin: Configure; `use-lm-studio`, `lm-studio-error`, `local-ai-and-other-backends` |
+>>>>>>> softboss/work
 
 ## Absent from this build
 
-The charter's consent step, LM Studio, Claude Code and Codex backends, enforced source citations, plan, document and slide generation, connected organisational systems and configurable avatar have no matching control in the screens or server. They appear only as limitations: `known-limitations`, `local-ai-and-other-backends`, `plans-documents-and-memory`.
+Claude Code and Codex backends, enforced source citations, plan, document and slide generation, connected organisational systems and a configurable avatar have no matching control in the screens or server. They appear only as limitations: `known-limitations`, `local-ai-and-other-backends`, `plans-documents-and-memory`.
 
 ## Not verified
 
