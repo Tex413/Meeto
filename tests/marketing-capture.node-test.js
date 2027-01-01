@@ -20,7 +20,7 @@ test('capture failure diagnostics do not read or print meeting text', async () =
     await reportScreen({ send: async () => ({ data: Buffer.from('screenshot').toString('base64') }) });
     assert.equal(messages.length, 1);
     screenshot = messages[0].slice('screen at failure: '.length);
-    assert.ok(screenshot.startsWith(path.join(os.tmpdir(), 'meeteor-capture-')));
+    assert.ok(screenshot.startsWith(path.join(os.tmpdir(), 'minutesboss-capture-')));
     assert.equal(fs.readFileSync(screenshot, 'utf8'), 'screenshot');
     assert.deepEqual(messages, ['screen at failure: ' + screenshot]);
   } finally {

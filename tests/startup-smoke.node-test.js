@@ -19,7 +19,7 @@ test('the installed npm start entry point boots a fresh database and serves its 
     probe.listen(0, '0.0.0.0', () => { const actual = probe.address().port; probe.close(() => resolve(actual)); });
   });
   const env = { ...process.env };
-  for (const key of ['NODE_OPTIONS', 'DESKTOP_MODE', 'DESKTOP_DEV', 'PUBLIC_URL', 'APP_URL', 'MEETEOR_LICENSE_SIGNING_PEM', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'LOCAL_CONTROL_TOKEN', 'LOCAL_CONTROL_ALLOW_TOKENLESS']) delete env[key];
+  for (const key of ['NODE_OPTIONS', 'DESKTOP_MODE', 'DESKTOP_DEV', 'PUBLIC_URL', 'APP_URL', 'MINUTESBOSS_LICENSE_SIGNING_PEM', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'LOCAL_CONTROL_TOKEN', 'LOCAL_CONTROL_ALLOW_TOKENLESS']) delete env[key];
   Object.assign(env, { DATA_DIR: dataDir, PORT: String(port) });
   // No preload, fake worker, model stub, provider stub or database fixture: this
   // is the same entry point npm start executes. Serving does not wait for models.
@@ -49,6 +49,6 @@ test('the installed npm start entry point boots a fresh database and serves its 
   const root = await get('/');
   assert.equal(root.status, 200);
   assert.match(await root.text(), /auth\/login/);
-  assert.ok(fs.statSync(path.join(dataDir, 'meetintel.sqlite')).size > 0, 'fresh database persisted');
+  assert.ok(fs.statSync(path.join(dataDir, 'minutesboss.sqlite')).size > 0, 'fresh database persisted');
   assert.match(output, new RegExp(`running at http://0\\.0\\.0\\.0:${port}`));
 });

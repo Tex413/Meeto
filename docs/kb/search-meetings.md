@@ -1,6 +1,6 @@
 ---
 title: How do I search my saved meetings?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [history, search]
 applies_to: History search box

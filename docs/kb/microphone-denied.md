@@ -1,6 +1,6 @@
 ---
 title: How do I fix "Microphone access denied"?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [troubleshooting, microphone]
 applies_to: Start listening button

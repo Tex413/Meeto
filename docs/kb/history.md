@@ -1,6 +1,6 @@
 ---
 title: How do I review a past meeting?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [history, transcript]
 applies_to: Meeting history panel

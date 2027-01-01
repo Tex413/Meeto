@@ -1,0 +1,581 @@
+{
+  "format": 1,
+  "comment": "TEST keys only; never accept test-1 in a real product. Made by sdk/licensing/make_vectors.py.",
+  "keys": {
+    "test-1": "159a7ad6e6dbb829996be852a826eb3d802cafe6404a65cbda00123eae29ca53"
+  },
+  "cases": [
+    {
+      "name": "valid_family",
+      "note": "add-ons, holder, seats, updates, features",
+      "key": "KE-04378-SBKEG-PK2NT-B8N8D-96E82-06PPV-K9CXM-78BB5-E9S62-VK40S-K62VB-9DHWG-42K3E-9JP8T-BMC9Q-Q6WR7-EDGQ8-RKFED-SPCAP-FYRVG-PPY3T-DFGSE-8HAVY-BT005-A4RN5-7G000-10JVB-1F0PQ-AWV5E-9SG2D-84EHM-PAWG4-CXQPR-S7C95-YKV0Q-0ED1G-ZWXQ3-SNM91-57H40-37K6B-MA1FA-PEJW9-TZVBY-DJYTN-E8EQH-JXX7T-BJ771-F7Z8P-6AM1B-BVBYV-TE4V0-PXGTW-79HXH-0N0C1-4B1PK-0",
+      "product": "knight-errand",
+      "today": "2026-11-28",
+      "build_date": null,
+      "revocations": null,
+      "expect": {
+        "valid": true,
+        "reason": "valid",
+        "payload": {
+          "version": 1,
+          "kid": "test-1",
+          "license_id": "574b4550d499c810",
+          "product": "knight-errand",
+          "edition": "family",
+          "addons": [
+            "creditboss",
+            "satboss"
+          ],
+          "holder": "662acff6370b5bc3d35f0cb91156fcbd",
+          "seats": 5,
+          "issued": "2026-11-28",
+          "updates_until": "2027-11-28",
+          "expires": null,
+          "features": {
+            "max-users": "5",
+            "tier": "gold"
+          }
+        },
+        "revocations": null
+      }
+    },
+    {
+      "name": "valid_license_file",
+      "note": ".license file text with # notes",
+      "key": "# softBoss license (format 1). Only the key below is checked.\n# Product: knight-errand   Edition: family\n# License: 574b4550d499c810   Issued: 2026-11-28\n# Add-ons: creditboss, satboss\n# Updates until: 2027-11-28\n# Seats: 5\nKE-04378-SBKEG-PK2NT-B8N8D-96E82-06PPV-\nK9CXM-78BB5-E9S62-VK40S-K62VB-9DHWG-\n42K3E-9JP8T-BMC9Q-Q6WR7-EDGQ8-RKFED-\nSPCAP-FYRVG-PPY3T-DFGSE-8HAVY-BT005-\nA4RN5-7G000-10JVB-1F0PQ-AWV5E-9SG2D-\n84EHM-PAWG4-CXQPR-S7C95-YKV0Q-0ED1G-\nZWXQ3-SNM91-57H40-37K6B-MA1FA-PEJW9-\nTZVBY-DJYTN-E8EQH-JXX7T-BJ771-F7Z8P-\n6AM1B-BVBYV-TE4V0-PXGTW-79HXH-0N0C1-\n4B1PK-0\n",
+      "product": "knight-errand",
+      "today": "2026-11-28",
+      "build_date": null,
+      "revocations": null,
+      "expect": {
+        "valid": true,
+        "reason": "valid",
+        "payload": {
+          "version": 1,
+          "kid": "test-1",
+          "license_id": "574b4550d499c810",
+          "product": "knight-errand",
+          "edition": "family",
+          "addons": [
+            "creditboss",
+            "satboss"
+          ],
+          "holder": "662acff6370b5bc3d35f0cb91156fcbd",
+          "seats": 5,
+          "issued": "2026-11-28",
+          "updates_until": "2027-11-28",
+          "expires": null,
+          "features": {
+            "max-users": "5",
+            "tier": "gold"
+          }
+        },
+        "revocations": null
+      }
+    },
+    {
+      "name": "valid_lowercase_confusables",
+      "note": "lower case, O for 0, l for 1, extra spaces",
+      "key": "ke - o4378 - sbkeg - pk2nt-b8n8d-96e82-o6ppv-k9cxm-78bb5-e9s62-vk4os-k62vb-9dhwg-42k3e-9jp8t-bmc9q-q6wr7-edgq8-rkfed-spcap-fyrvg-ppy3t-dfgse-8havy-btoo5-a4rn5-7gooo-lojvb-lfopq-awv5e-9sg2d-84ehm-pawg4-cxqpr-s7c95-ykvoq-oedlg-zwxq3-snm9l-57h4o-37k6b-malfa-pejw9-tzvby-djytn-e8eqh-jxx7t-bj77l-f7z8p-6amlb-bvbyv-te4vo-pxgtw-79hxh-onocl-4blpk-o",
+      "product": "knight-errand",
+      "today": "2026-11-28",
+      "build_date": null,
+      "revocations": null,
+      "expect": {
+        "valid": true,
+        "reason": "valid",
+        "payload": {
+          "version": 1,
+          "kid": "test-1",
+          "license_id": "574b4550d499c810",
+          "product": "knight-errand",
+          "edition": "family",
+          "addons": [
+            "creditboss",
+            "satboss"
+          ],
+          "holder": "662acff6370b5bc3d35f0cb91156fcbd",
+          "seats": 5,
+          "issued": "2026-11-28",
+          "updates_until": "2027-11-28",
+          "expires": null,
+          "features": {
+            "max-users": "5",
+            "tier": "gold"
+          }
+        },
+        "revocations": null
+      }
+    },
+    {
+      "name": "valid_trial",
+      "note": "expires in 30 days",
+      "key": "KE-04378-SBKEG-PK3EQ-N1K8H-KJ54Y-C6PPV-K9CXM-78BB5-E9S62-VK40N-T74TB-1DG00-00000-00000-00000-00000-00000-001A4-RG002-H9W02-PTP81-8PTWH-VZACC-PJK6D-RNH4P-6DTEN-K73KJ-BHQGG-CJT82-2TVYB-C26GN-VSZRK-VWFVD-JV3AQ-ZWCSP-DPNMR-1EEQ5-EZJEA-5M2Y6-HWDFT-09VE7-CRD",
+      "product": "knight-errand",
+      "today": "2026-11-28",
+      "build_date": null,
+      "revocations": null,
+      "expect": {
+        "valid": true,
+        "reason": "valid",
+        "payload": {
+          "version": 1,
+          "kid": "test-1",
+          "license_id": "baf50cd119c8a4f3",
+          "product": "knight-errand",
+          "edition": "trial",
+          "addons": [],
+          "holder": null,
+          "seats": 1,
+          "issued": "2026-11-28",
+          "updates_until": null,
+          "expires": "2026-12-28",
+          "features": {}
+        },
+        "revocations": null
+      }
+    },
+    {
+      "name": "valid_trial_last_day",
+      "note": "expires is inclusive",
+      "key": "KE-04378-SBKEG-PK3EQ-N1K8H-KJ54Y-C6PPV-K9CXM-78BB5-E9S62-VK40N-T74TB-1DG00-00000-00000-00000-00000-00000-001A4-RG002-H9W02-PTP81-8PTWH-VZACC-PJK6D-RNH4P-6DTEN-K73KJ-BHQGG-CJT82-2TVYB-C26GN-VSZRK-VWFVD-JV3AQ-ZWCSP-DPNMR-1EEQ5-EZJEA-5M2Y6-HWDFT-09VE7-CRD",
+      "product": "knight-errand",
+      "today": "2026-12-28",
+      "build_date": null,
+      "revocations": null,
+      "expect": {
+        "valid": true,
+        "reason": "valid",
+        "payload": {
+          "version": 1,
+          "kid": "test-1",
+          "license_id": "baf50cd119c8a4f3",
+          "product": "knight-errand",
+          "edition": "trial",
+          "addons": [],
+          "holder": null,
+          "seats": 1,
+          "issued": "2026-11-28",
+          "updates_until": null,
+          "expires": "2026-12-28",
+          "features": {}
+        },
+        "revocations": null
+      }
+    },
+    {
+      "name": "expired_trial",
+      "note": "",
+      "key": "KE-04378-SBKEG-PK2A3-K4YAX-YT1NF-C6PPV-K9CXM-78BB5-E9S62-VK40N-T74TB-1DG00-00000-00000-00000-00000-00000-001A3-VG002-H2M0F-Q9GP3-G562Y-X2HQQ-6HSQ1-9TJPP-1F2C3-G32MV-BAY17-SW340-0E6WJ-VEH56-0XATK-1HPQW-72GVB-ZEA47-M42H2-VN4B8-0Z8BQ-AK3YC-CC476-1TKZG-RPC",
+      "product": "knight-errand",
+      "today": "2026-11-28",
+      "build_date": null,
+      "revocations": null,
+      "expect": {
+        "valid": false,
+        "reason": "expired",
+        "payload": {
+          "version": 1,
+          "kid": "test-1",
+          "license_id": "28732795df68357b",
+          "product": "knight-errand",
+          "edition": "trial",
+          "addons": [],
+          "holder": null,
+          "seats": 1,
+          "issued": "2026-10-01",
+          "updates_until": null,
+          "expires": "2026-10-31",
+          "features": {}
+        },
+        "revocations": null
+      }
+    },
+    {
+      "name": "wrong_product",
+      "note": "",
+      "key": "CRED-04378-SBKEG-PK3Z9-1TZ7W-AARBX-4566W-K5CHM-Q8RKF-EDSGG-W35E9-SPYVK-1DG00-00000-00000-00000-00000-00000-001A4-RG000-00004-NF4VN-AXB9R-PYJ28-QJGER-WE8Z8-EG6JV-3ACSK-ZPHWE-YZ62W-50VTY-FZHT2-ZPHF0-P9XK8-14EM7-1VMTY-2PZJE-T5W70-SWTR6-8Y553-9ZHSF-1YBPG-CYE",
+      "product": "knight-errand",
+      "today": "2026-11-28",
+      "build_date": null,
+      "revocations": null,
+      "expect": {
+        "valid": false,
+        "reason": "wrong_product",
+        "payload": {
+          "version": 1,
+          "kid": "test-1",
+          "license_id": "fd21d7cfc52b0be9",
+          "product": "creditboss",
+          "edition": "personal",
+          "addons": [],
+          "holder": null,
+          "seats": 1,
+          "issued": "2026-11-28",
+          "updates_until": null,
+          "expires": null,
+          "features": {}
+        },
+        "revocations": null
+      }
+    },
+    {
+      "name": "unknown_key",
+      "note": "kid test-9 is not in the keyring",
+      "key": "KE-04378-SBKEG-PKJPB-8HXNN-FQ3GZ-G6PPV-K9CXM-78BB5-E9S62-VK411-R6AWK-KDXQ6-2V000-00000-00000-00000-00000-00000-002M9-H0000-0000C-WW648-Z7M71-NWRB6-74W0T-BTZ8A-WD5E9-E7B9M-32HCB-ZNF20-51YFC-RP7KQ-PVQD1-RHQH4-6Q7T2-S06AE-XVQ3P-BA0JT-ZHMT4-3EF06-4BVVM-3KHK2-TNG",
+      "product": "knight-errand",
+      "today": "2026-11-28",
+      "build_date": null,
+      "revocations": null,
+      "expect": {
+        "valid": false,
+        "reason": "unknown_key",
+        "payload": null,
+        "revocations": null
+      }
+    },
+    {
+      "name": "bad_signature",
+      "note": "kid test-1 but signed by another key",
+      "key": "KE-04378-SBKEG-PK2BR-F44ZS-8EVRM-C6PPV-K9CXM-78BB5-E9S62-VK411-R6AWK-KDXQ6-2V000-00000-00000-00000-00000-00000-002M9-H0000-0000H-E6CQN-MJC4J-83BNW-1Q8KR-MWJT7-ZWWM0-AWQZR-H8277-58FPT-TCTXW-54YZB-NN0CA-K0H2J-F1XEV-FZ0TP-VHQBR-DE0DQ-38KA0-M1DEE-9Q52T-35FNJ-EJ4",
+      "product": "knight-errand",
+      "today": "2026-11-28",
+      "build_date": null,
+      "revocations": null,
+      "expect": {
+        "valid": false,
+        "reason": "bad_signature",
+        "payload": null,
+        "revocations": null
+      }
+    },
+    {
+      "name": "tampered",
+      "note": "edition byte changed, CRC recomputed",
+      "key": "KE-04378-SBKEG-PK2NT-B8N8D-96E82-06PPV-K9CXM-78BB5-E9S62-VK40S-K66VB-9DHWG-42K3E-9JP8T-BMC9Q-Q6WR7-EDGQ8-RKFED-SPCAP-FYRVG-PPY3T-DFGSE-8HAVY-BT005-A4RN5-7G000-10JVB-1F0PQ-AWV5E-9SG2D-84EHM-PAWG4-CXQPR-S7C95-YKV0Q-0ED1G-ZWXQ3-SNM91-57H40-37K6B-MA1FA-PEJW9-TZVBY-DJYTN-E8EQH-JXX7T-BJ771-F7Z8P-6AM1B-BVBYV-TE4V0-PXGTW-79HXH-0N0CY-G9BN9-0",
+      "product": "knight-errand",
+      "today": "2026-11-28",
+      "build_date": null,
+      "revocations": null,
+      "expect": {
+        "valid": false,
+        "reason": "bad_signature",
+        "payload": null,
+        "revocations": null
+      }
+    },
+    {
+      "name": "typo",
+      "note": "one symbol changed",
+      "key": "KE-04378-SBKEG-PK2NT-B8N8D-96X82-06PPV-K9CXM-78BB5-E9S62-VK40S-K62VB-9DHWG-42K3E-9JP8T-BMC9Q-Q6WR7-EDGQ8-RKFED-SPCAP-FYRVG-PPY3T-DFGSE-8HAVY-BT005-A4RN5-7G000-10JVB-1F0PQ-AWV5E-9SG2D-84EHM-PAWG4-CXQPR-S7C95-YKV0Q-0ED1G-ZWXQ3-SNM91-57H40-37K6B-MA1FA-PEJW9-TZVBY-DJYTN-E8EQH-JXX7T-BJ771-F7Z8P-6AM1B-BVBYV-TE4V0-PXGTW-79HXH-0N0C1-4B1PK-0",
+      "product": "knight-errand",
+      "today": "2026-11-28",
+      "build_date": null,
+      "revocations": null,
+      "expect": {
+        "valid": false,
+        "reason": "typo",
+        "payload": null,
+        "revocations": null
+      }
+    },
+    {
+      "name": "truncated",
+      "note": "last group missing",
+      "key": "KE-04378-SBKEG-PK2NT-B8N8D-96E82-06PPV-K9CXM-78BB5-E9S62-VK40S-K62VB-9DHWG-42K3E-9JP8T-BMC9Q-Q6WR7-EDGQ8-RKFED-SPCAP-FYRVG-PPY3T-DFGSE-8HAVY-BT005-A4RN5-7G000-10JVB-1F0PQ-AWV5E-9SG2D-84EHM-PAWG4-CXQPR-S7C95-YKV0Q-0ED1G-ZWXQ3-SNM91-57H40-37K6B-MA1FA-PEJW9-TZVBY-DJYTN-E8EQH-JXX7T-BJ771-F7Z8P-6AM1B-BVBYV-TE4V0-PXGTW-79HXH-0N0C1-4B1PK",
+      "product": "knight-errand",
+      "today": "2026-11-28",
+      "build_date": null,
+      "revocations": null,
+      "expect": {
+        "valid": false,
+        "reason": "typo",
+        "payload": null,
+        "revocations": null
+      }
+    },
+    {
+      "name": "malformed",
+      "note": "valid CRC, payload does not parse",
+      "key": "KE-04378-SBKEG-PK200-00000-00000-00000-00000-00000-00000-00000-00000-00000-00000-00000-00000-00000-00000-00000-00000-00000-00000-00000-00000-00000-00000-N2QY9-Q0",
+      "product": "knight-errand",
+      "today": "2026-11-28",
+      "build_date": null,
+      "revocations": null,
+      "expect": {
+        "valid": false,
+        "reason": "malformed",
+        "payload": null,
+        "revocations": null
+      }
+    },
+    {
+      "name": "unsupported_version",
+      "note": "",
+      "key": "KE-08378-SBKEG-PK3VK-K0Q83-M6QE5-G6PPV-K9CXM-78BB5-E9S62-VK411-R6AWK-KDXQ6-2V000-00000-00000-00000-00000-00000-002M9-H0000-0000Z-AE98C-0K8XC-R3TSC-Z8JS0-V89F1-FQHCC-WTRY2-J3S92-50P91-WS8EG-VDEWA-762FJ-K3T18-Q5SRK-BY8B5-NW6E6-HES0B-7ETAT-ZNVTK-480H0-39F98-DMC",
+      "product": "knight-errand",
+      "today": "2026-11-28",
+      "build_date": null,
+      "revocations": null,
+      "expect": {
+        "valid": false,
+        "reason": "unsupported_version",
+        "payload": null,
+        "revocations": null
+      }
+    },
+    {
+      "name": "revoked",
+      "note": "",
+      "key": "KE-04378-SBKEG-PK340-2M3NE-YCN76-M6PPV-K9CXM-78BB5-E9S62-VK40S-K62VB-9DHWG-00000-00000-00000-00000-00000-00005-8K200-00000-0NEW4-GHK9S-HQ7XJ-E3AW9-J3MY2-K768M-4XDSY-7APYT-Q463M-6QYRP-262TP-YHHAA-0DRJG-891JG-953G9-VE178-RSNA9-N8NT9-6HQ87-43PPE-0W0FX-T5GRM",
+      "product": "knight-errand",
+      "today": "2026-11-28",
+      "build_date": null,
+      "revocations": "SBREV-04378-SBKEG-PK200-0001N-2C800-00054-02M3N-EYCN7-6PHS6-22ZR7-20SRA-VCHZ3-PQCQN-KGS7V-YAZ55-YVZWQ-7JJZ8-SJBK8-D26K4-X5W7K-FW4S1-9ZD7J-4VBMQ-D5JZF-P6FW6-H569J-W94EK-A2F9Q-FEV25-76Q4H-FZHB8-0S0G1-F1JG",
+      "expect": {
+        "valid": false,
+        "reason": "revoked",
+        "payload": {
+          "version": 1,
+          "kid": "test-1",
+          "license_id": "9002a0eaef32a735",
+          "product": "knight-errand",
+          "edition": "family",
+          "addons": [],
+          "holder": null,
+          "seats": 1,
+          "issued": "2026-11-28",
+          "updates_until": null,
+          "expires": null,
+          "features": {}
+        },
+        "revocations": "ok"
+      }
+    },
+    {
+      "name": "not_revoked_with_list",
+      "note": "",
+      "key": "KE-04378-SBKEG-PK2NT-B8N8D-96E82-06PPV-K9CXM-78BB5-E9S62-VK40S-K62VB-9DHWG-42K3E-9JP8T-BMC9Q-Q6WR7-EDGQ8-RKFED-SPCAP-FYRVG-PPY3T-DFGSE-8HAVY-BT005-A4RN5-7G000-10JVB-1F0PQ-AWV5E-9SG2D-84EHM-PAWG4-CXQPR-S7C95-YKV0Q-0ED1G-ZWXQ3-SNM91-57H40-37K6B-MA1FA-PEJW9-TZVBY-DJYTN-E8EQH-JXX7T-BJ771-F7Z8P-6AM1B-BVBYV-TE4V0-PXGTW-79HXH-0N0C1-4B1PK-0",
+      "product": "knight-errand",
+      "today": "2026-11-28",
+      "build_date": null,
+      "revocations": "SBREV-04378-SBKEG-PK200-0001N-2C800-00054-02M3N-EYCN7-6PHS6-22ZR7-20SRA-VCHZ3-PQCQN-KGS7V-YAZ55-YVZWQ-7JJZ8-SJBK8-D26K4-X5W7K-FW4S1-9ZD7J-4VBMQ-D5JZF-P6FW6-H569J-W94EK-A2F9Q-FEV25-76Q4H-FZHB8-0S0G1-F1JG",
+      "expect": {
+        "valid": true,
+        "reason": "valid",
+        "payload": {
+          "version": 1,
+          "kid": "test-1",
+          "license_id": "574b4550d499c810",
+          "product": "knight-errand",
+          "edition": "family",
+          "addons": [
+            "creditboss",
+            "satboss"
+          ],
+          "holder": "662acff6370b5bc3d35f0cb91156fcbd",
+          "seats": 5,
+          "issued": "2026-11-28",
+          "updates_until": "2027-11-28",
+          "expires": null,
+          "features": {
+            "max-users": "5",
+            "tier": "gold"
+          }
+        },
+        "revocations": "ok"
+      }
+    },
+    {
+      "name": "bad_revocation_list_ignored",
+      "note": "list signed by the wrong key is rejected; the license is judged without it",
+      "key": "KE-04378-SBKEG-PK2NT-B8N8D-96E82-06PPV-K9CXM-78BB5-E9S62-VK40S-K62VB-9DHWG-42K3E-9JP8T-BMC9Q-Q6WR7-EDGQ8-RKFED-SPCAP-FYRVG-PPY3T-DFGSE-8HAVY-BT005-A4RN5-7G000-10JVB-1F0PQ-AWV5E-9SG2D-84EHM-PAWG4-CXQPR-S7C95-YKV0Q-0ED1G-ZWXQ3-SNM91-57H40-37K6B-MA1FA-PEJW9-TZVBY-DJYTN-E8EQH-JXX7T-BJ771-F7Z8P-6AM1B-BVBYV-TE4V0-PXGTW-79HXH-0N0C1-4B1PK-0",
+      "product": "knight-errand",
+      "today": "2026-11-28",
+      "build_date": null,
+      "revocations": "SBREV-04378-SBKEG-PK200-00025-2C800-0002N-TB8N8-D96E8-219BD-P9A3E-WZRV9-ZPWS8-FEBRG-H0DDP-JSVZM-BXWKR-HKVGE-VAFP6-4WGDK-WKTXD-BW761-F0DTT-DQA36-MX6XG-27R3M-CXPZ1-QY3PK-JAYRM-A0G11-67N3T-0",
+      "expect": {
+        "valid": true,
+        "reason": "valid",
+        "payload": {
+          "version": 1,
+          "kid": "test-1",
+          "license_id": "574b4550d499c810",
+          "product": "knight-errand",
+          "edition": "family",
+          "addons": [
+            "creditboss",
+            "satboss"
+          ],
+          "holder": "662acff6370b5bc3d35f0cb91156fcbd",
+          "seats": 5,
+          "issued": "2026-11-28",
+          "updates_until": "2027-11-28",
+          "expires": null,
+          "features": {
+            "max-users": "5",
+            "tier": "gold"
+          }
+        },
+        "revocations": "bad_revocations"
+      }
+    },
+    {
+      "name": "updates_cover_old_build",
+      "note": "",
+      "key": "KE-04378-SBKEG-PK2NT-B8N8D-96E82-06PPV-K9CXM-78BB5-E9S62-VK40S-K62VB-9DHWG-42K3E-9JP8T-BMC9Q-Q6WR7-EDGQ8-RKFED-SPCAP-FYRVG-PPY3T-DFGSE-8HAVY-BT005-A4RN5-7G000-10JVB-1F0PQ-AWV5E-9SG2D-84EHM-PAWG4-CXQPR-S7C95-YKV0Q-0ED1G-ZWXQ3-SNM91-57H40-37K6B-MA1FA-PEJW9-TZVBY-DJYTN-E8EQH-JXX7T-BJ771-F7Z8P-6AM1B-BVBYV-TE4V0-PXGTW-79HXH-0N0C1-4B1PK-0",
+      "product": "knight-errand",
+      "today": "2026-11-28",
+      "build_date": "2027-06-01",
+      "revocations": null,
+      "expect": {
+        "valid": true,
+        "reason": "valid",
+        "payload": {
+          "version": 1,
+          "kid": "test-1",
+          "license_id": "574b4550d499c810",
+          "product": "knight-errand",
+          "edition": "family",
+          "addons": [
+            "creditboss",
+            "satboss"
+          ],
+          "holder": "662acff6370b5bc3d35f0cb91156fcbd",
+          "seats": 5,
+          "issued": "2026-11-28",
+          "updates_until": "2027-11-28",
+          "expires": null,
+          "features": {
+            "max-users": "5",
+            "tier": "gold"
+          }
+        },
+        "revocations": null
+      }
+    },
+    {
+      "name": "updates_ended",
+      "note": "",
+      "key": "KE-04378-SBKEG-PK2NT-B8N8D-96E82-06PPV-K9CXM-78BB5-E9S62-VK40S-K62VB-9DHWG-42K3E-9JP8T-BMC9Q-Q6WR7-EDGQ8-RKFED-SPCAP-FYRVG-PPY3T-DFGSE-8HAVY-BT005-A4RN5-7G000-10JVB-1F0PQ-AWV5E-9SG2D-84EHM-PAWG4-CXQPR-S7C95-YKV0Q-0ED1G-ZWXQ3-SNM91-57H40-37K6B-MA1FA-PEJW9-TZVBY-DJYTN-E8EQH-JXX7T-BJ771-F7Z8P-6AM1B-BVBYV-TE4V0-PXGTW-79HXH-0N0C1-4B1PK-0",
+      "product": "knight-errand",
+      "today": "2026-11-28",
+      "build_date": "2028-01-02",
+      "revocations": null,
+      "expect": {
+        "valid": false,
+        "reason": "updates_ended",
+        "payload": {
+          "version": 1,
+          "kid": "test-1",
+          "license_id": "574b4550d499c810",
+          "product": "knight-errand",
+          "edition": "family",
+          "addons": [
+            "creditboss",
+            "satboss"
+          ],
+          "holder": "662acff6370b5bc3d35f0cb91156fcbd",
+          "seats": 5,
+          "issued": "2026-11-28",
+          "updates_until": "2027-11-28",
+          "expires": null,
+          "features": {
+            "max-users": "5",
+            "tier": "gold"
+          }
+        },
+        "revocations": null
+      }
+    },
+    {
+      "name": "addon_license",
+      "note": "edition addon unlocks nightwatchman",
+      "key": "KE-04378-SBKEG-PK379-KJZEX-54YHV-46PPV-K9CXM-78BB5-E9S62-VK40N-GP8S3-FDR0G-TVK9C-XM78X-V1EHH-PGVB1-DR000-00000-00000-00000-00000-00000-2H640-00000-01DGK-8CEGD-PYBY1-W9PEB-TRA5R-VSHVD-YF1YZ-D7H5V-S3W1P-P9T2R-C4DTC-MATTK-6MBK5-3ZJB9-1NJTJ-NN0NH-F51Q0-HT69J-4W2XS-7EDY2-BR02R-MM77W-8",
+      "product": "knight-errand",
+      "today": "2026-11-28",
+      "build_date": null,
+      "revocations": null,
+      "expect": {
+        "valid": true,
+        "reason": "valid",
+        "payload": {
+          "version": 1,
+          "kid": "test-1",
+          "license_id": "9d3397ddd293d1d9",
+          "product": "knight-errand",
+          "edition": "addon",
+          "addons": [
+            "nightwatchman"
+          ],
+          "holder": null,
+          "seats": 0,
+          "issued": "2026-11-28",
+          "updates_until": null,
+          "expires": null,
+          "features": {}
+        },
+        "revocations": null
+      }
+    },
+    {
+      "name": "empty",
+      "note": "",
+      "key": "   ",
+      "product": "knight-errand",
+      "today": "2026-11-28",
+      "build_date": null,
+      "revocations": null,
+      "expect": {
+        "valid": false,
+        "reason": "typo",
+        "payload": null,
+        "revocations": null
+      }
+    }
+  ],
+  "holder_checks": [
+    {
+      "case": "valid_family",
+      "email": "  buyer@EXAMPLE.com ",
+      "match": true
+    },
+    {
+      "case": "valid_family",
+      "email": "someone@example.com",
+      "match": false
+    },
+    {
+      "case": "valid_trial",
+      "email": "Buyer@Example.com",
+      "match": false
+    }
+  ],
+  "revocation_lists": [
+    {
+      "text": "SBREV-04378-SBKEG-PK200-0001N-2C800-00054-02M3N-EYCN7-6PHS6-22ZR7-20SRA-VCHZ3-PQCQN-KGS7V-YAZ55-YVZWQ-7JJZ8-SJBK8-D26K4-X5W7K-FW4S1-9ZD7J-4VBMQ-D5JZF-P6FW6-H569J-W94EK-A2F9Q-FEV25-76Q4H-FZHB8-0S0G1-F1JG",
+      "valid": true,
+      "sequence": 3,
+      "ids": [
+        "9002a0eaef32a735",
+        "a393085fc1c40ce1"
+      ]
+    },
+    {
+      "text": "SBREV-04378-SBKEG-PK200-00025-2C800-0002N-TB8N8-D96E8-219BD-P9A3E-WZRV9-ZPWS8-FEBRG-H0DDP-JSVZM-BXWKR-HKVGE-VAFP6-4WGDK-WKTXD-BW761-F0DTT-DQA36-MX6XG-27R3M-CXPZ1-QY3PK-JAYRM-A0G11-67N3T-0",
+      "valid": false
+    }
+  ],
+  "ed25519_rfc8032": [
+    {
+      "public_key": "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a",
+      "message": "",
+      "signature": "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b"
+    },
+    {
+      "public_key": "3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c",
+      "message": "72",
+      "signature": "92a009a9f0d4cab8720e820b5f642540a2b27b5416503f8fb3762223ebdb69da085ac1e43e15996e458f3613d0f11d8c387b2eaeb4302aeeb00d291612bb0c00"
+    }
+  ]
+}

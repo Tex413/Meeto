@@ -1,6 +1,6 @@
 ---
 title: How do I start and stop listening from a Stream Deck or MCP client?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [mcp, stream-deck, remote-control]
 applies_to: npm run mcp, local start and stop commands

@@ -1,13 +1,13 @@
 ---
 title: How do I get a recap of a meeting?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [history, summary, ai]
 applies_to: History, Summarize button
 ---
 
 ## Short answer
-Open a saved meeting in **History** and select **Summarize**. Meeteor sends the saved transcript to your AI provider with your own key and shows a recap with **Summary**, **Decisions** and **Open questions**. The recap is saved with the meeting.
+Open a saved meeting in **History** and select **Summarize**. MinutesBoss sends the saved transcript to your AI provider with your own key and shows a recap with **Summary**, **Decisions** and **Open questions**. The recap is saved with the meeting.
 
 ## Steps
 1. Make sure [your AI key is saved](configure-ai.md) in **Settings**.

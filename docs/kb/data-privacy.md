@@ -1,6 +1,6 @@
 ---
 title: Does my meeting data leave my computer?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [privacy, data, ai]
 applies_to: Settings, live meeting screen

@@ -16,7 +16,7 @@ test('a due date that is not a real calendar date is refused with a clear messag
     const r = await app.request('POST', '/todos/update', { meetingId, id: 11, due: bad }, cookie);
     assert.equal(r.status, 400, 'refused: ' + JSON.stringify(bad));
     assert.equal(r.body.error, 'bad_due');
-    assert.match(r.body.message, /not a date Meeteor can use/);
+    assert.match(r.body.message, /not a date MinutesBoss can use/);
     assert.match(r.body.message, /year-month-day/, 'says how to fix it');
   }
   assert.equal(await raw(app, cookie, meetingId), before, 'the saved to-do is unchanged');

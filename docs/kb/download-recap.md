@@ -1,6 +1,6 @@
 ---
 title: How do I download a meeting recap as a Markdown file?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [history, recap, export]
 applies_to: History, Download recap (.md)

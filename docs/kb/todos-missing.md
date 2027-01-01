@@ -1,6 +1,6 @@
 ---
 title: Why are my to-dos missing after reloading or in History?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [troubleshooting, tasks, history]
 applies_to: To-dos panel, Meeting history panel

@@ -1,6 +1,6 @@
 ---
 title: How does the consent step work before capture?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [consent, privacy, recording]
 applies_to: Consent before capture dialog, capture bar

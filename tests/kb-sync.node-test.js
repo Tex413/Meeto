@@ -115,14 +115,14 @@ test('hand-added articles keep their ids, SKU and source link; the tenant is not
   const set = loadSet();
   const [first] = set.articles;
   const agenta = fakeAgenta({
-    tenants: [{ id: 'abc123', name: 'Meeteor', inferenceMode: 'local_first' }],
+    tenants: [{ id: 'abc123', name: 'MinutesBoss', inferenceMode: 'local_first' }],
     articles: [
       {
-        id: 'hand-1', tenantId: 'abc123', title: first.title, product: 'Meeteor', version: '2.1.0', body: 'old',
+        id: 'hand-1', tenantId: 'abc123', title: first.title, product: 'MinutesBoss', version: '2.1.0', body: 'old',
         published: true, tags: [], sku: 'SKU-1', sourceUrl: 'https://example.com/help',
       },
-      { id: 'old-1', tenantId: 'abc123', title: 'Retired page', product: 'Meeteor', published: true },
-      { id: 'other-1', tenantId: 'someone-else', title: first.title, product: 'Meeteor', published: true },
+      { id: 'old-1', tenantId: 'abc123', title: 'Retired page', product: 'MinutesBoss', published: true },
+      { id: 'other-1', tenantId: 'someone-else', title: first.title, product: 'MinutesBoss', published: true },
     ],
   });
   const result = await syncKnowledge({ client: agenta.client, set });
@@ -139,9 +139,9 @@ test('hand-added articles keep their ids, SKU and source link; the tenant is not
 test('an ambiguous title match stops the sync before any article is written', async () => {
   const set = loadSet();
   const title = set.articles.at(-1).title;
-  const copy = { tenantId: 'meeteor', title, product: 'Meeteor', published: true };
+  const copy = { tenantId: 'minutesboss', title, product: 'MinutesBoss', published: true };
   const agenta = fakeAgenta({
-    tenants: [{ id: 'meeteor', name: 'Meeteor' }],
+    tenants: [{ id: 'minutesboss', name: 'MinutesBoss' }],
     articles: [{ ...copy, id: 'a' }, { ...copy, id: 'b' }],
   });
   await assert.rejects(syncKnowledge({ client: agenta.client, set }), /2 tenant articles are titled/);
@@ -150,7 +150,7 @@ test('an ambiguous title match stops the sync before any article is written', as
 
 test('--apply passes only when every reply cites the expected article, and keeps the key off public routes', async () => {
   const set = loadSet();
-  const expected = new Map(set.manifest.answerChecks.map((c) => [c.question, `meeteor-${c.expectArticle}`]));
+  const expected = new Map(set.manifest.answerChecks.map((c) => [c.question, `minutesboss-${c.expectArticle}`]));
   const good = fakeAgenta({ cite: (question) => [expected.get(question)] });
   const lines = [];
   const log = (line) => lines.push(line);
@@ -162,7 +162,7 @@ test('--apply passes only when every reply cites the expected article, and keeps
   }
   assert.equal(lines.join('\n').includes(KEY), false);
 
-  const bad = fakeAgenta({ cite: () => ['meeteor-getting-started'] });
+  const bad = fakeAgenta({ cite: () => ['minutesboss-getting-started'] });
   assert.equal(await main(['--apply'], { env: ENV, fetchFn: bad.fetchFn, log }), 1);
   const synced = await syncKnowledge({ client: bad.client, set });
   const checks = await checkAnswers({ client: bad.client, set, tenantId: synced.tenantId, ids: synced.ids });
@@ -184,7 +184,7 @@ test('a rejected request reports the route and status', async () => {
 
 test('the local check passes a good tenant and fails one where a repeat sync writes again', async (t) => {
   const set = loadSet();
-  const expected = new Map(set.manifest.answerChecks.map((c) => [c.question, `meeteor-${c.expectArticle}`]));
+  const expected = new Map(set.manifest.answerChecks.map((c) => [c.question, `minutesboss-${c.expectArticle}`]));
   const cite = (question) => [expected.get(question)];
   const verify = (fetchFn) => {
     const work = fs.mkdtempSync(path.join(testTempRoot(), 'kb-check-test-'));
@@ -253,13 +253,13 @@ test('--stage sends every article with only the service key; a repeat reuses the
   const env = { ...STAGE_ENV, AGENTA_ADMIN_KEY: KEY };
   assert.equal(await main(['--stage'], { env, fetchFn: agenta.fetchFn, log: (line) => lines.push(line) }), 0);
   for (const call of agenta.calls) {
-    assert.deepEqual([call.method, call.route, call.redirect], ['POST', '/api/lineup/tenants/meeteor/docs', 'error']);
+    assert.deepEqual([call.method, call.route, call.redirect], ['POST', '/api/lineup/tenants/minutesboss/docs', 'error']);
     assert.equal(call.headers['X-Agenta-Service-Key'], SERVICE_KEY);
     assert.equal(call.headers['X-Agenta-Admin-Key'], undefined);
   }
   const first = agenta.calls.flatMap((call) => call.body.articles.map((article) => article.id));
-  assert.deepEqual([...first].sort(), kbStems().map((stem) => `meeteor-${stem}`));
-  assert.ok(lines.includes(`Staged ${first.length} articles for tenant meeteor.`));
+  assert.deepEqual([...first].sort(), kbStems().map((stem) => `minutesboss-${stem}`));
+  assert.ok(lines.includes(`Staged ${first.length} articles for tenant minutesboss.`));
   assert.match(lines.at(-1), /operator must now approve the articles in the Sulenna console/);
   assert.equal(lines.join('\n').includes(SERVICE_KEY), false);
 
@@ -280,9 +280,9 @@ test('a rejected or unknown-tenant stage names the tenant and never shows the ke
     return error.message;
   };
   for (const status of [401, 403]) {
-    assert.match(await failure(answer(status)), /^service key rejected for tenant meeteor/);
+    assert.match(await failure(answer(status)), /^service key rejected for tenant minutesboss/);
   }
-  assert.match(await failure(answer(404)), /tenant meeteor was not found/);
+  assert.match(await failure(answer(404)), /tenant minutesboss was not found/);
   assert.match(await failure(answer(500)), /failed \(500\): bad \[key\]/);
   // Real fetch rejects this header value before connecting and quotes it in the error.
   const env = { AGENTA_URL: 'http://127.0.0.1:9', AGENTA_SERVICE_KEY: `${SERVICE_KEY}\nsecond-line` };
@@ -299,7 +299,7 @@ test('--stage is refused without a key, with a second mode or over remote http',
 
 test('--verify sends no key and lists each question that cites the wrong article', async () => {
   const { answerChecks } = loadSet().manifest;
-  const expected = new Map(answerChecks.map((c) => [c.question, `meeteor-${c.expectArticle}`]));
+  const expected = new Map(answerChecks.map((c) => [c.question, `minutesboss-${c.expectArticle}`]));
   const lines = [];
   const log = (line) => lines.push(line);
   const good = fakeAgenta({ cite: (question) => [expected.get(question)] });
@@ -307,13 +307,13 @@ test('--verify sends no key and lists each question that cites the wrong article
   assert.equal(await main(['--verify'], { env: keys, fetchFn: good.fetchFn, log }), 0);
   assert.equal(good.db.cases.length, answerChecks.length);
   for (const call of good.calls) {
-    assert.ok(call.route.startsWith('/api/public/meeteor/cases'));
+    assert.ok(call.route.startsWith('/api/public/minutesboss/cases'));
     assert.equal(call.headers['X-Agenta-Admin-Key'], undefined);
     assert.equal(call.headers['X-Agenta-Service-Key'], undefined);
   }
 
   const wrong = answerChecks[1].question;
-  const bad = fakeAgenta({ cite: (q) => [q === wrong ? 'meeteor-history' : expected.get(q)] });
+  const bad = fakeAgenta({ cite: (q) => [q === wrong ? 'minutesboss-history' : expected.get(q)] });
   lines.length = 0;
   const env = { AGENTA_URL: STAGE_ENV.AGENTA_URL };
   assert.equal(await main(['--verify'], { env, fetchFn: bad.fetchFn, log }), 1);
