@@ -53,7 +53,12 @@ test('the main screen shows the banner with an Open in History button, and tells
   const sent = [];
   const opened = [];
   const ui = browserFunctions(['esc', 'checkInterruptedMeetings', 'dismissInterruptedBanner', 'openInterruptedInHistory'], {
-    fetch(url, options) { sent.push(url); return doFetch(url, options); },
+    async fetch(url, options) {
+      sent.push(url);
+      // A slow "seen" request: the check must not finish before the server has been told.
+      if (url === '/meetings/interrupted/seen') await pause(200);
+      return doFetch(url, options);
+    },
     currentMeetingId: null, _interruptedFound: [],
     openHistory: async () => { opened.push('history'); }, loadMeetingDetail: (mid, title) => opened.push([mid, title]),
   });
