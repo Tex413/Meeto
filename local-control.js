@@ -51,16 +51,24 @@ function resolveLocalControlSettings({ env, envFileText = '', desktopMode = fals
     publicUrl: setting('PUBLIC_URL') || setting('APP_URL') || 'http://localhost',
     token: setting('LOCAL_CONTROL_TOKEN'),
     tokenlessAllowed: desktopMode || setting('LOCAL_CONTROL_ALLOW_TOKENLESS') === '1',
+    sameOriginOnly: desktopMode,
   };
 }
 
 // Fails closed: no setting can show that no proxy is in front, so running without a token has to be chosen.
-function createLocalControlGuard({ publicUrl, token = '', tokenlessAllowed = false }) {
+function createLocalControlGuard({ publicUrl, token = '', tokenlessAllowed = false, sameOriginOnly = false }) {
   const isPublicDeployment = !isLoopbackUrl(publicUrl);
+
+  // With no login, a page served from another loopback port must not pass for the app's own window.
+  function isAllowedRequest(req) {
+    if (!isDirectLocalRequest(req)) return false;
+    const { origin, host } = req.headers;
+    return !sameOriginOnly || origin === undefined || origin === `http://${host}`;
+  }
 
   // Returns null when a start/stop command may run, otherwise the refusal to send.
   function refuseCommand(req) {
-    if (!isDirectLocalRequest(req)) return { status: 403, error: 'forbidden' };
+    if (!isAllowedRequest(req)) return { status: 403, error: 'forbidden' };
     if (token) return bearerMatches(req.headers.authorization, token) ? null : { status: 401, error: 'unauthorized' };
     return tokenlessAllowed && !isPublicDeployment ? null : { status: 403, error: 'local_control_token_required' };
   }
@@ -79,7 +87,7 @@ function createLocalControlGuard({ publicUrl, token = '', tokenlessAllowed = fal
       + 'tunnel in front of this server without setting it.';
   }
 
-  return { isDirectLocalRequest, refuseCommand, startupNotice };
+  return { isDirectLocalRequest: isAllowedRequest, refuseCommand, startupNotice };
 }
 
 module.exports = { createLocalControlGuard, resolveLocalControlSettings };

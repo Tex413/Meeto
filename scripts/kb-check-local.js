@@ -31,6 +31,8 @@ function serverEnv(env, { baseUrl, dataDir, adminKey }) {
     AGENTA_ADMIN_KEY: adminKey,
     // Three syncs with their answer checks exceed the default 120 requests a minute.
     AGENTA_REQUESTS_PER_MINUTE: '2000',
+    // Three syncs open a case each, more as answer checks are added; the default is 5 an hour.
+    AGENTA_NEW_CASES_PER_IP_PER_HOUR: '100',
   };
 }
 

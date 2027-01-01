@@ -16,7 +16,7 @@ const noNetwork = async () => { throw new Error('unexpected network call'); };
 
 // Follows Agenta's id rules: lineup/docs upserts by the given id and stores it unpublished; admin/articles creates on an empty id,
 // updates a known id and answers 404 to an unknown one. `cite` picks the article id a reply cites.
-function fakeAgenta({ tenants = [], articles = [], cite = () => [] } = {}) {
+function fakeAgenta({ tenants = [], articles = [], cite = () => [], closes = () => false } = {}) {
   const db = { tenants: [...tenants], articles: [...articles], cases: [] };
   const calls = [];
   let nextId = 0;
@@ -48,13 +48,25 @@ function fakeAgenta({ tenants = [], articles = [], cite = () => [] } = {}) {
       return reply(saved);
     }
     if (route.endsWith('/cases')) {
+      // Agenta's default new-case limit; its rate limiter answers with no body.
+      if (db.cases.length >= 5) return reply(null, 429);
       db.cases.push([]);
       return reply({ id: String(db.cases.length - 1), token: 'case-token' });
     }
     const messages = db.cases[Number(route.split('/')[5])];
+    if (route.endsWith('/context')) {
+      messages.push({ role: 'system' });
+      return reply({ success: true });
+    }
     if (route.endsWith('/messages')) {
-      messages.push({ role: 'user', text: body.text }, { role: 'assistant', sources: cite(body.text) });
-      return reply({ status: 'open' });
+      if (messages.closed) return reply({ error: 'This case is closed.' }, 409);
+      // Like Agenta, the sources depend on every question asked since the context was last set.
+      messages.push({ role: 'user', text: body.text });
+      const context = messages.slice(messages.findLastIndex((m) => m.role === 'system') + 1);
+      const asked = context.filter((m) => m.role === 'user').map((m) => m.text);
+      messages.push({ role: 'assistant', sources: cite(asked.join(' ')) });
+      messages.closed = closes(body.text);
+      return reply({ status: messages.closed ? 'unresolved_no_human_available' : 'open' });
     }
     return reply({ messages });
   };
@@ -216,6 +228,7 @@ test('the throwaway server ignores inherited settings; the local check needs an 
     [env.PATH, env.AGENTA_PG_CONN, env.AGENTA_MODE, env.ASPNETCORE_URLS],
     ['p', undefined, undefined, undefined],
   );
+  assert.equal(env.AGENTA_NEW_CASES_PER_IP_PER_HOUR, '100');
   assert.deepEqual([env.AGENTA_URL, env.AGENTA_DATA_DIR, env.AGENTA_ADMIN_KEY], [ENV.AGENTA_URL, 'temp-data', KEY]);
   assert.equal(await localCheck.main([], { env: {}, log: () => {} }), 2);
 });
@@ -231,6 +244,8 @@ test('bad tenant settings, a bad article or a failing offline answer check fail 
     fs.writeFileSync(target, change(fs.readFileSync(target, 'utf8')));
   };
   edit('config/tenant.sulenna.json', (text) => text.replace('"automated_only"', '"staffed"'));
+  // Agenta refuses to create a tenant whose accent colour is too light for white button text.
+  edit('config/tenant.sulenna.json', (text) => text.replace('"#2563eb"', '"#3b82f6"'));
   edit('config/sulenna-sync.json', (text) => text.replace('"getting-started" }', '"history" }'));
   fs.writeFileSync(path.join(root, 'docs', 'kb', 'broken.md'), 'no front matter');
 
@@ -238,6 +253,7 @@ test('bad tenant settings, a bad article or a failing offline answer check fail 
   assert.equal(await main([], { root, env: {}, fetchFn: noNetwork, log: (line) => lines.push(line) }), 1);
   const output = lines.join('\n');
   assert.match(output, /supportMode must be automated_only/);
+  assert.match(output, /accentColor needs a contrast of at least 4\.5:1/);
   assert.match(output, /broken: missing front matter/);
   assert.match(output, /expects history, ranked first: getting-started/);
 });
@@ -268,6 +284,29 @@ test('--stage sends every article with only the service key; a repeat reuses the
   const repeat = agenta.calls.slice(sentBefore).flatMap((call) => call.body.articles.map((article) => article.id));
   assert.deepEqual(repeat, first);
   assert.equal(agenta.db.articles.length, first.length);
+});
+
+test('--stage splits a large help set so each request stays under Agenta\'s body limit', async (t) => {
+  const root = fs.mkdtempSync(path.join(testTempRoot(), 'kb-stage-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  for (const folder of ['config', path.join('docs', 'kb')]) {
+    fs.cpSync(path.join(ROOT, folder), path.join(root, folder), { recursive: true });
+  }
+  // Three bytes a character, so a split that counts characters instead of bytes goes over.
+  for (const stem of kbStems().slice(0, 10)) {
+    fs.appendFileSync(path.join(root, 'docs', 'kb', `${stem}.md`), `\n${'€'.repeat(4000)}\n`);
+  }
+  const agenta = fakeAgenta();
+  const lines = [];
+  const log = (line) => lines.push(line);
+  assert.equal(await main(['--stage'], { root, env: STAGE_ENV, fetchFn: agenta.fetchFn, log }), 0);
+
+  assert.ok(agenta.calls.length > 1);
+  // Kestrel's MaxRequestBodySize in Agenta's Program.cs.
+  for (const call of agenta.calls) assert.ok(Buffer.byteLength(JSON.stringify(call.body)) <= 100_000);
+  const sent = agenta.calls.flatMap((call) => call.body.articles.map((article) => article.id));
+  assert.deepEqual(sent.sort(), kbStems().map((stem) => `meeteor-${stem}`));
+  assert.ok(lines.includes(`Staged ${sent.length} articles for tenant meeteor.`));
 });
 
 test('a rejected or unknown-tenant stage names the tenant and never shows the key', async () => {
@@ -305,7 +344,7 @@ test('--verify sends no key and lists each question that cites the wrong article
   const good = fakeAgenta({ cite: (question) => [expected.get(question)] });
   const keys = { ...STAGE_ENV, AGENTA_ADMIN_KEY: KEY };
   assert.equal(await main(['--verify'], { env: keys, fetchFn: good.fetchFn, log }), 0);
-  assert.equal(good.db.cases.length, answerChecks.length);
+  assert.equal(good.db.cases.length, 1);
   for (const call of good.calls) {
     assert.ok(call.route.startsWith('/api/public/minutesboss/cases'));
     assert.equal(call.headers['X-Agenta-Admin-Key'], undefined);
@@ -320,6 +359,32 @@ test('--verify sends no key and lists each question that cites the wrong article
   const failed = lines.filter((line) => line.startsWith('FAIL'));
   assert.equal(failed.length, 1);
   assert.ok(failed[0].includes(wrong));
+});
+
+test('answer checks past one case\'s message limit, or after a closed case, open another', async () => {
+  const set = loadSet();
+  const [first] = set.manifest.answerChecks;
+  const answerChecks = Array.from({ length: 45 }, (_, n) => ({ ...first, question: `${first.question} ${n}` }));
+  const many = { ...set, manifest: { ...set.manifest, answerChecks } };
+  const run = async (agenta) => {
+    const checks = await checkAnswers({ client: agenta.client, set: many, tenantId: 'meeteor', ids: {} });
+    assert.equal(checks.length, answerChecks.length);
+    return agenta.db.cases.map((messages) => messages.filter((m) => m.role === 'user').length);
+  };
+  assert.deepEqual(await run(fakeAgenta()), [20, 20, 5]);
+  assert.deepEqual(await run(fakeAgenta({ closes: (text) => text.endsWith(' 2') })), [3, 20, 20, 2]);
+});
+
+test('a 429 says how long to wait: an hour for a new case, a minute otherwise', async () => {
+  const env = { AGENTA_URL: STAGE_ENV.AGENTA_URL };
+  const answer = (body) => async () => ({ ok: false, status: 429, json: async () => body });
+  const verify = (fetchFn) => main(['--verify'], { env, fetchFn, log: () => {} });
+  await assert.rejects(verify(answer(null)), /cases failed \(429\): no detail \(new-case rate limit: wait an hour/);
+  await assert.rejects(verify(answer({ error: 'Daily limit.' })), /Daily limit\.$/);
+  await assert.rejects(
+    main(['--apply'], { env: ENV, fetchFn: answer(null), log: () => {} }),
+    /workspace failed \(429\).*wait a minute/,
+  );
 });
 
 function testTempRoot() {
