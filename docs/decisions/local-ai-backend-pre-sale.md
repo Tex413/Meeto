@@ -234,6 +234,15 @@ Still needed (task #38080, on Thunderpeak), with the resident model loaded in LM
 Still open: the Edge run, whether `aiSuggestions` still occurs with the `type="search"` boxes, the Chrome run, and
 whether Settings stays open after the spoken question.
 
+A second attempt the same day ran on `amd-halo` (Linux), not Thunderpeak, and is **not evidence about the gate**:
+
+- Neither Edge nor Google Chrome was found, and `node scripts/lmstudio-capture.js` stopped with `LM Studio does not
+  answer at http://localhost:1234/v1`. This run needs a machine that has them.
+- `--stand-in` in Chromium (twice) and `node scripts/consent-ui-run.js` (once) stopped with `DevTools timeout:
+  Page.navigate`. Chromium rendered a `data:` page. The cause is not known; check that the page loads before relying
+  on a rehearsal there.
+- `npm test` passed, 368 of 368.
+
 ## How to check
 
 ### Docker reach retry, 2026-12-28 (task #37834)
