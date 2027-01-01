@@ -15,3 +15,4 @@ applies_to: Clear all button
 3. To empty the screen sooner, select **Clear all** (trash icon on the toolbar). There is no confirmation. Saved meetings and documents are not deleted.
 4. Check **Context**; it is kept in your browser. Edit or delete it yourself.
 5. Select **Record** for the new meeting.
+6. To-dos marked *carried from* are there because you selected **Carry chosen into this meeting**; see [recurring meetings](recurring-meetings.md).

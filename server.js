@@ -269,8 +269,7 @@ const handleConsent = consentGate.createConsentRouter({
   store: consents,
   sendJson: json,
   readBody,
-  ownsMeeting: (meetingId, userId) =>
-    !!dbGet('SELECT id FROM meetings WHERE id = ? AND user_id = ?', [meetingId, userId]),
+  ownsMeeting: meetingOwnedBy,
   getDestination: consentDestination,
   cameraEnabled: ROOM_CAMERA_ENABLED,
 });
@@ -431,7 +430,9 @@ function readRawBody(req) {
   });
 }
 function json(res, code, obj) {
-  res.writeHead(code, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+  // The desktop app has no login and its window is same-origin, so no other origin may read its replies.
+  const cors = DESKTOP_MODE ? {} : { 'Access-Control-Allow-Origin': '*' };
+  res.writeHead(code, { 'Content-Type': 'application/json', ...cors });
   res.end(JSON.stringify(obj));
 }
 
@@ -863,6 +864,9 @@ function httpsGet(url, headers = {}) {
     req.on('error', reject); req.end();
   });
 }
+function meetingOwnedBy(meetingId, userId) {
+  return !!dbGet('SELECT id FROM meetings WHERE id = ? AND user_id = ?', [meetingId, userId]);
+}
 function cacheGet(scope, category, key, meetingId) {
   const params = [scope, category, key];
   let sql = `SELECT payload, expires_at FROM intel_cache WHERE scope=? AND category=? AND key=?`;
@@ -1011,6 +1015,9 @@ const server = http.createServer(async (req, res) => {
   const url = req.url.split('?')[0];
   const skipLog = ['/auth/status', '/'].includes(url) || url.startsWith('/static');
   if (!skipLog) log(`${req.method} ${url}`);
+  // With no login, a web page in a browser on this machine could otherwise act as the user (DNS rebinding
+  // included). Checked before any route, so none can be added without it.
+  if (DESKTOP_MODE && !localControl.isDirectLocalRequest(req)) return json(res, 403, { error: 'forbidden' });
   if (req.method === 'GET' && url === '/landing') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     return res.end(fs.readFileSync(path.join(__dirname, 'landing.html'), 'utf8'));
@@ -1436,6 +1443,7 @@ const server = http.createServer(async (req, res) => {
     const category = q.get('category') || '';
     const key = q.get('key') || '';
     if (!meetingId || !category || !key) return json(res, 400, { error: 'meetingId, category, and key are required' });
+    if (!meetingOwnedBy(meetingId, userId)) return json(res, 404, { error: 'meeting not found' });
     const cached = cacheGet('meeting', category, key, meetingId);
     return json(res, 200, cached ? { cached: true, ...cached } : { cached: false });
   }
@@ -1446,6 +1454,7 @@ const server = http.createServer(async (req, res) => {
     const meetingId = parseInt(q.get('meetingId') || '0');
     const category = q.get('category') || '';
     if (!meetingId || !category) return json(res, 400, { error: 'meetingId and category are required' });
+    if (!meetingOwnedBy(meetingId, userId)) return json(res, 404, { error: 'meeting not found' });
     return json(res, 200, { entries: cacheGetAllForMeeting(meetingId, category) });
   }
 
@@ -1454,6 +1463,7 @@ const server = http.createServer(async (req, res) => {
     const body = JSON.parse(await readBody(req));
     const { meetingId, category, key, payload, ttlMs } = body;
     if (!meetingId || !category || !key || payload === undefined) return json(res, 400, { error: 'meetingId, category, key, and payload are required' });
+    if (!meetingOwnedBy(parseInt(meetingId), userId)) return json(res, 404, { error: 'meeting not found' });
     cacheSet('meeting', category, key, payload, 'web_search', ttlMs || null, parseInt(meetingId));
     return json(res, 200, { ok: true });
   }
