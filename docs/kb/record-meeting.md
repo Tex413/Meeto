@@ -11,7 +11,7 @@ applies_to: Live meeting screen
 
 ## Steps
 1. Have everyone present: nothing is captured until the [consent step](meeting-consent.md) is completed.
-2. If you need the to-dos of a meeting you ended, export them first: starting the next meeting clears the live screen.
+2. If you need the to-dos of a meeting you ended, export them first: starting the next meeting clears the live screen. Run [**Extract**](action-items.md) before **End**; it is not available afterwards.
 3. Enter a **Session title** and optional **Context**. For a meeting you hold regularly, choose its **Project** first; see [recurring meetings](recurring-meetings.md).
 4. Select **Record**.
 5. Select **Start listening**, complete **Consent before capture** and allow the microphone.

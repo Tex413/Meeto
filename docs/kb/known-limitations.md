@@ -21,3 +21,6 @@ The first spoken answer needs a voice download from the internet that can take s
 9. Text boxes and on-screen meeting text have no browser spell-check or writing suggestions, so that the text is not sent to the browser's cloud services. Those switches did not stop Microsoft Edge's AI autofill, and the later change for it is [not yet proven](data-privacy.md).
 10. **Record A/V** and **Generate transcript** need the desktop app; **Web Speech** needs Chrome. The orb is not an avatar.
 11. Pressing **Esc** in a one-line text box, such as the session title, question, action item or search box, clears what is in it.
+12. **Extract** works only while the meeting's consent is recorded, so run it before **End**. Afterwards you can only type [action items](action-items.md).
+13. A local model can be slow. In testing on one computer, a spoken answer and the cards each timed out in some runs; the app waits 2 minutes. See [LM Studio errors](lm-studio-error.md).
+14. A trial upload that is refused shows a code, **Upload failed: trial_doc_limit** or **Upload failed: trial_expired**, not a sentence. See [failed uploads](document-upload-fails.md).
