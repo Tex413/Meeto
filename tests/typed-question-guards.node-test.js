@@ -13,7 +13,7 @@ function build(app, cookie, overrides = {}) {
     fetch(url, options) { sent.push(url); return doFetch(url, options); },
     transcript_final: 'Alex will send the release notes by Friday.', listening: true, ASK_CONSENT_NOTICE,
     mayShareMeetingText: () => true, wakeWordName: () => 'Craig', setPresenceState() {},
-    meetingCompetitorContext: async () => '', addCards: items => cards.push(...items),
+    meetingCompetitors: async () => [], addCards: items => cards.push(...items),
     speakAnswer: async () => {},
     ...overrides,
   });
