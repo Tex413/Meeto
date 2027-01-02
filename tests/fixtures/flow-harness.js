@@ -84,7 +84,7 @@ const PROJECT_HELPERS = ['projectScopeValue', 'projectScopeName', 'loadProjects'
   // The live page's project helpers: what the cards and answers send about the project, and the labels they get back.
   'esc', 'fmtDay', 'liveProjectId', 'projectMinutesBoss', 'noteMemory', 'renderMemoryUsed', 'sourcesFromAnswer', 'attachCardSources', 'sourceLine', 'setStripOpen', 'loadLastTime', 'carriedLabel',
   // Owner and due date helpers used by the to-do screens.
-  'escAttr', 'todayLocal', 'fmtDue', 'dueBadge', 'todoMetaHtml', 'ownerDueText', 'ownerDueSuffix', 'renderHistoryTodos', 'saveHistoryTodoField', 'extractSystemPrompt', 'meetingDayForExtract', 'parseExtractedTodos', 'openTodosQuery', 'saveOpenTodoField', 'setTodoFilter', 'updateExtractButton'];
+  'escAttr', 'todayLocal', 'fmtDue', 'dueBadge', 'todoMetaHtml', 'ownerDueText', 'ownerDueSuffix', 'renderHistoryTodos', 'saveHistoryTodoField', 'meetingDayForExtract', 'parseExtractedTodos', 'openTodosQuery', 'saveOpenTodoField', 'setTodoFilter', 'updateExtractButton'];
 function browserFunctions(names, globals = {}) {
   const source = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const elements = new Map();
