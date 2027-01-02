@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { server, browserFunctions } = require('./fixtures/flow-harness');
+const { buildSystemPrompt } = require('../prompts');
 
 const TRANSCRIPT = 'We reviewed the release plan today. Alex will send the release notes by Friday. Jamie will schedule the customer review.';
 const ASK_CONSENT_NOTICE = 'Typed questions go to your AI provider, so they work only after the consent announcement is recorded.';
@@ -16,7 +17,7 @@ async function typedUi(app, cookie, overrides = {}) {
   ], {
     fetch(url, options) { sent.push({ url, body: options?.body ? JSON.parse(options.body) : null }); return doFetch(url, options); },
     transcript_final: TRANSCRIPT, listening: true, mayShareMeetingText: () => true, ASK_CONSENT_NOTICE,
-    wakeWordName: () => 'Craig', setPresenceState() {}, meetingCompetitorContext: async () => '',
+    wakeWordName: () => 'Craig', setPresenceState() {}, meetingCompetitors: async () => [],
     addCards: items => cards.push(...items), speakAnswer: async text => { spoken.push(text); },
     ...overrides,
   });
@@ -74,8 +75,11 @@ test('the answer uses the live transcript and uploaded documents as context', as
   await ui.context.submitTypedQuestion();
   const proxied = sent.find(call => call.url === '/proxy');
   assert.ok(proxied, 'the question went to the AI through the user\'s configured key');
-  assert.match(proxied.body.system, /RELEVANT DOCUMENT EXCERPTS[\s\S]*northern pilot ships in March/);
-  assert.match(proxied.body.system, /Alex will send the release notes by Friday\./);
+  // The page sends the meeting data only; the server builds the instructions from it with this function.
+  assert.equal(proxied.body.system, undefined);
+  const system = buildSystemPrompt(proxied.body.prompt);
+  assert.match(system, /RELEVANT DOCUMENT EXCERPTS[\s\S]*northern pilot ships in March/);
+  assert.match(system, /Alex will send the release notes by Friday\./);
   assert.equal(proxied.body.messages[0].content, 'When does the pilot ship?');
   assert.equal(cards.length, 1);
 });

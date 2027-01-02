@@ -15,6 +15,7 @@ const consentGate = require('./consent-gate');
 const { createStockTicker, normalizeSymbol } = require('./stock-ticker');
 const { extractText, rankDocumentChunks } = require('./document-context');
 const meetingTools = require('./meeting-tools');
+const { buildSystemPrompt } = require('./prompts');
 const projectMemoryLib = require('./project-memory');
 
 // ── Version / build ──────────────────────────────────────────
@@ -1023,6 +1024,12 @@ const server = http.createServer(async (req, res) => {
     return res.end(fs.readFileSync(path.join(__dirname, 'landing.html'), 'utf8'));
   }
 
+  // The licence and terms drafts the sign-in, activation and settings screens link to. Public: read before signing in.
+  if (req.method === 'GET' && (url === '/eula' || url === '/terms')) {
+    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+    return res.end(fs.readFileSync(path.join(__dirname, url === '/eula' ? 'EULA.md' : 'TERMS.md'), 'utf8'));
+  }
+
   // Serves a static file from a vendored npm package's dist directory —
   // client-side libraries we host ourselves rather than depending on a CDN
   // for our own JS (Piper TTS, MediaPipe vision). Blocks path traversal.
@@ -1030,7 +1037,8 @@ const server = http.createServer(async (req, res) => {
     if (rel.includes('..')) { res.writeHead(400); return res.end('bad path'); }
     const filePath = path.join(baseDir, rel);
     const ext = path.extname(filePath).toLowerCase();
-    const contentType = (ext === '.js' || ext === '.mjs' || ext === '.cjs') ? 'application/javascript; charset=utf-8'
+    if (ext === '.map') { res.writeHead(404); return res.end('not found'); }   // no source maps are served
+    const contentType = (ext === '.js'|| ext === '.mjs' || ext === '.cjs') ? 'application/javascript; charset=utf-8'
       : ext === '.json' ? 'application/json; charset=utf-8'
       : ext === '.wasm' ? 'application/wasm'
       : ext === '.css' ? 'text/css; charset=utf-8'
@@ -2011,6 +2019,16 @@ const server = http.createServer(async (req, res) => {
       ? (isClaudeModel ? rawModel : 'claude-sonnet-4-6')
       : (isOpenAIModel ? rawModel : 'gpt-4o');
     let body = await readBody(req);
+    // The page names its instructions instead of carrying them (prompts.js).
+    let named = null;
+    try { named = JSON.parse(body); } catch (_) { /* not JSON: the provider call below reports it */ }
+    if (named && named.prompt !== undefined) {
+      const system = buildSystemPrompt(named.prompt);
+      if (system === null) return json(res, 400, { error: 'Unknown prompt' });
+      delete named.prompt;
+      named.system = system;
+      body = JSON.stringify(named);
+    }
     // The live page may say which project this call belongs to. The standing note always goes along (it is the
     // customer's own text, like the Context box). Earlier meetings go only when the customer turned project
     // memory on and confirmed it for this provider, whatever the page asks for.

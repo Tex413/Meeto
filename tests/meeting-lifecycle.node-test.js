@@ -183,7 +183,7 @@ test('recognized wake-word question reaches configured AI, creates an answer car
     transcript_final: TRANSCRIPT,
     turnChunks: ['Craig, what did we agree about the release notes?'], turnAnswered: [],
     listening: true, mayShareMeetingText: () => true,
-    wakeWordName: () => 'Craig', setPresenceState() {}, meetingCompetitorContext: async () => '',
+    wakeWordName: () => 'Craig', setPresenceState() {}, meetingCompetitors: async () => [],
     addCards: items => cards.push(...items), speakAnswer: async answer => spoken.push(answer),
   });
   const answer = ui.context.answerDirectQuestion;

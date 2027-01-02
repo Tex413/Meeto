@@ -67,7 +67,7 @@ text and attribution with it; this list names them, it does not replace those te
 | npm | adm-zip | 0.6.1 | MIT |
 | npm | ajv | 8.20.0 | MIT |
 | npm | ajv-formats | 3.0.1 | MIT |
-| npm | argparse | 1.0.10 | MIT |
+| npm | argparse | 3.0.5 | PSF-2.0 |
 | npm | base64-js | 1.5.1 | MIT |
 | npm | bluebird | 3.4.7 | MIT |
 | npm | body-parser | 2.4.0 | MIT |
