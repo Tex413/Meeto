@@ -81,7 +81,7 @@ text and attribution with it; this list names them, it does not replace those te
 | npm | cookie-signature | 1.2.2 | MIT |
 | npm | core-util-is | 1.0.3 | MIT |
 | npm | cors | 2.8.6 | MIT |
-| npm | cross-spawn | 7.0.6 | MIT |
+| npm | cross-spawn | 7.1.2 | MIT |
 | npm | debug | 4.4.3 | MIT |
 | npm | define-data-property | 1.1.4 | MIT |
 | npm | define-properties | 1.2.1 | MIT |
@@ -136,7 +136,7 @@ text and attribution with it; this list names them, it does not replace those te
 | npm | lie | 3.3.0 | MIT |
 | npm | long | 5.3.2 | Apache-2.0 |
 | npm | lop | 0.4.2 | BSD-2-Clause |
-| npm | mammoth | 1.12.0 | BSD-2-Clause |
+| npm | mammoth | 1.13.1 | BSD-2-Clause |
 | npm | matcher | 4.0.0 | MIT |
 | npm | math-intrinsics | 1.1.0 | MIT |
 | npm | media-typer | 1.1.1 | MIT |
@@ -234,7 +234,7 @@ text and attribution with it; this list names them, it does not replace those te
 
 ## Models shipped with the installer
 
-Read from each model's Hugging Face page on 2026-12-23. The licence texts are not yet copied into the build.
+Read from each model's Hugging Face page on 2026-12-23. The Apache-2.0 text ships as `vendor/licenses/Apache-2.0.txt`.
 
 | Model | Used for | Licence |
 |---|---|---|
