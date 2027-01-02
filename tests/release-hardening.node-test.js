@@ -1,0 +1,43 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { minifyFile } = require('../scripts/minify-release');
+const { ROOT, startServer, tempDataDir } = require('./fixtures/server-harness');
+
+const read = name => fs.readFileSync(path.join(ROOT, name), 'utf8');
+
+test('minifying keeps the placeholders the server fills in, and writes no source map', () => {
+  const source = "// a private note\nfunction isDesktop() { return '__DESKTOP__' === '1'; }\n";
+  const out = minifyFile('sample.js', source);
+  assert.ok(out.includes("'__DESKTOP__'"), out);
+  assert.doesNotMatch(out, /private note|sourceMappingURL/);
+});
+
+test('every inline script of the minified pages still parses and keeps its top-level names', () => {
+  for (const name of fs.readdirSync(ROOT).filter(file => file.endsWith('.html'))) {
+    const page = minifyFile(name, read(name));
+    for (const [, attributes, code] of page.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
+      if (!code.trim() || /\bsrc=|type=["'](importmap|module|application\/)/.test(attributes)) continue;
+      assert.doesNotThrow(() => new vm.Script(code), name);
+    }
+    // Inline handlers call these by name.
+    if (name === 'index.html') assert.match(page, /function saveSettings\(/);
+  }
+});
+
+test('the licence and terms drafts are readable without signing in, and source maps are not served', async t => {
+  const server = await startServer(t, { dataDir: tempDataDir(t) });
+  for (const url of ['/eula', '/terms']) {
+    const reply = await server.send('GET', url);
+    assert.equal(reply.status, 200);
+    assert.match(reply.body, /DRAFT for attorney review/);
+  }
+  const landing = await server.send('GET', '/landing');
+  assert.match(landing.body, /MinutesBoss&trade; is a trademark of Bandera Pass Labs/);
+  const map = await server.send('GET', '/vendor/onnxruntime-web/ort.min.js.map');
+  assert.equal(map.status, 404);
+});

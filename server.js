@@ -1038,7 +1038,7 @@ const server = http.createServer(async (req, res) => {
     const filePath = path.join(baseDir, rel);
     const ext = path.extname(filePath).toLowerCase();
     if (ext === '.map') { res.writeHead(404); return res.end('not found'); }   // no source maps are served
-    const contentType = (ext === '.js'|| ext === '.mjs' || ext === '.cjs') ? 'application/javascript; charset=utf-8'
+    const contentType = (ext === '.js' || ext === '.mjs' || ext === '.cjs') ? 'application/javascript; charset=utf-8'
       : ext === '.json' ? 'application/json; charset=utf-8'
       : ext === '.wasm' ? 'application/wasm'
       : ext === '.css' ? 'text/css; charset=utf-8'
