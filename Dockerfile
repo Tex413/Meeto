@@ -20,6 +20,12 @@ COPY --from=build /app/build-min/ ./
 COPY vendor/ vendor/
 COPY *.vbs .gitignore LICENSE NOTICE.md THIRD_PARTY_NOTICES.md EULA.md TERMS.md PRIVACY.md ./
 
+# Fail the image build if the customer-facing legal files or minified entry point are missing.
+RUN test -s server.js && test -s LICENSE && test -s NOTICE.md \
+    && test -s THIRD_PARTY_NOTICES.md && test -s EULA.md \
+    && test -s TERMS.md && test -s PRIVACY.md \
+    && test ! -e scripts/minify-release.js && test ! -e build-min
+
 # Persistent data lives in a mounted volume
 ENV DATA_DIR=/app/data
 ENV NODE_ENV=production

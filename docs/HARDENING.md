@@ -9,12 +9,12 @@ runs on a customer's machine can be studied.
 ## Status
 
 Checked on 2027-01-01 against `npm run dist:dir` output: the server run from the packed `app.asar`, its pages
-driven in headless Edge.
+driven in headless Edge. The Docker checks were retried on 2027-01-02.
 
 | Item | State | Evidence and limits |
 |---|---|---|
 | First-party JavaScript, inline scripts and styles minified | On | `scripts/minify-release.js`, run by electron-builder's `beforePack`. Packed `server.js` is 82450 bytes against 132172 in source, `index.html` 219307 against 292374. The sign-in, landing, activation and Settings screens load with no page errors. HTML markup is not minified. |
-| Same, in the Docker image | Tried and failed | The `Dockerfile` is configured to copy minified output. An earlier `npm run docker:build` stopped in `npm ci` with `EIO: i/o error, write`, and the daemon dropped the connection. On 2027-01-01, `quiet npm run docker:build` stopped at the buildx lock (`Access is denied`); `docker version` could not reach the daemon and `docker-up` reported sandbox pipe denial. The final stage's file set, laid out outside Docker, starts and serves `/`, `/landing`, `/eula` and `/terms`. The current image has not been inspected. |
+| Same, in the Docker image | Tried and failed | The `Dockerfile` copies minified output and now fails the build if the minified entry point or legal files are absent. An earlier `npm run docker:build` stopped in `npm ci` with `EIO: i/o error, write`, and the daemon dropped the connection. On 2027-01-01 and again on 2027-01-02, `quiet npm run docker:build` stopped at the buildx lock (`Access is denied`). On 2027-01-02, neither local Docker context could reach a daemon, `docker-up` reported sandbox pipe denial, `nucssh` refused the remote host without softBoss host classification, and WSL reported access denied. The final stage's file set, laid out outside Docker, starts and serves `/`, `/landing`, `/eula` and `/terms`. The current image has not been inspected. |
 | No source maps shipped or served | On | `app.asar` holds 0 `.map` files; `/vendor/onnxruntime-web/ort.min.js.map` answers 404. |
 | AI prompts out of client code | On | The page sends a prompt name and data; `prompts.js` builds the instructions on the server, and an unknown name answers 400. The installer runs that server on the customer's machine, so its prompts are there, minified. |
 | No keys in client code | On | Provider keys are the customer's own, held by the server; the page is told only whether one is saved. |
