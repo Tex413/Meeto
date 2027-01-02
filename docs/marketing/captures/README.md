@@ -42,7 +42,7 @@ owner has not yet confirmed the new voice, and publishing the recording is the o
   only silence before the question was left out. Cloud timing may differ.
 - **To-dos were typed**, not extracted by the AI.
 - **The consent wording is a draft** and says so on screen ("not approved by counsel").
-- **The screen says MinutesBoss.** The rename to Verbatimely is task #22547; capture again after it.
+- **The screen says Meetintel**, the name before MinutesBoss (2026-12-23). Capture again before publishing any of these.
 
 ## How the recording was made
 

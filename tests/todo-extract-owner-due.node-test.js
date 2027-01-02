@@ -11,15 +11,13 @@ async function extractWith(t, reply) {
   const cookie = await app.register();
   await app.request('POST', '/user/settings', { provider: 'openai', openaiKey: 'sk-flow-valid', model: 'gpt-4o-mini' }, cookie);
   const meeting = (await app.request('POST', '/meeting/start', { title: 'Release review' }, cookie)).body;
-  const writes = [];
-  const doFetch = app.fetch(cookie);
   const ui = browserFunctions(['esc', 'addTodo', 'renderTodos', 'saveTodosToDb', 'aiExtractTodos'], {
-    fetch(url, options) { const result = doFetch(url, options); if (url === '/meeting/todos') writes.push(result); return result; },
+    fetch: app.fetch(cookie),
     currentMeetingId: meeting.id, meetingStartedIso: '2026-03-02T09:00:00', todos: [], transcript_final: TRANSCRIPT,
     mayShareMeetingText: () => true, wordCount: value => value.trim().split(/\s+/).filter(Boolean).length,
   });
   await ui.context.aiExtractTodos();
-  await Promise.all(writes);
+  await ui.context.saveTodosToDb.last; // saves go out one at a time
   const stored = JSON.parse((await app.request('GET', `/meeting/${meeting.id}`, undefined, cookie)).body.meeting.todos);
   return { app, ui, stored };
 }
@@ -64,6 +62,25 @@ test('a malformed owner or date from the AI is dropped and never saved; the to-d
     ['Review the contract', '', ''],
     ['File the report', 'Dana', '2026-03-09'],
   ]);
+});
+
+test('a save that is slow to arrive cannot overwrite a newer to-do list', async () => {
+  let stored = [];
+  let calls = 0;
+  const ui = browserFunctions(['addTodo', 'renderTodos', 'saveTodosToDb'], {
+    currentMeetingId: 1, todos: [],
+    async fetch(url, options) {
+      const list = JSON.parse(JSON.parse(options.body).todos);
+      await new Promise(resolve => setTimeout(resolve, calls++ === 0 ? 30 : 0));
+      stored = list.map(item => item.text);
+      return { json: async () => ({}) };
+    },
+  });
+  ui.context.addTodo('Send the quote');
+  ui.context.addTodo('Book the venue');
+  await ui.context.saveTodosToDb();
+  await new Promise(resolve => setTimeout(resolve, 60)); // lets a save that was not waited for land
+  assert.deepEqual(stored, ['Send the quote', 'Book the venue']);
 });
 
 test('an older reply that is just a list of sentences still adds to-dos with blank owner and date', async t => {

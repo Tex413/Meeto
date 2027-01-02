@@ -67,7 +67,7 @@ A sign-in lasts no more than 8 hours in the browser, and a server restart signs 
 3. Open the link in the email within 1 hour.
 4. Under **Set a new password**, enter at least 6 characters twice and select **Set new password**.
 
-If no email arrives, ask your administrator. A server without mail settings does not send email; the administrator can give you the link another way. **Enter your email address.** means the box was empty. **The reset request could not be completed** means the app could not take the request: check that Meeteor is running, then try again.
+If no email arrives, ask your administrator. A server without mail settings does not send email; the administrator can give you the link another way. **Enter your email address.** means the box was empty. **The reset request could not be completed** means the app could not take the request: check that MinutesBoss is running, then try again.
 
 ### Sign out
 
