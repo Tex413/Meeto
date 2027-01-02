@@ -2916,16 +2916,6 @@ function meetingDayForExtract() {
   return started.getFullYear() + '-' + String(started.getMonth() + 1).padStart(2, '0') + '-' + String(started.getDate()).padStart(2, '0');
 }
 
-function extractSystemPrompt() {
-  const day = meetingDayForExtract();
-  const weekday = new Date(day + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long' });
-  return 'Extract action items and to-dos from this meeting transcript. Return ONLY a JSON array of objects, no markdown and no explanation. '
-    + 'Each object is {"text": "...", "owner": "...", "due": "YYYY-MM-DD"}. "text" is one clear, concise action item starting with a verb. '
-    + '"owner" is the person who said they would do it or was clearly given it, as they were named (a first name is fine); use "" when nobody was clearly named. Never guess an owner. '
-    + '"due" is a date only when a deadline was clearly said, written as YYYY-MM-DD. The meeting took place on ' + day + ' (' + weekday + '): work out words like "Friday" or "next week" from that date, taking the first such day after the meeting. Use "" when no deadline was said. Never guess a date. '
-    + 'If no clear action items exist, return []. Example: [{"text":"Send the quote to the customer","owner":"Sam","due":"' + day + '"},{"text":"Schedule the Phase 1 kickoff","owner":"","due":""}]';
-}
-
 // Reads the AI's list. Each item needs text; an owner that is not short text, or a due date that is not a real
 // calendar date, is dropped (the item is kept without it). Plain strings from an older reply still work.
 function parseExtractedTodos(json) {
@@ -2965,7 +2955,7 @@ async function aiExtractTodos() {
       body: JSON.stringify({
         model: 'claude-sonnet-4-20250514',
         max_tokens: 900, minutesboss: projectMinutesBoss({ memory: false }),
-        system: extractSystemPrompt(),
+        prompt: { kind: 'todos', day: meetingDayForExtract() },
         messages: [{ role: 'user', content: 'Transcript:\n\n' + transcript.split(' ').slice(-400).join(' ') }]
       })
     });
@@ -4096,7 +4086,7 @@ async function extractEntities(recentText) {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model: 'claude-sonnet-4-20250514', max_tokens: 150,
-        system: 'Extract company or organization names mentioned in this meeting excerpt that a board member might want competitive intelligence on (competitors, partners, vendors). Return ONLY a JSON array of names, e.g. ["Exxon","Chevron"]. If none, return [].',
+        prompt: { kind: 'entities' },
         messages: [{ role: 'user', content: recentText }]
       })
     });
@@ -4128,7 +4118,7 @@ async function researchEntity(entity) {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model: 'claude-sonnet-4-20250514', max_tokens: 400,
-        system: 'You are researching a company for a board member during a live meeting. Search for recent news, financial performance, or competitive positioning. Respond with a 2-3 sentence summary, board-relevant, no markdown.',
+        prompt: { kind: 'research' },
         messages: [{ role: 'user', content: `What's the latest on ${entity}?` }],
         tools: [{ type: 'web_search_20250305', name: 'web_search' }]
       })
@@ -4153,15 +4143,13 @@ async function researchEntity(entity) {
 
 // Folded into answerDirectQuestion()'s context — same "researched, handy for
 // an appropriate injection point" idea as the live ticker, but meeting-scoped.
-async function meetingCompetitorContext() {
-  if (!currentMeetingId) return '';
+async function meetingCompetitors() {
+  if (!currentMeetingId) return [];
   try {
     const cr = await fetch(`/api/meeting-cache/all?meetingId=${currentMeetingId}&category=competitor`);
     const cd = await cr.json();
-    const entries = Object.entries(cd.entries || {});
-    if (!entries.length) return '';
-    return '\n\nCOMPETITOR RESEARCH GATHERED THIS MEETING:\n' + entries.map(([name, v]) => `${name}: ${v.summary}`).join('\n');
-  } catch(e) { return ''; }
+    return Object.entries(cd.entries || {}).map(([name, v]) => ({ name, summary: v.summary }));
+  } catch(e) { return []; }
 }
 
 function showSuggestion(entity, summary) {
@@ -4198,34 +4186,27 @@ async function answerDirectQuestion(question, options = {}) {
   setPresenceState('thinking');
   const ctx = document.getElementById('ctx').value.trim();
 
-  let ragContext = '';
+  let excerpts = [];
   try {
     const sr = await fetch('/documents/search', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ query: question, topK: 4 })
     });
     const sd = await sr.json();
-    if (sd.chunks && sd.chunks.length) {
-      ragContext = '\n\nRELEVANT DOCUMENT EXCERPTS (use these for specific facts, specs, and details):\n' +
-        sd.chunks.map(c => `[${c.docName}]\n${c.text}`).join('\n\n---\n\n');
-    }
+    excerpts = sd.chunks || [];
   } catch(e) { /* non-fatal */ }
 
-  let intelContext = '';
+  let intel = null;
   try {
     const ir = await fetch('/api/intel-snapshot');
     const id = await ir.json();
-    if (id.text) intelContext = '\n\nLIVE MARKET DATA (current as of ' + id.asOf + ' — use these exact figures if relevant, do not estimate):\n' + id.text;
+    if (id.text) intel = { text: id.text, asOf: id.asOf };
   } catch(e) { /* non-fatal */ }
 
-  const system = `You are ${wakeWordName()}, a virtual board member sitting in on this live meeting. You were just addressed by name and asked a direct question — answer it now.
-
-${ctx ? 'CONTEXT:\n' + ctx : ''}${ragContext}${intelContext}${await meetingCompetitorContext()}
-
-RECENT MEETING TRANSCRIPT (discussion already heard; use this to answer questions about decisions):
-${transcript_final.slice(-4000)}
-
-Answer in 1-3 short sentences, conversationally — this will be read aloud, so no markdown, no bullet points, no code blocks. When using a document for a fact, name that document in the answer. If you don't have enough information to answer confidently, say so briefly rather than guessing.`;
+  const prompt = {
+    kind: 'answer', name: wakeWordName(), context: ctx, excerpts, intel,
+    competitors: await meetingCompetitors(), transcript: transcript_final.slice(-4000),
+  };
 
   let answer;
   let answerSources = [];
@@ -4234,7 +4215,7 @@ Answer in 1-3 short sentences, conversationally — this will be read aloud, so 
     const resp = await fetch('/proxy', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: 'claude-sonnet-4-20250514', max_tokens: 300, system, minutesboss: projectMinutesBoss(),
+        model: 'claude-sonnet-4-20250514', max_tokens: 300, prompt, minutesboss: projectMinutesBoss(),
         messages: [{ role: 'user', content: question }]
       })
     });
@@ -4452,86 +4433,39 @@ async function maybeAnalyze() {
   const ctx = document.getElementById('ctx').value.trim();
   const recent = transcript_final.trim().split(' ').slice(-200).join(' ');
 
-  let ragContext = '';
+  let excerpts = [];
   try {
     const sr = await fetch('/documents/search', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ query: recent, topK: 4 })
     });
     const sd = await sr.json();
-    if (sd.chunks && sd.chunks.length) {
-      ragContext = '\n\nRELEVANT DOCUMENT EXCERPTS (use these for specific facts, specs, and details):\n' +
-        sd.chunks.map(c => `[${c.docName}]\n${c.text}`).join('\n\n---\n\n');
-    }
+    excerpts = sd.chunks || [];
   } catch(e) { /* non-fatal */ }
 
   // Live boardroom ticker (saved stock symbol + EIA commodity prices) — cache-only read,
   // no network round-trip here, so this doesn't slow down the analysis cycle.
-  let intelContext = '';
+  let intel = null;
   try {
     const ir = await fetch('/api/intel-snapshot');
     const id = await ir.json();
-    const stock = _userSettings.stockSymbol ? _userSettings.stockSymbol + ' stock or ' : '';
-    if (id.text) intelContext = '\n\nLIVE MARKET DATA (current as of ' + id.asOf + ' — use these exact figures if asked about ' + stock + 'commodity prices, do not estimate):\n' + id.text;
+    if (id.text) intel = { text: id.text, asOf: id.asOf };
   } catch(e) { /* non-fatal */ }
 
   // Fire-and-forget: notices competitor mentions and researches them in the
   // background (see extractEntities/researchEntity above) — doesn't delay cards.
   extractEntities(recent);
 
-  const tersePrompt = terseLevel === 1
-    ? 'TERSE: title only, body = one phrase or key term. No sentences.'
-    : terseLevel === 2
-    ? 'BALANCED: body = 1-2 short sentences. Key facts only, no padding.'
-    : 'DETAILED: go as deep as the question demands. If code/syntax was asked for, include working code. If a concept needs steps, list them. If an example helps, give one. No artificial length limit.';
-
-  const bodyInstruction = terseLevel === 1
-    ? 'one phrase or key term only'
-    : terseLevel === 2
-    ? '1-2 short sentences with the key fact'
-    : 'full answer — include code blocks with ```lang syntax if code was requested, numbered steps if procedural, specific values/names/syntax where relevant. Match the depth the conversation demands.';
-
   const maxTokens = terseLevel === 3 ? 2000 : 800;
-
-  const factCheckAddendum = speakerMode === 'factcheck' ? `
-FACT-CHECK MODE: You are reviewing STATEMENTS MADE BY THE USER (the consultant). Your job is to:
-- Flag anything technically inaccurate, imprecise, or incomplete with a card tagged "fact-check"
-- Confirm things that are correct with a brief affirmation only if they're non-obvious
-- If everything said is accurate, return []
-- Be direct — "Incorrect: X is actually Y" or "Imprecise: should clarify Z"
-` : '';
 
   // Titles already on screen, so the model can extend a related card instead of duplicating.
   const existingTitles = [...document.querySelectorAll('#cards .card')]
     .map(el => el.querySelector('.card-title')?.textContent?.trim())
     .filter(Boolean);
-  const existingBlock = existingTitles.length
-    ? '\n\nCARDS ALREADY ON SCREEN (titles):\n' + existingTitles.map(t => '- ' + t).join('\n') +
-      '\nIf a new insight closely relates to one of these (same system, service family, or topic — e.g. another AWS storage detail belongs with an existing "S3 buckets" card), DO NOT make a new card. Instead return it with an "appendTo" field set to that exact existing title, and put only the new information in "body".'
-    : '';
-
-  const system = `You are a real-time meeting intelligence assistant surfacing insight cards during a live technical conversation.${factCheckAddendum}
-
-${ctx ? 'CONTEXT:\n' + ctx : ''}${ragContext}${intelContext}${existingBlock}
-
-RULES:
-- Only generate cards for topics actually mentioned in the recent transcript
-- If the speaker asked for code, syntax, or an example — PROVIDE IT in the card body. Do not say "see documentation". Write the actual code.
-- If the speaker asked "how do you do X" — answer it directly, step by step if needed
-- If the topic is trivial or off-topic (sports scores, small talk), return []
-- The user is a senior technical consultant — skip basics, give precision
-- Prefer extending an existing card (via "appendTo") over creating a near-duplicate; only make a new card for a genuinely new topic
-
-TERSENESS LEVEL: ${tersePrompt}
-
-CARD FORMAT — return ONLY a valid JSON array, no markdown fences, no explanation outside the JSON:
-[{"tag":"foundry|nog|technical|talking-point|general|action-item","title":"max 6 words","body":"${bodyInstruction}","appendTo":"(optional) exact title of an existing card to extend instead of creating a new one"}]
-
-Omit "appendTo" entirely for brand-new topics. Use tag "action-item" when someone commits to a task, follow-up, or next step (e.g. "I'll send that over", "let's schedule a call", "we need to follow up on X"). The title should be the action as a verb phrase.
-
-For code in body, use: \n\`\`\`python\ncode here\n\`\`\`
-For multiple cards keep them focused — better one deep card than three shallow ones.
-If nothing noteworthy, return [].`;
+  const prompt = {
+    kind: 'cards', context: ctx, excerpts, intel, stockSymbol: _userSettings.stockSymbol, existingTitles,
+    terseLevel, factCheck: speakerMode === 'factcheck',
+  };
 
   if (!mayShareMeetingText()) { removeThinking(); analysisRunning = false; return; }
   try {
@@ -4541,7 +4475,7 @@ If nothing noteworthy, return [].`;
       body: JSON.stringify({
         model: 'claude-sonnet-4-20250514',
         max_tokens: maxTokens, minutesboss: projectMinutesBoss(),
-        system,
+        prompt,
         messages: [{role:'user', content:'Recent transcript (~200 words):\n\n"' + recent + '"\n\nSurface relevant insight cards.'}]
       })
     });
