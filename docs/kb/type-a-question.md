@@ -1,6 +1,6 @@
 ---
-title: How do I type a question to Meeteor?
-product: Meeteor
+title: How do I type a question to MinutesBoss?
+product: MinutesBoss
 version: 2.1.0
 tags: [questions, typed]
 applies_to: Question box under the insight cards

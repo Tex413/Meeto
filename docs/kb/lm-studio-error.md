@@ -1,6 +1,6 @@
 ---
 title: How do I fix a "Local AI (LM Studio) error"?
-product: Meeteor
+product: MinutesBoss
 version: 2.1.0
 tags: [troubleshooting, lm-studio, local]
 applies_to: Error card, question box, Test AI
@@ -16,4 +16,4 @@ The message after **LM Studio:** says what failed: the server cannot be reached,
 4. **the request failed with HTTP** a number: read the reason in brackets; check that the configured model is the one loaded.
 5. **the request timed out**: the app waits 2 minutes. Ask your administrator about a smaller or faster model, then try again.
 6. **used the whole reply limit without answering** or **the reply had no text**: try again; if it repeats, ask your administrator to load a different model.
-7. Select **Debug log**, then **Test AI**, to confirm the fix. After changing the server settings, the administrator must restart Meeteor.
+7. Select **Debug log**, then **Test AI**, to confirm the fix. After changing the server settings, the administrator must restart MinutesBoss.

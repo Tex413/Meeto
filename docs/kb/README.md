@@ -19,7 +19,7 @@ This file is an index. It is not a knowledge article.
 - [What are the free trial limits, and is my data deleted?](free-trial.md)
 - [How do I buy and activate a license?](activate-license.md)
 - [How do I set up and test the AI provider?](configure-ai.md)
-- [How do I switch Meeteor to a local model with LM Studio?](use-lm-studio.md)
+- [How do I switch MinutesBoss to a local model with LM Studio?](use-lm-studio.md)
 
 ### Main tasks
 
