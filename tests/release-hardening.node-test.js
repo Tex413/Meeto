@@ -42,9 +42,10 @@ test('the Docker image build checks its shipped legal files and minified entry p
   const dockerfile = read('Dockerfile');
   assert.match(dockerfile, /COPY --from=build \/app\/build-min\/ \.\//);
   for (const name of ['server.js', 'LICENSE', 'NOTICE.md', 'THIRD_PARTY_NOTICES.md',
-    'EULA.md', 'TERMS.md', 'PRIVACY.md']) {
+    'EULA.md', 'TERMS.md', 'PRIVACY.md', 'DOCKER_THIRD_PARTY_PACKAGES.txt']) {
     assert.match(dockerfile, new RegExp(`test -s ${name.replace('.', '\\.')}\\b`));
   }
+  assert.match(dockerfile, /dpkg-query -W .*DOCKER_THIRD_PARTY_PACKAGES\.txt/);
   assert.match(dockerfile, /test ! -e scripts\/minify-release\.js/);
 });
 
