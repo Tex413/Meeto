@@ -21,14 +21,14 @@ driven in headless Edge.
 | Price and entitlement rules on the server | On | Trial time and licence checks are decided in `server.js` and `license.js` (`tests/license.node-test.js`). In the installer these run on the customer's machine. |
 | Licence key signed and verified offline | On | Ed25519 format 1 keys (`vendor/softboss-license`). |
 | Developer tools off in the installed app | On | `devTools: !app.isPackaged` in `main.js`. Not exercised in a window: that would open one on the owner's PC. |
-| Copyright notice, licence and terms links | On | Seen on sign-in, landing, activation and Settings from the packed build; `/eula` and `/terms` serve the drafts. |
+| Copyright notice, licence and terms links | On | Seen on sign-in, landing, activation and Settings from the packed build; `/eula`, `/terms` and `/privacy` serve marked drafts. `quiet node --test tests/release-hardening.node-test.js` passed the live-server route and notice check. |
 | Licence texts survive the build | On, with a gap | The installer holds the notices, the drafts, `LICENSE.electron.txt`, `LICENSES.chromium.html` and `vendor/licenses/`. Some npm packages come without a licence file; `THIRD_PARTY_NOTICES.md` names them. |
 | Obfuscation | Not applicable | The kit applies it to one or two client modules worth protecting. The valuable text (prompts) is on the server, and the licence check rests on the key signature. |
 | Code signing of the installer | Tried and failed | The build reports `no code signing certificate configured, signing is skipped`. A certificate is an owner purchase, not decided. |
 | Encrypted `app.asar` | Not applicable | asar is an archive, not protection. |
-| Privacy page | On, draft level | The links point to the data-handling section of the landing page. A privacy policy is not written: not decided yet. |
+| Privacy page | On, draft level | Footer links open `/privacy`, a clearly marked data-handling draft. Legal commitments remain not decided yet. The landing page also has a data-handling section. |
 
 ## Open checks before a release
 
-1. `npm run docker:build` on a working Docker host, then start the container and open `/`, `/eula` and `/terms`.
+1. `npm run docker:build` on a working Docker host, then start the container and open `/`, `/eula`, `/terms` and `/privacy`.
 2. `npm run installer` (fetches the speech models), install, and capture a meeting in the installed app.

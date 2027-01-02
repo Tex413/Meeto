@@ -1024,10 +1024,11 @@ const server = http.createServer(async (req, res) => {
     return res.end(fs.readFileSync(path.join(__dirname, 'landing.html'), 'utf8'));
   }
 
-  // The licence and terms drafts the sign-in, activation and settings screens link to. Public: read before signing in.
-  if (req.method === 'GET' && (url === '/eula' || url === '/terms')) {
+  // Legal drafts and data handling details must be readable before signing in.
+  if (req.method === 'GET' && (url === '/eula' || url === '/terms' || url === '/privacy')) {
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
-    return res.end(fs.readFileSync(path.join(__dirname, url === '/eula' ? 'EULA.md' : 'TERMS.md'), 'utf8'));
+    const document = { '/eula': 'EULA.md', '/terms': 'TERMS.md', '/privacy': 'PRIVACY.md' }[url];
+    return res.end(fs.readFileSync(path.join(__dirname, document), 'utf8'));
   }
 
   // Serves a static file from a vendored npm package's dist directory —

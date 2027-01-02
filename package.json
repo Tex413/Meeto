@@ -83,6 +83,7 @@
       "THIRD_PARTY_NOTICES.md",
       "EULA.md",
       "TERMS.md",
+      "PRIVACY.md",
       "node_modules/**/{LICENSE,LICENCE,license,licence,NOTICE,COPYING}*.md",
       "!scripts/**",
       "!*.{js,html}",
