@@ -262,6 +262,10 @@ These are not in the table above because they are not production npm dependencie
 | FFmpeg (part of Electron) | Windows installer | LGPL-2.1-or-later |
 | Node.js 24 and the Debian packages of the `node:24-slim` image | Docker image | MIT for Node.js; each Debian package under its own licence, in `/usr/share/doc` in the image |
 
+The Docker build also writes `DOCKER_THIRD_PARTY_PACKAGES.txt` into the image from `dpkg-query` so the
+exact Debian package names and versions shipped with that image can be inspected alongside their
+copyright files in `/usr/share/doc`. The image-specific inventory must be checked before release.
+
 ## Licence texts
 
 `vendor/licenses/` carries the Apache-2.0, LGPL-3.0 and GPL-3.0 texts (LGPL-3.0 adds to GPL-3.0, so both ship
