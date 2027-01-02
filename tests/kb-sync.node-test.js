@@ -305,8 +305,8 @@ test('--stage splits a large help set so each request stays under Agenta\'s body
   // Kestrel's MaxRequestBodySize in Agenta's Program.cs.
   for (const call of agenta.calls) assert.ok(Buffer.byteLength(JSON.stringify(call.body)) <= 100_000);
   const sent = agenta.calls.flatMap((call) => call.body.articles.map((article) => article.id));
-  assert.deepEqual(sent.sort(), kbStems().map((stem) => `meeteor-${stem}`));
-  assert.ok(lines.includes(`Staged ${sent.length} articles for tenant meeteor.`));
+  assert.deepEqual(sent.sort(), kbStems().map((stem) => `minutesboss-${stem}`));
+  assert.ok(lines.includes(`Staged ${sent.length} articles for tenant minutesboss.`));
 });
 
 test('a rejected or unknown-tenant stage names the tenant and never shows the key', async () => {
