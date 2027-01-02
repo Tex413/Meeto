@@ -18,7 +18,7 @@ RUN npm ci --omit=dev
 # Copy the minified app, the license verifier, the icon font and the legal notices
 COPY --from=build /app/build-min/ ./
 COPY vendor/ vendor/
-COPY *.vbs .gitignore LICENSE NOTICE.md THIRD_PARTY_NOTICES.md EULA.md TERMS.md ./
+COPY *.vbs .gitignore LICENSE NOTICE.md THIRD_PARTY_NOTICES.md EULA.md TERMS.md PRIVACY.md ./
 
 # Persistent data lives in a mounted volume
 ENV DATA_DIR=/app/data
