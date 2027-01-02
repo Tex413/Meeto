@@ -40,13 +40,14 @@ test('every production package in the lock file is in the third-party notices at
 
 test('the licence and terms drafts are readable without signing in, and source maps are not served', async t => {
   const server = await startServer(t, { dataDir: tempDataDir(t) });
-  for (const url of ['/eula', '/terms']) {
+  for (const url of ['/eula', '/terms', '/privacy']) {
     const reply = await server.send('GET', url);
     assert.equal(reply.status, 200);
     assert.match(reply.body, /DRAFT for attorney review/);
   }
   const landing = await server.send('GET', '/landing');
   assert.match(landing.body, /MinutesBoss&trade; is a trademark of Bandera Pass Labs/);
+  assert.match(landing.body, /href="\/privacy"/);
   const map = await server.send('GET', '/vendor/onnxruntime-web/ort.min.js.map');
   assert.equal(map.status, 404);
 });
