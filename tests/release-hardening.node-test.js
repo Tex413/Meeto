@@ -38,6 +38,16 @@ test('every production package in the lock file is in the third-party notices at
   assert.deepEqual(missing, []);
 });
 
+test('the Docker image build checks its shipped legal files and minified entry point', () => {
+  const dockerfile = read('Dockerfile');
+  assert.match(dockerfile, /COPY --from=build \/app\/build-min\/ \.\//);
+  for (const name of ['server.js', 'LICENSE', 'NOTICE.md', 'THIRD_PARTY_NOTICES.md',
+    'EULA.md', 'TERMS.md', 'PRIVACY.md']) {
+    assert.match(dockerfile, new RegExp(`test -s ${name.replace('.', '\\.')}\\b`));
+  }
+  assert.match(dockerfile, /test ! -e scripts\/minify-release\.js/);
+});
+
 test('legal drafts are readable without signing in, and source maps are not served', async t => {
   const server = await startServer(t, { dataDir: tempDataDir(t) });
   for (const url of ['/eula', '/terms', '/privacy']) {
