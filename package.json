@@ -52,7 +52,7 @@
     },
     "js-yaml": "^4.3.3",
     "plist": "^5.2.2",
-    "tar": "^8.1.12"
+    "tar": "^8.2.5"
   },
   "build": {
     "appId": "com.banderapasslabs.minutesboss",
