@@ -47,7 +47,7 @@ async function cacheKeys(server, headers, meetingId) {
 // Read from the database file: the API answers 404 for a deleted meeting, whether or not rows remain.
 async function cacheRowCount(dataDir, meetingId) {
   const SQL = await initSqlJs();
-  const db = new SQL.Database(fs.readFileSync(path.join(dataDir, 'meetintel.sqlite')));
+  const db = new SQL.Database(fs.readFileSync(path.join(dataDir, 'minutesboss.sqlite')));
   try {
     return db.exec('SELECT COUNT(*) FROM intel_cache WHERE meeting_id = ?', [meetingId])[0].values[0][0];
   } finally {
