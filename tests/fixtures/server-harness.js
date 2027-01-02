@@ -11,7 +11,7 @@ const ROOT = path.join(__dirname, '..', '..');
 const PRELOAD = path.join(__dirname, 'server-preload.js');
 const INHERITED_SETTINGS = [
   'PUBLIC_URL', 'APP_URL', 'LOCAL_CONTROL_TOKEN', 'LOCAL_CONTROL_ALLOW_TOKENLESS', 'DESKTOP_MODE', 'DESKTOP_DEV',
-  'DATA_DIR', 'PORT',
+  'DATA_DIR', 'PORT', 'LM_STUDIO_URL', 'LM_STUDIO_MODEL',
 ];
 
 function freePort() {
@@ -57,20 +57,22 @@ function send(port, method, url, { headers = {}, body } = {}) {
   });
 }
 
+const PORT_ATTEMPTS = 5;
+
 // Starts the real server.js against an isolated data directory and stops it when the test ends.
+// A chosen port can be taken before the server binds it, so another is tried; a PORT in env is kept.
 async function startServer(t, { dataDir, env = {}, pickPort = freePort }) {
-  // Another test can take a picked port before the server listens on it. A port the caller chose is not retried.
   for (let attempt = 1; ; attempt += 1) {
     const port = await pickPort();
     try {
-      return await launch(t, { dataDir, env, port });
-    } catch (err) {
-      if (env.PORT || attempt === 3 || !err.message.includes('EADDRINUSE')) throw err;
+      return await startOnPort(dataDir, port, env);
+    } catch (e) {
+      if (env.PORT || attempt === PORT_ATTEMPTS || !e.message.includes('EADDRINUSE')) throw e;
     }
   }
 }
 
-async function launch(t, { dataDir, env, port }) {
+async function startOnPort(dataDir, port, env) {
   const childEnv = { ...process.env };
   for (const name of INHERITED_SETTINGS) delete childEnv[name];
   Object.assign(childEnv, { DATA_DIR: dataDir, PORT: String(port) }, env);

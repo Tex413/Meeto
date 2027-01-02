@@ -3,6 +3,9 @@
 // Loads docs/kb into the MinutesBoss tenant in Sulenna (Agenta) and checks that its answers cite the expected articles.
 // Dry run (default, no network):  node scripts/kb-sync.js
 // Load, then check answers:       AGENTA_URL=... AGENTA_ADMIN_KEY=... node scripts/kb-sync.js --apply
+// Stage on a live server:         AGENTA_URL=... AGENTA_SERVICE_KEY=... node scripts/kb-sync.js --stage
+// Check a live server's answers:  AGENTA_URL=... node scripts/kb-sync.js --verify
+// The admin key works only over loopback; on a live server an operator approves what --stage sends.
 // Safe to re-run: existing tenant and article ids are looked up first, and unchanged articles are not written.
 
 const fs = require('node:fs');
@@ -17,11 +20,18 @@ const MAX_BODY = 16000;
 const MAX_TAGS = 10;
 const TAG_PATTERN = /^[A-Za-z0-9 _-]{1,40}$/;
 const RETRIEVE_LIMIT = 4;
+// Agenta refuses a larger request body (MaxRequestBodySize in its src/Agenta/Program.cs).
+const MAX_REQUEST_BYTES = 100_000;
+const MIN_CONTRAST = 4.5;
+// Agenta allows an address only 5 new cases an hour (its src/Agenta/RateLimits.cs), so answer checks share a case.
+// A shared case stays within Agenta's 60-message limit for this many questions.
+const CHECKS_PER_CASE = 20;
 const STOP_WORDS = new Set([
   'the', 'and', 'this', 'that', 'with', 'have', 'for', 'can', 'you', 'please', 'help', 'what', 'how', 'not', 'does',
   'when', 'from',
 ]);
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+const MODES = new Set(['--dry-run', '--apply', '--stage', '--verify']);
 
 function parseArticle(stem, raw) {
   const body = raw.replace(/\r\n/g, '\n').trim();
@@ -47,6 +57,15 @@ function validateArticle(article, manifest) {
   return errors;
 }
 
+// WCAG 2.x contrast of a #RRGGBB colour against white, as Agenta's BrandingRules.cs computes it.
+function contrastWithWhite(hex) {
+  const [red, green, blue] = [1, 3, 5].map((start) => {
+    const channel = parseInt(hex.slice(start, start + 2), 16) / 255;
+    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 1.05 / (0.2126 * red + 0.7152 * green + 0.0722 * blue + 0.05);
+}
+
 function validateTenant(tenant) {
   const errors = [];
   const filled = (value, max) => typeof value === 'string' && value.trim() !== '' && value.length <= max;
@@ -64,7 +83,11 @@ function validateTenant(tenant) {
   for (const [name, max] of [['agentName', 50], ['welcomeMessage', 500], ['launcherText', 50]]) {
     if (!filled(brand[name], max)) errors.push(`tenant branding.${name} must be 1-${max} characters`);
   }
-  if (!/^#[0-9a-fA-F]{6}$/.test(brand.accentColor || '')) errors.push('tenant branding.accentColor must be #RRGGBB');
+  if (!/^#[0-9a-fA-F]{6}$/.test(brand.accentColor || '')) {
+    errors.push('tenant branding.accentColor must be #RRGGBB');
+  } else if (contrastWithWhite(brand.accentColor) < MIN_CONTRAST) {
+    errors.push(`tenant branding.accentColor needs a contrast of at least ${MIN_CONTRAST}:1 with white button text`);
+  }
   if (!/^(https:\/\/.+)?$/.test(brand.avatarUrl ?? '-')) errors.push('tenant branding.avatarUrl must be empty or https');
   if (!['left', 'right'].includes(brand.widgetPosition)) {
     errors.push('tenant branding.widgetPosition must be left or right');
@@ -129,31 +152,46 @@ function loadSet(root = ROOT) {
   return { manifest, tenant, articles, errors };
 }
 
-function createClient({ baseUrl, adminKey, fetchFn = fetch }) {
+function createClient({ baseUrl, adminKey, serviceKey, fetchFn = fetch }) {
   const url = new URL(baseUrl);
-  // The admin key must never cross a network in clear text.
+  // A key must never cross a network in clear text.
   if (url.protocol !== 'https:' && !(url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname))) {
     throw new Error('AGENTA_URL must be https, or http on this computer');
   }
   const base = url.href.replace(/\/+$/, '');
 
-  async function request(route, { body, headers = {}, admin = false } = {}) {
+  // fetch quotes a malformed header value in its error, and a server could echo one back.
+  const redact = (text) => [adminKey, serviceKey].filter(Boolean)
+    .reduce((clean, key) => clean.replaceAll(key, '[key]'), String(text));
+
+  async function request(route, { body, headers = {}, admin = false, service = false } = {}) {
     let response;
     try {
       response = await fetchFn(base + route, {
         method: body ? 'POST' : 'GET',
-        headers: { 'Content-Type': 'application/json', ...(admin ? { 'X-Agenta-Admin-Key': adminKey } : {}), ...headers },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(admin ? { 'X-Agenta-Admin-Key': adminKey } : {}),
+          ...(service ? { 'X-Agenta-Service-Key': serviceKey } : {}),
+          ...headers,
+        },
         redirect: 'error',
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         ...(body ? { body: JSON.stringify(body) } : {}),
       });
     } catch (error) {
-      throw new Error(`Sulenna ${route} could not be reached: ${error.message}`);
+      throw new Error(`Sulenna ${route} could not be reached: ${redact(error.message)}`);
     }
     const data = await response.json().catch(() => null);
     if (!response.ok) {
-      const hint = response.status === 429 ? ' (rate limit: wait a minute and run again)' : '';
-      throw new Error(`Sulenna ${route} failed (${response.status}): ${data?.error || 'no detail'}${hint}`);
+      // Opening a case is limited per hour; a 429 there with its own message (the daily case limit) needs no hint.
+      let hint = '';
+      if (response.status === 429 && !route.endsWith('/cases')) hint = ' (rate limit: wait a minute and run again)';
+      else if (response.status === 429 && !data?.error) hint = ' (new-case rate limit: wait an hour and run again)';
+      const failure = new Error(`Sulenna ${route} failed (${response.status}): `
+        + `${redact(data?.error || 'no detail')}${hint}`);
+      failure.status = response.status;
+      throw failure;
     }
     if (!data) throw new Error(`Sulenna ${route} returned no JSON`);
     return data;
@@ -237,40 +275,130 @@ async function syncKnowledge({ client, set }) {
   return result;
 }
 
+// Splits the articles so each request, with the fields every one repeats, fits Agenta's body limit.
+function batchArticles(envelope, items) {
+  const bytes = (value) => Buffer.byteLength(JSON.stringify(value));
+  const empty = bytes({ ...envelope, articles: [] });
+  const batches = [];
+  let size = 0;
+  for (const item of items) {
+    const added = bytes(item) + 1; // the comma between articles
+    if (!batches.length || size + added > MAX_REQUEST_BYTES) {
+      batches.push([]);
+      size = empty;
+    }
+    batches.at(-1).push(item);
+    size += added;
+  }
+  return batches;
+}
+
+// Sends every article with the business's own service key. Sulenna stores them unpublished until an operator
+// approves them, and the same ids make a repeat update them in place, so a run that stopped part way can be
+// repeated. It never creates the tenant.
+async function stageKnowledge({ client, set }) {
+  const { manifest, tenant, articles } = set;
+  const { product, version } = manifest;
+  const envelope = { tenantId: tenant.id, product, version };
+  const items = articles.map(({ stem, title, tags, body }) => (
+    { id: articleId(tenant.id, stem), sourceUrl: '', title, body, tags }
+  ));
+  const route = `/api/lineup/tenants/${encodeURIComponent(tenant.id)}/docs`;
+  try {
+    for (const batch of batchArticles(envelope, items)) {
+      await client.request(route, { service: true, body: { ...envelope, articles: batch } });
+    }
+  } catch (error) {
+    if (error.status === 401 || error.status === 403) {
+      throw new Error(`service key rejected for tenant ${tenant.id} `
+        + `(${error.status}; check the key and that the tenant exists)`);
+    }
+    if (error.status === 404) {
+      throw new Error(`tenant ${tenant.id} was not found in Sulenna (404); ask an operator to create it`);
+    }
+    throw error;
+  }
+  return { tenantId: tenant.id, staged: articles.length };
+}
+
 // Asks each question as a customer would (no admin key) and reads which articles the reply cites.
-async function checkAnswers({ client, set, tenantId, ids }) {
+async function checkAnswers({ client, set, tenantId, ids, onResult = () => {} }) {
   const { product, version, answerChecks } = set.manifest;
   const cases = `/api/public/${encodeURIComponent(tenantId)}/cases`;
   const results = [];
+  let shared = null;
   for (const { question, expectArticle } of answerChecks) {
-    const opened = await client.request(cases, { body: { product, version } });
-    const headers = { 'X-Case-Token': opened.token };
-    const route = `${cases}/${encodeURIComponent(opened.id)}`;
-    await client.request(`${route}/messages`, { headers, body: { text: question, intent: 'message' } });
+    if (shared && shared.asked < CHECKS_PER_CASE) {
+      // Setting the context again stops earlier questions from influencing which articles Sulenna picks.
+      await client.request(`${shared.route}/context`, { headers: shared.headers, body: { product, version } });
+    } else {
+      const opened = await client.request(cases, { body: { product, version } });
+      const route = `${cases}/${encodeURIComponent(opened.id)}`;
+      shared = { route, headers: { 'X-Case-Token': opened.token }, asked: 0 };
+    }
+    const { route, headers } = shared;
+    const sent = await client.request(`${route}/messages`, { headers, body: { text: question, intent: 'message' } });
     const reply = ((await client.request(route, { headers })).messages || []).filter((m) => m.role === 'assistant').pop();
     const cited = reply?.sources || [];
     const stems = cited.map((id) => Object.keys(ids).find((stem) => ids[stem] === id) || id);
-    results.push({ question, expectArticle, cited: stems, ok: cited.includes(ids[expectArticle]) });
+    const result = { question, expectArticle, cited: stems, ok: cited.includes(ids[expectArticle]) };
+    results.push(result);
+    onResult(result);
+    shared.asked += 1;
+    // A question Sulenna cannot answer can close the case, so the next one needs a new case.
+    if (sent.status !== 'open') shared = null;
   }
   return results;
 }
 
+async function reportAnswers({ client, set, tenantId, ids, log }) {
+  // Logged as they arrive, so earlier results are not lost if a later request fails.
+  const onResult = (check) => log(`${check.ok ? 'PASS' : 'FAIL'} "${check.question}" cited `
+    + `${check.cited.join(', ') || 'nothing'}${check.ok ? '' : `, expected ${check.expectArticle}`}`);
+  const checks = await checkAnswers({ client, set, tenantId, ids, onResult });
+  const passed = checks.filter((check) => check.ok).length;
+  log(`Answer checks: ${passed}/${checks.length} passed.`);
+  return passed === checks.length ? 0 : 1;
+}
+
 async function main(argv = process.argv.slice(2), { env = process.env, fetchFn, log = console.log, root } = {}) {
-  const unknown = argv.filter((arg) => arg !== '--apply' && arg !== '--dry-run');
-  if (unknown.length || (argv.includes('--apply') && argv.includes('--dry-run'))) {
-    log('ERROR: use either --dry-run (default) or --apply');
+  if (argv.some((arg) => !MODES.has(arg)) || new Set(argv).size > 1) {
+    log('ERROR: use one of --dry-run (default), --apply, --stage or --verify');
     return 2;
   }
+  const mode = argv[0] || '--dry-run';
   const set = loadSet(root);
   log(`Loaded ${set.articles.length} articles for ${set.manifest.product} ${set.manifest.version}.`);
   if (set.errors.length) {
     for (const error of set.errors) log(`ERROR: ${error}`);
     return 1;
   }
-  if (!argv.includes('--apply')) {
+  if (mode === '--dry-run') {
     for (const article of set.articles) log(`  ${article.stem}: ${article.title}`);
     log(`Dry run passed (${set.manifest.answerChecks.length} offline answer checks); no server was contacted.`);
     return 0;
+  }
+  if (mode === '--stage') {
+    const serviceKey = env.AGENTA_SERVICE_KEY?.trim();
+    if (!env.AGENTA_URL || !serviceKey) {
+      log('ERROR: --stage needs AGENTA_URL and AGENTA_SERVICE_KEY in the environment');
+      return 2;
+    }
+    const client = createClient({ baseUrl: env.AGENTA_URL, serviceKey, fetchFn });
+    const { tenantId, staged } = await stageKnowledge({ client, set });
+    log(`Staged ${staged} articles for tenant ${tenantId}.`);
+    log('An operator must now approve the articles in the Sulenna console; answers do not use them until then.');
+    return 0;
+  }
+  if (mode === '--verify') {
+    if (!env.AGENTA_URL) {
+      log('ERROR: --verify needs AGENTA_URL in the environment');
+      return 2;
+    }
+    const client = createClient({ baseUrl: env.AGENTA_URL, fetchFn });
+    const tenantId = set.tenant.id;
+    const ids = Object.fromEntries(set.articles.map(({ stem }) => [stem, articleId(tenantId, stem)]));
+    return reportAnswers({ client, set, tenantId, ids, log });
   }
   if (!env.AGENTA_URL || !env.AGENTA_ADMIN_KEY) {
     log('ERROR: --apply needs AGENTA_URL and AGENTA_ADMIN_KEY in the environment');
@@ -281,14 +409,7 @@ async function main(argv = process.argv.slice(2), { env = process.env, fetchFn, 
   log(`Tenant ${synced.tenantId} (${synced.tenantCreated ? 'created' : 'existing'}): `
     + `${synced.created} created, ${synced.updated} updated, ${synced.unchanged} unchanged.`);
   for (const title of synced.stale) log(`WARNING: published in the tenant but not in docs/kb: ${title}`);
-  const checks = await checkAnswers({ client, set, tenantId: synced.tenantId, ids: synced.ids });
-  for (const check of checks) {
-    log(`${check.ok ? 'PASS' : 'FAIL'} "${check.question}" cited ${check.cited.join(', ') || 'nothing'}`
-      + (check.ok ? '' : `, expected ${check.expectArticle}`));
-  }
-  const passed = checks.filter((check) => check.ok).length;
-  log(`Answer checks: ${passed}/${checks.length} passed.`);
-  return passed === checks.length ? 0 : 1;
+  return reportAnswers({ client, set, tenantId: synced.tenantId, ids: synced.ids, log });
 }
 
 if (require.main === module) {

@@ -19,6 +19,7 @@ This file is an index. It is not a knowledge article.
 - [What are the free trial limits, and is my data deleted?](free-trial.md)
 - [How do I buy and activate a license?](activate-license.md)
 - [How do I set up and test the AI provider?](configure-ai.md)
+- [How do I switch MinutesBoss to a local model with LM Studio?](use-lm-studio.md)
 
 ### Main tasks
 
@@ -27,6 +28,7 @@ This file is an index. It is not a knowledge article.
 - [How do I choose the microphone and transcription settings?](audio-and-recording.md)
 - [How do I manage insight cards?](use-cards.md)
 - [How do I ask MinutesBoss a spoken question?](ask-a-question.md)
+- [How do I type a question to MinutesBoss?](type-a-question.md)
 - [How do I mute MinutesBoss's spoken voice?](mute-voice.md)
 - [How do company research and suggestions work?](research-suggestions.md)
 - [How do I show the MinutesBoss status orb to the room?](presenter-view.md)
@@ -34,6 +36,7 @@ This file is an index. It is not a knowledge article.
 - [What do the market prices and headlines show?](market-strip.md)
 - [How do I add or remove a document for context?](add-documents.md)
 - [How do I create and export action items?](action-items.md)
+- [How do I set an owner and due date on an action item?](action-item-owner-due.md)
 - [How do I send action items to Microsoft To Do?](microsoft-to-do.md)
 - [How do I record screen and audio in the desktop app?](record-av.md)
 - [How do I review a past meeting?](history.md)
@@ -55,6 +58,7 @@ This file is an index. It is not a knowledge article.
 ### Troubleshooting
 
 - [How do I fix an AI error card?](ai-errors.md)
+- [How do I fix a "Local AI (LM Studio) error"?](lm-studio-error.md)
 - [Why are no insight cards appearing?](no-cards.md)
 - [How do I fix "Microphone access denied"?](microphone-denied.md)
 - [Why is no transcript appearing?](no-transcript.md)
@@ -81,13 +85,23 @@ This file is an index. It is not a knowledge article.
 3. To try the load without any credential, run `npm run kb:check -- <path to an Agenta checkout>` (needs git, tar and the .NET SDK). It builds Sulenna from that checkout's committed code and starts it on this computer only, with a random key and empty data. It then loads every article, checks the answers, syncs again, and syncs once more with one article edited. It fails if the repeat writes anything, if the article ids or count change, or if an answer cites the wrong article. Everything it created is deleted. It does not load the live tenant.
 4. To load and check a running server, set `AGENTA_URL` (https, or http on the same computer) and `AGENTA_ADMIN_KEY` in the environment, then run `node scripts/kb-sync.js --apply`. The server must accept the admin key. Never put the key in a file or on the command line.
 
+### Load the live server
+
+The live server (`https://app.sulenna.com`) accepts the admin key only from its own computer, so `--apply` from another computer fails. Set `AGENTA_URL` to that address and use the business's service key:
+
+1. With `AGENTA_SERVICE_KEY` set in the environment, run `node scripts/kb-sync.js --stage`. It sends every article to the tenant in `config/tenant.sulenna.json` (`minutesboss`), in several requests when one would exceed Sulenna's 100,000-byte limit; if a run stops part way, run it again. It does not create the tenant; if Sulenna rejects the key or cannot find the tenant, ask a Sulenna operator. Never put the key in a file or on the command line.
+2. A Sulenna operator approves the articles in the Sulenna console. The service key cannot approve them, and answers do not use them until then.
+3. Run `node scripts/kb-sync.js --verify`. It needs no key. It asks the answer-check questions in one shared support case, setting the case's product and version again between questions so that one does not affect the next. It fails, listing the questions, unless each reply cites the expected article.
+
+Running `--stage` again uses the same article ids, so it updates them in place. Sulenna holds what it receives as unpublished, so answers do not use the re-staged articles until an operator approves them again. Expect to lose any SKU or source link set on them in the console. `--stage` sends only the files that exist now: it does not remove or report the tenant article of a deleted or renamed file, so ask an operator to unpublish it.
+
 `--apply` does the following:
 
 - It uses the tenant with id `minutesboss`, or the one named `MinutesBoss`. It creates the tenant from the settings file only when neither exists, and never changes an existing tenant. A single-business pilot server refuses to create a tenant other than its own.
 - It looks up existing article ids first, by id and then by title. It updates changed articles in place, keeps their SKU and source link, writes nothing for unchanged ones, and stops before writing any article if two published articles share a title. Each file is published, including one that was unpublished by hand.
 - It warns about published MinutesBoss articles that have no file. Unpublish those by hand.
-- It then asks each answer-check question as a customer would and fails unless the reply cites the expected article. Each run opens one support case per question in the tenant.
-- If the server reports a rate limit, wait a minute and run it again.
+- It then asks each answer-check question as a customer would and fails unless the reply cites the expected article. The questions share one support case in the tenant (a new one after 20 questions, or after a reply closes the case).
+- If the server reports a rate limit, wait a minute and run it again. Sulenna allows one address 5 new support cases an hour by default, so for a new-case limit (also with `--verify`) wait an hour.
 
 The settings use `demo` inference, which cites only the article ranked first. Ties go to the lower article id and Sulenna does not match word forms, so a short question can cite a broader article. In the offline estimate, the exact titles of `mute-voice.md`, `no-transcript.md` and `microsoft-to-do.md` rank another article first; their answer checks use more specific wording. A pass in `demo` mode says nothing about answers from a real model.
 
@@ -112,7 +126,7 @@ Use these steps only without the admin key.
 5. Repeat steps 3 and 4 for every article. Check that **Knowledge library** shows each title once, marked **Published**.
 6. In a support chat for the tenant, with product `MinutesBoss` and version `2.1.0`, ask "How do I get started with MinutesBoss?", "Does my meeting data leave my computer?" and "What are the known limitations of this version?" Confirm that the cited sources are `getting-started.md`, `data-privacy.md` and `known-limitations.md`, matched by title.
 
-On 2026-11-29, `npm run kb:check` passed against a local build of Sulenna commit `25920a2a`: 37 articles loaded, 12 of 12 answer checks passed, and the repeat sync wrote nothing. Loading and answer checks have **not** been run against the live Sulenna server. The screen and field names in the manual steps were read from the Sulenna source code, not tried on a running installation.
+On 2026-11-29, `npm run kb:check` passed against a local build of Sulenna commit `25920a2a`: 37 articles loaded, 12 of 12 answer checks passed, and the repeat sync wrote nothing. The set has changed since. On 2026-12-26 the validator, the dry run and `npm run kb:check` passed against a local build of Sulenna commit `1b274d3e`: 53 articles loaded, 14 of 14 answer checks passed, the repeat sync wrote nothing and the edited article was updated in place. On 2026-12-28, after later article changes, `npm run kb:check` passed against the same commit with the same results: 53 articles, 14 of 14 answer checks. No successful load or answer check against the live Sulenna server is recorded here. The screen and field names in the manual steps were read from the Sulenna source code, not tried on a running installation.
 
 ## When to refresh
 
@@ -120,7 +134,7 @@ Refresh whenever a release changes a screen, button label, message, command, lim
 
 1. Update the affected articles, the manuals and this index together. When the supported version changes, also update `version` in every article, the version in `docs/validate-help.js` and `config/sulenna-sync.json`, and the version in the loading steps above.
 2. Run the validator and the dry run.
-3. With the admin key, run `--apply` again; it covers new and changed files. The next two steps are for loading by hand.
+3. With the admin key, run `--apply` again; it covers new and changed files. On the live server, use `--stage`, have the articles approved, then run `--verify`. The next two steps are for loading by hand.
 4. For a changed file, update the existing tenant article. The **Knowledge** page cannot edit or delete an article. A Sulenna administrator can update one in place through the admin API: find its `id` in `GET /api/admin/workspace`, then send the complete article with that same `id` to `POST /api/admin/articles` (`id`, `tenantId`, `title`, `product`, `version`, `body`, `sourceUrl`, `published`, `tags`, `sku`). Keep the existing `sku` value. An empty `id` creates a duplicate. Without API access, select **Unpublish** on the old article, then add the new text as a new article.
 5. If a file no longer exists, select **Unpublish** on its tenant article. Unpublished articles are not used in answers. `license-and-errors.md` has been replaced by several single-problem articles; if an earlier copy was loaded, unpublish it.
 6. Repeat the answer checks.

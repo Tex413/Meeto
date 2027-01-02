@@ -7,12 +7,15 @@ services:
     volumes:
       - ./data:/app/data
     env_file:
+      - ./docker-defaults.env
       - ./data/.env
     environment:
       - NODE_ENV=production
       - DATA_DIR=/app/data
       - PORT=7432
       - PUBLIC_URL=${PUBLIC_URL:-http://localhost:7432}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "node", "-e", "require('http').get('http://localhost:7432/auth/status', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]

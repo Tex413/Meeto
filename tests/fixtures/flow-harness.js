@@ -7,15 +7,19 @@ const { spawn } = require('node:child_process');
 const vm = require('node:vm');
 const ROOT = path.resolve(__dirname, '../..');
 
-async function server(t, extraEnv = {}) {
-  const runtime = path.join(ROOT, 'data', 'flow-tests');
-  fs.mkdirSync(runtime, { recursive: true });
-  const dataDir = fs.mkdtempSync(path.join(runtime, 'run-'));
-  const port = await new Promise((resolve, reject) => {
+function freePort() {
+  return new Promise((resolve, reject) => {
     const probe = net.createServer();
     probe.on('error', reject);
     probe.listen(0, '0.0.0.0', () => { const p = probe.address().port; probe.close(() => resolve(p)); });
   });
+}
+
+async function server(t, extraEnv = {}, { pickPort = freePort } = {}) {
+  const runtime = path.join(ROOT, 'data', 'flow-tests');
+  fs.mkdirSync(runtime, { recursive: true });
+  const dataDir = fs.mkdtempSync(path.join(runtime, 'run-'));
+  let port = await pickPort();
   const env = { ...process.env };
   for (const key of ['NODE_OPTIONS', 'PUBLIC_URL', 'APP_URL', 'DESKTOP_MODE', 'DESKTOP_DEV', 'MINUTESBOSS_ADMIN_EMAIL', 'MINUTESBOSS_LICENSE_SIGNING_PEM', 'LOCAL_CONTROL_TOKEN', 'LOCAL_CONTROL_ALLOW_TOKENLESS']) delete env[key];
   Object.assign(env, { PORT: String(port), DATA_DIR: dataDir, FLOW_PROVIDER_LOG: path.join(dataDir, 'provider-requests.log'), MINUTESBOSS_LIVE_WINDOW_SECONDS: '6' }, extraEnv);
@@ -38,7 +42,18 @@ async function server(t, extraEnv = {}) {
   // Stop and start the server again on the same data directory and port.
   async function restart() { child.kill(); await exit; output = ''; await launch(); }
   t.after(async () => { child.kill(); await exit; fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
-  await launch();
+  // The probed port is free only until someone else takes it, and test files run in parallel.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await launch();
+      break;
+    } catch (error) {
+      if (attempt === 3 || !output.includes('EADDRINUSE')) throw error;
+      port = await pickPort();
+      env.PORT = String(port);
+      output = '';
+    }
+  }
   async function request(method, url, body, cookie) {
     const response = await fetch(`http://127.0.0.1:${port}${url}`, {
       method, redirect: 'manual', signal: AbortSignal.timeout(30000),
@@ -69,7 +84,7 @@ const PROJECT_HELPERS = ['projectScopeValue', 'projectScopeName', 'loadProjects'
   // The live page's project helpers: what the cards and answers send about the project, and the labels they get back.
   'esc', 'fmtDay', 'liveProjectId', 'projectMinutesBoss', 'noteMemory', 'renderMemoryUsed', 'sourcesFromAnswer', 'attachCardSources', 'sourceLine', 'setStripOpen', 'loadLastTime', 'carriedLabel',
   // Owner and due date helpers used by the to-do screens.
-  'escAttr', 'todayLocal', 'fmtDue', 'dueBadge', 'todoMetaHtml', 'ownerDueText', 'ownerDueSuffix', 'renderHistoryTodos', 'saveHistoryTodoField', 'extractSystemPrompt', 'meetingDayForExtract', 'parseExtractedTodos', 'openTodosQuery', 'saveOpenTodoField', 'setTodoFilter'];
+  'escAttr', 'todayLocal', 'fmtDue', 'dueBadge', 'todoMetaHtml', 'ownerDueText', 'ownerDueSuffix', 'renderHistoryTodos', 'saveHistoryTodoField', 'extractSystemPrompt', 'meetingDayForExtract', 'parseExtractedTodos', 'openTodosQuery', 'saveOpenTodoField', 'setTodoFilter', 'updateExtractButton'];
 function browserFunctions(names, globals = {}) {
   const source = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const elements = new Map();
@@ -94,7 +109,7 @@ function browserFunctions(names, globals = {}) {
   const blobs = [];
   const logs = [];
   const context = vm.createContext({ console, Blob, Date, setTimeout, clearTimeout, setInterval, clearInterval,
-    document, _projects: [], _lastTime: null, _memoryMeetings: [], _projectFilter: '', _todoOwner: '', _todoOverdueOnly: false, _unfiledCount: 0, URL: { createObjectURL(blob) { blobs.push(blob); return 'blob:test'; }, revokeObjectURL() {} },
+    document, _projects: [], _lastTime: null, _memoryMeetings: [], _projectFilter: '', _todoOwner: '', _todoOverdueOnly: false, _unfiledCount: 0, _meetingEnded: false, _extracting: false, URL: { createObjectURL(blob) { blobs.push(blob); return 'blob:test'; }, revokeObjectURL() {} },
     alert: message => logs.push(message), dbg: message => logs.push(message), openSettings() {}, ...globals });
   // The History screen's project helpers are loaded alongside whatever else a test asks for.
   for (const name of [...names, ...PROJECT_HELPERS.filter(n => !names.includes(n))]) {
