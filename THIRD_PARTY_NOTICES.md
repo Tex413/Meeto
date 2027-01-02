@@ -119,7 +119,7 @@ text and attribution with it; this list names them, it does not replace those te
 | npm | has-property-descriptors | 1.0.2 | MIT |
 | npm | has-symbols | 1.1.0 | MIT |
 | npm | hasown | 2.0.4 | MIT |
-| npm | hono | 4.13.18 | MIT |
+| npm | hono | 4.13.28 | MIT |
 | npm | http-errors | 2.0.1 | MIT |
 | npm | iconv-lite | 0.7.3 | MIT |
 | npm | immediate | 3.0.6 | MIT |
