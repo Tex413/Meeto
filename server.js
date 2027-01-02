@@ -15,6 +15,7 @@ const consentGate = require('./consent-gate');
 const { createStockTicker, normalizeSymbol } = require('./stock-ticker');
 const { extractText, rankDocumentChunks } = require('./document-context');
 const meetingTools = require('./meeting-tools');
+const { buildSystemPrompt } = require('./prompts');
 const projectMemoryLib = require('./project-memory');
 
 // ── Version / build ──────────────────────────────────────────
@@ -2011,6 +2012,16 @@ const server = http.createServer(async (req, res) => {
       ? (isClaudeModel ? rawModel : 'claude-sonnet-4-6')
       : (isOpenAIModel ? rawModel : 'gpt-4o');
     let body = await readBody(req);
+    // The page names its instructions instead of carrying them (prompts.js).
+    let named = null;
+    try { named = JSON.parse(body); } catch (_) { /* not JSON: the provider call below reports it */ }
+    if (named && named.prompt !== undefined) {
+      const system = buildSystemPrompt(named.prompt);
+      if (system === null) return json(res, 400, { error: 'Unknown prompt' });
+      delete named.prompt;
+      named.system = system;
+      body = JSON.stringify(named);
+    }
     // The live page may say which project this call belongs to. The standing note always goes along (it is the
     // customer's own text, like the Context box). Earlier meetings go only when the customer turned project
     // memory on and confirmed it for this provider, whatever the page asks for.
