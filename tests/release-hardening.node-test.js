@@ -29,6 +29,15 @@ test('every inline script of the minified pages still parses and keeps its top-l
   }
 });
 
+test('every production package in the lock file is in the third-party notices at its locked version', () => {
+  const notices = read('THIRD_PARTY_NOTICES.md');
+  const missing = Object.entries(JSON.parse(read('package-lock.json')).packages)
+    .filter(([key, entry]) => key && !entry.dev)
+    .map(([key, entry]) => `| npm | ${key.split('node_modules/').pop()} | ${entry.version} |`)
+    .filter(row => !notices.includes(row));
+  assert.deepEqual(missing, []);
+});
+
 test('the licence and terms drafts are readable without signing in, and source maps are not served', async t => {
   const server = await startServer(t, { dataDir: tempDataDir(t) });
   for (const url of ['/eula', '/terms']) {
