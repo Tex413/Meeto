@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { createStockTicker, normalizeSymbol } = require('../stock-ticker');
+const { buildSystemPrompt } = require('../prompts');
 const { ROOT, startServer, tempDataDir } = require('./fixtures/server-harness');
 
 const PAGE = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').replace(/\r\n/g, '\n');
@@ -160,11 +161,9 @@ test('the badge is hidden and silent with no symbol, and shows a saved symbol\'s
 for (const [symbol, expected] of [['', 'if asked about commodity prices,'],
   ['ACME', 'if asked about ACME stock or commodity prices,']]) {
   test(`the insight-card prompt wording with symbol "${symbol}"`, () => {
-    const lines = PAGE.split('\n').filter(line => /const stock = _userSettings|if \(id\.text\).*if asked about/.test(line));
-    assert.equal(lines.length, 2);
-    const scope = { _userSettings: { stockSymbol: symbol }, id: { text: 'x', asOf: 'now' }, intelContext: '' };
-    vm.runInNewContext(lines.join('\n'), scope);
-    assert.ok(scope.intelContext.includes(expected), scope.intelContext);
+    assert.ok(PAGE.includes('stockSymbol: _userSettings.stockSymbol'), 'the page sends the saved symbol');
+    const system = buildSystemPrompt({ kind: 'cards', stockSymbol: symbol, intel: { text: 'x', asOf: 'now' } });
+    assert.ok(system.includes(expected), system);
   });
 }
 

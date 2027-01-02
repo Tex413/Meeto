@@ -8,6 +8,7 @@ const vm = require('node:vm');
 const { startServer, tempDataDir, ROOT } = require('./fixtures/server-harness');
 const { pdf, docx } = require('./fixtures/documents-files');
 const { rankDocumentChunks } = require('../document-context');
+const { buildSystemPrompt } = require('../prompts');
 
 async function register(server, email) {
   const result = await server.send('POST', '/auth/register', { body: { email, password: 'document-test-password' } });
@@ -75,9 +76,10 @@ test('real PDF, Word and text uploads are retrieved and included in meeting anal
     await server.send('POST', '/user/settings', { headers, body: { provider: 'openai', openaiKey: 'sk-document-test-only' } });
     const prompt = await analyze(server, headers,
       'Please discuss the Orbital budget and launch owner so that everyone understands the next steps for our meeting.');
-    assert.match(prompt.system, /RELEVANT DOCUMENT EXCERPTS/);
-    assert.ok(prompt.system.includes(`[Brief.${ext}]`));
-    assert.match(prompt.system, /4700 dollars/);
+    const system = buildSystemPrompt(prompt.prompt);
+    assert.match(system, /RELEVANT DOCUMENT EXCERPTS/);
+    assert.ok(system.includes(`[Brief.${ext}]`));
+    assert.match(system, /4700 dollars/);
   }
 });
 
