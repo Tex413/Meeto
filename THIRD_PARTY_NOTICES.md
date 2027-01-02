@@ -246,3 +246,36 @@ Read from each model's Hugging Face page on 2026-12-23. The licence texts are no
 | Files | From | Licence |
 |---|---|---|
 | vendor/tabler-icons (stylesheet and fonts) | @tabler/icons-webfont 3.61.0 | MIT; the licence text is in vendor/tabler-icons/LICENSE |
+
+## Runtimes shipped with the program
+
+These are not in the table above because they are not production npm dependencies.
+
+| Component | Where it ships | Licence |
+|---|---|---|
+| Electron 45.2.3 | Windows installer | MIT; its Chromium and Node.js parts carry their own licences (electron-builder adds LICENSE.electron.txt and LICENSES.chromium.html) |
+| FFmpeg (part of Electron) | Windows installer | LGPL-2.1-or-later |
+| Node.js 24 and the Debian packages of the `node:24-slim` image | Docker image | MIT for Node.js; each Debian package under its own licence, in `/usr/share/doc` in the image |
+
+## Downloaded while the program runs
+
+The installer does not carry these. The app or the page fetches them on the customer's machine.
+
+| Component | From | Used for | Licence |
+|---|---|---|---|
+| Piper voice `en_US-norman-medium` | Hugging Face, `diffusionstudio/piper-voices` | The spoken voice | Trained on LibriVox recordings, public domain (model card, see docs/marketing/captures/README.md) |
+| piper_phonemize WebAssembly, `@diffusionstudio/piper-wasm` 1.0.0 | cdn.jsdelivr.net | Turning text into speech sounds | Includes eSpeak NG, GPL-3.0-or-later |
+| BlazeFace short range and Hand Landmarker models | storage.googleapis.com (MediaPipe) | Optional room camera | Apache-2.0 according to Google's model cards; not re-checked for this file |
+
+## Findings for the owner
+
+Licences that can restrict closed or commercial distribution. Nothing has been removed.
+
+1. **eSpeak NG (GPL-3.0-or-later)**, inside the Piper phonemizer that the spoken voice downloads. The highest
+   risk here: a closed product that has its users' machines load GPL code may have to meet the GPL. Ask the
+   attorney; the alternative is a voice engine or phonemizer without GPL parts.
+2. **libvips through sharp (LGPL-3.0-or-later)**, in the installer and the Docker image. Closed distribution is
+   allowed if the licence text ships and the library can be replaced (it is a separate, unpacked file).
+3. **FFmpeg in Electron (LGPL-2.1-or-later)**, in the installer. Same conditions.
+4. **jszip (MIT OR GPL-3.0-or-later)**: use it under MIT. No restriction.
+5. **flatbuffers 1.12.0**: its package states no licence name, but its LICENSE.txt is Apache-2.0.
